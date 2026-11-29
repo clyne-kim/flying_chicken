@@ -24,12 +24,29 @@ npm run lint       # 린트
 npm run typecheck  # 타입 검사
 ```
 
+## M1 튜닝 (URL 파라미터)
+플레이하며 감속과 튕김 횟수를 조정하기 위한 파라미터입니다. 예: `?speed=2400&decay=0.4&min=600&n=3`
+
+| 파라미터 | 의미 | 기본값 |
+|---|---|---|
+| `speed` | 발사 속도 (px/s) | 2200 |
+| `decay` | 감속 계수 (1/s) | 0.55 |
+| `min` | 최저 속도 (px/s, 이 아래로 줄지 않음) | 520 |
+| `n` | 모든 스테이지의 튕김 횟수 N 덮어쓰기 (최대 5) | 스테이지별 |
+
 ## 구조
 ```
 src/
   main.ts          # Phaser 게임 설정 (720×1560 세로, FIT 스케일)
   config.ts        # 해상도, 색 팔레트 (GDD 8.3)
-  core/            # Phaser에 의존하지 않는 순수 로직 (반사 계산 등, 테스트 대상)
-  scenes/          # Phaser 씬
+  core/            # Phaser에 의존하지 않는 순수 로직 (테스트 대상)
+    vector.ts      #   벡터 연산
+    geometry.ts    #   캡슐/원 광선 충돌
+    sim.ts         #   비행 시뮬레이션 + 조준 미리보기 (같은 moveBy 사용)
+    solver.ts      #   스테이지 자동 검증 (최소 튕김, 1발 클리어 가능 여부)
+    stage.ts       #   스테이지 데이터 형식, 플레이 영역
+  stages/          # 스테이지 데이터 (M1: 테스트 스테이지 3개)
+  scenes/          # Phaser 씬 (GameScene)
+  tuning.ts        # URL 튜닝 파라미터
 tests/             # Vitest 단위 테스트
 ```

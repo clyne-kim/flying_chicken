@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config';
-import { BootScene } from './scenes/BootScene';
+import { GameScene } from './scenes/GameScene';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -15,7 +15,7 @@ const game = new Phaser.Game({
   input: {
     activePointers: 1,
   },
-  scene: [BootScene],
+  scene: [GameScene],
 });
 
 // 디버깅 · 브라우저 자동화 검증용
