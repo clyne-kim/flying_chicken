@@ -133,6 +133,8 @@
 
 
 ## 7. UI / UX
+> 와이어프레임 v0 (Claude Design): https://claude.ai/artifact/CnFxYvDZybqjrrSeLv2kS8 — 인게임 HUD, 스테이지 선택, 닭다리 0개, 결과 화면
+
 ### 7.1 화면 흐름
 ```
 스플래시 → 타이틀 → 스테이지 선택 → 인게임 → 클리어 연출 → 결과 → (다음 스테이지 / 스테이지 선택)
