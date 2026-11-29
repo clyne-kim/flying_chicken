@@ -1,5 +1,13 @@
 import { raycastCapsule, raycastCircle, type RayHit } from './geometry';
-import { EGG_RADIUS, HEN_RADIUS, type World } from './stage';
+import {
+  CORN_RADIUS,
+  EGG_RADIUS,
+  FOX_RADIUS,
+  HEN_RADIUS,
+  PORTAL_RADIUS,
+  type SurfaceKind,
+  type World,
+} from './stage';
 import { add, normalize, reflect, scale, vec, type Vec2 } from './vector';
 
 /**
@@ -31,9 +39,10 @@ export const FIXED_DT = 1 / 120;
 /** 벽에서 살짝 떨어뜨려 같은 면에 다시 걸리지 않게 하는 거리 */
 const SKIN = 0.01;
 /** 한 번의 이동에서 처리할 최대 충돌 수 (무한 루프 방지) */
-const MAX_HITS_PER_MOVE = 32;
+const MAX_HITS_PER_MOVE = 48;
 
 export type FlightStatus = 'flying' | 'cleared' | 'vanished';
+export type VanishCause = 'limit' | 'straw' | 'fox';
 
 export interface Flight {
   readonly pos: Vec2;
@@ -41,20 +50,34 @@ export interface Flight {
   readonly speed: number;
   /** 지금까지 튕긴 횟수 */
   readonly bounces: number;
+  /** 이번 발사의 튕김 한도 (옥수수를 먹으면 +1) */
   readonly bounceLimit: number;
   readonly status: FlightStatus;
+  /** 이번 발사 전에 이미 부서진 울타리 (통과 가능) */
+  readonly brokenBlocks: readonly number[];
+  /**
+   * 이번 발사에서 부순 울타리. 같은 비행 중에는 그대로 남아 있고
+   * 다음 발사부터 통과할 수 있다 (GDD 4.2.2 "다음 발사부터 길이 열린다").
+   */
+  readonly newlyBroken: readonly number[];
+  /** 이번 발사에서 먹은 옥수수 인덱스 */
+  readonly cornsTaken: readonly number[];
 }
 
 export type FlightEvent =
-  | { readonly kind: 'bounce'; readonly point: Vec2; readonly index: number }
+  | { readonly kind: 'bounce'; readonly point: Vec2; readonly index: number; readonly surface: SurfaceKind }
+  | { readonly kind: 'break'; readonly point: Vec2; readonly block: number }
+  | { readonly kind: 'portal'; readonly from: Vec2; readonly to: Vec2 }
+  | { readonly kind: 'corn'; readonly point: Vec2; readonly index: number }
   | { readonly kind: 'cleared'; readonly point: Vec2 }
-  | { readonly kind: 'vanished'; readonly point: Vec2 };
+  | { readonly kind: 'vanished'; readonly point: Vec2; readonly cause: VanishCause };
 
 export const createFlight = (
   origin: Vec2,
   direction: Vec2,
   bounceLimit: number,
   params: FlightParams = DEFAULT_PARAMS,
+  brokenBlocks: readonly number[] = [],
 ): Flight => ({
   pos: origin,
   dir: normalize(direction),
@@ -62,14 +85,67 @@ export const createFlight = (
   bounces: 0,
   bounceLimit,
   status: 'flying',
+  brokenBlocks,
+  newlyBroken: [],
+  cornsTaken: [],
 });
 
-const earliestWallHit = (world: World, pos: Vec2, dir: Vec2, maxDist: number): RayHit | null => {
-  let best: RayHit | null = null;
+type Contact =
+  | { readonly type: 'egg'; readonly hit: RayHit }
+  | { readonly type: 'wall'; readonly hit: RayHit; readonly kind: SurfaceKind; readonly block: number }
+  | { readonly type: 'portal'; readonly hit: RayHit; readonly exit: Vec2 }
+  | { readonly type: 'corn'; readonly hit: RayHit; readonly index: number }
+  | { readonly type: 'fox'; readonly hit: RayHit };
+
+/** 같은 거리면 알 > 여우 > 벽 > 포탈 > 옥수수 순서로 처리 (플레이어에게 유리한 쪽 우선) */
+const PRIORITY: Record<Contact['type'], number> = { egg: 0, fox: 1, wall: 2, portal: 3, corn: 4 };
+
+const earliestContact = (
+  world: World,
+  flight: Pick<Flight, 'brokenBlocks' | 'cornsTaken'>,
+  pos: Vec2,
+  dir: Vec2,
+  maxDist: number,
+): Contact | null => {
+  let best: Contact | null = null;
+  const consider = (c: Contact) => {
+    if (!best || c.hit.t < best.hit.t || (c.hit.t === best.hit.t && PRIORITY[c.type] < PRIORITY[best.type])) {
+      best = c;
+    }
+  };
+  const { stage } = world;
+
+  const eggHit = raycastCircle(pos, dir, maxDist, stage.egg, HEN_RADIUS + EGG_RADIUS);
+  if (eggHit) consider({ type: 'egg', hit: eggHit });
+
   for (const seg of world.segments) {
+    if (seg.block >= 0 && flight.brokenBlocks.includes(seg.block)) continue;
     const hit = raycastCapsule(pos, dir, maxDist, seg, HEN_RADIUS);
-    if (hit && (!best || hit.t < best.t)) best = hit;
+    if (hit) consider({ type: 'wall', hit, kind: seg.kind, block: seg.block });
   }
+
+  for (const p of stage.portals) {
+    for (const [entry, exit] of [
+      [p.a, p.b],
+      [p.b, p.a],
+    ] as const) {
+      const hit = raycastCircle(pos, dir, maxDist, entry, PORTAL_RADIUS);
+      // 이미 포탈 안에서 출발한 경우(t = 0)는 무시
+      if (hit && hit.t > 0) consider({ type: 'portal', hit, exit });
+    }
+  }
+
+  stage.corns.forEach((c, index) => {
+    if (flight.cornsTaken.includes(index)) return;
+    const hit = raycastCircle(pos, dir, maxDist, c, HEN_RADIUS + CORN_RADIUS);
+    if (hit) consider({ type: 'corn', hit, index });
+  });
+
+  for (const f of stage.foxes) {
+    const hit = raycastCircle(pos, dir, maxDist, f, HEN_RADIUS + FOX_RADIUS);
+    if (hit) consider({ type: 'fox', hit });
+  }
+
   return best;
 };
 
@@ -77,6 +153,7 @@ const earliestWallHit = (world: World, pos: Vec2, dir: Vec2, maxDist: number): R
  * 비행을 궤적을 따라 distance만큼 진행시킨다.
  * - 알에 닿으면 cleared
  * - 남은 튕김이 없는데 벽에 닿으면 vanished (N번 튕긴 뒤 다음 벽에서 사라짐)
+ * - 지푸라기 벽이나 여우에 닿으면 vanished
  * stopOnEvent가 true면 첫 이벤트에서 멈춘다 (미리보기용).
  */
 export const moveBy = (
@@ -88,46 +165,86 @@ export const moveBy = (
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return { flight, events };
 
-  let { pos, dir, bounces } = flight;
+  let { pos, dir, bounces, bounceLimit, newlyBroken, cornsTaken } = flight;
+  const { brokenBlocks } = flight;
   let status: FlightStatus = 'flying';
   let remaining = distance;
-  const egg = world.stage.egg;
 
   for (let i = 0; i < MAX_HITS_PER_MOVE && remaining > 0; i++) {
-    const wall = earliestWallHit(world, pos, dir, remaining);
-    const eggHit = raycastCircle(pos, dir, remaining, egg, HEN_RADIUS + EGG_RADIUS);
+    const contact = earliestContact(world, { brokenBlocks, cornsTaken }, pos, dir, remaining);
 
-    if (eggHit && (!wall || eggHit.t <= wall.t)) {
-      pos = add(pos, scale(dir, eggHit.t));
+    if (!contact) {
+      pos = add(pos, scale(dir, remaining));
+      break;
+    }
+
+    const { hit } = contact;
+    remaining -= hit.t;
+
+    if (contact.type === 'egg') {
+      pos = add(pos, scale(dir, hit.t));
       status = 'cleared';
       events.push({ kind: 'cleared', point: pos });
       break;
     }
 
-    if (!wall) {
-      pos = add(pos, scale(dir, remaining));
-      break;
-    }
-
-    pos = add(add(pos, scale(dir, wall.t)), scale(wall.normal, SKIN));
-    remaining -= wall.t;
-
-    if (bounces >= flight.bounceLimit) {
+    if (contact.type === 'fox') {
+      pos = add(pos, scale(dir, hit.t));
       status = 'vanished';
-      events.push({ kind: 'vanished', point: pos });
+      events.push({ kind: 'vanished', point: pos, cause: 'fox' });
       break;
     }
 
-    dir = normalize(reflect(dir, wall.normal));
+    if (contact.type === 'corn') {
+      pos = add(pos, scale(dir, hit.t));
+      cornsTaken = [...cornsTaken, contact.index];
+      bounceLimit += 1;
+      events.push({ kind: 'corn', point: pos, index: contact.index });
+      if (stopOnEvent) break;
+      continue;
+    }
+
+    if (contact.type === 'portal') {
+      const from = add(pos, scale(dir, hit.t));
+      // 출구 포탈의 트리거 원 바로 바깥에서 같은 방향으로 나온다
+      pos = add(contact.exit, scale(dir, PORTAL_RADIUS + SKIN));
+      events.push({ kind: 'portal', from, to: pos });
+      if (stopOnEvent) break;
+      continue;
+    }
+
+    // 벽
+    pos = add(add(pos, scale(dir, hit.t)), scale(hit.normal, SKIN));
+
+    if (contact.kind === 'straw') {
+      status = 'vanished';
+      events.push({ kind: 'vanished', point: pos, cause: 'straw' });
+      break;
+    }
+
+    if (bounces >= bounceLimit) {
+      status = 'vanished';
+      events.push({ kind: 'vanished', point: pos, cause: 'limit' });
+      break;
+    }
+
+    dir = normalize(reflect(dir, hit.normal));
     bounces += 1;
-    events.push({ kind: 'bounce', point: pos, index: bounces });
+    events.push({ kind: 'bounce', point: pos, index: bounces, surface: contact.kind });
+    if (contact.kind === 'fence' && !newlyBroken.includes(contact.block)) {
+      newlyBroken = [...newlyBroken, contact.block];
+      events.push({ kind: 'break', point: pos, block: contact.block });
+    }
     if (stopOnEvent) break;
   }
 
-  return { flight: { ...flight, pos, dir, bounces, status }, events };
+  return {
+    flight: { ...flight, pos, dir, bounces, bounceLimit, status, newlyBroken, cornsTaken },
+    events,
+  };
 };
 
-/** 고정 시간 간격 1스텝: 현재 속도로 이동한 뒤 감속한다. */
+/** 고정 시간 간격 1스텝: 현재 속도로 이동한 뒤 감속한다. 트램펄린에 튕기면 발사 속도로 회복. */
 export const step = (
   flight: Flight,
   world: World,
@@ -135,14 +252,18 @@ export const step = (
   dt: number = FIXED_DT,
 ): { flight: Flight; events: FlightEvent[] } => {
   const moved = moveBy(flight, world, flight.speed * dt);
-  const speed = Math.max(params.minSpeed, flight.speed * Math.exp(-params.decay * dt));
-  return { flight: { ...moved.flight, speed }, events: moved.events };
+  const boosted = moved.events.some((e) => e.kind === 'bounce' && e.surface === 'trampoline');
+  const decayed = Math.max(params.minSpeed, flight.speed * Math.exp(-params.decay * dt));
+  return { flight: { ...moved.flight, speed: boosted ? params.launchSpeed : decayed }, events: moved.events };
 };
 
 export interface PreviewPath {
-  /** 시작점, 각 튕김 지점, 끝점 순서의 꺾은선 */
-  readonly points: Vec2[];
+  /** 이어진 꺾은선 구간들. 포탈을 지나면 새 구간이 시작된다 */
+  readonly legs: Vec2[][];
+  /** 튕김 지점 (최대 3개) */
+  readonly bounces: Vec2[];
   readonly end: 'cleared' | 'vanished' | 'tail';
+  readonly endPoint: Vec2;
 }
 
 /** 미리보기에서 보여줄 튕김 수 (GDD 3.1) */
@@ -150,36 +271,62 @@ export const PREVIEW_BOUNCES = 3;
 /** 마지막으로 보여준 튕김 뒤에 흐리게 이어지는 꼬리 길이 */
 export const PREVIEW_TAIL = 160;
 const FAR = 100_000;
+const MAX_PREVIEW_EVENTS = 24;
 
 /**
  * 조준 점선 미리보기 경로. 실제 비행과 같은 moveBy()로 계산한다.
  * 튕김 3번까지 보여주고, 그 뒤는 짧은 꼬리만 그린다.
  * 그 전에 알에 닿거나 사라지면 거기서 끝난다.
+ * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우)은 모두 반영된다 (GDD 4.2.1-1).
  */
 export const previewPath = (
   world: World,
   origin: Vec2,
   direction: Vec2,
   bounceLimit: number,
+  brokenBlocks: readonly number[] = [],
 ): PreviewPath => {
-  let flight = createFlight(origin, direction, bounceLimit);
-  const points: Vec2[] = [origin];
+  let flight = createFlight(origin, direction, bounceLimit, DEFAULT_PARAMS, brokenBlocks);
+  const legs: Vec2[][] = [[origin]];
+  const bounces: Vec2[] = [];
+  const leg = () => legs[legs.length - 1]!;
 
-  for (let shown = 0; shown <= PREVIEW_BOUNCES; ) {
-    const isTail = shown === PREVIEW_BOUNCES;
+  for (let n = 0; n < MAX_PREVIEW_EVENTS; n++) {
+    const isTail = bounces.length >= PREVIEW_BOUNCES;
     const res = moveBy(flight, world, isTail ? PREVIEW_TAIL : FAR, true);
     flight = res.flight;
-    const ev = res.events[0];
-    if (!ev) {
-      points.push(flight.pos);
-      return { points, end: 'tail' };
+    if (res.events.length === 0) {
+      leg().push(flight.pos);
+      return { legs, bounces, end: 'tail', endPoint: flight.pos };
     }
-    points.push(ev.point);
-    if (ev.kind !== 'bounce') return { points, end: ev.kind };
-    shown += 1;
+    for (const ev of res.events) {
+      switch (ev.kind) {
+        case 'bounce':
+          leg().push(ev.point);
+          bounces.push(ev.point);
+          break;
+        case 'portal':
+          leg().push(ev.from);
+          legs.push([ev.to]);
+          break;
+        case 'corn':
+          leg().push(ev.point);
+          break;
+        case 'cleared':
+        case 'vanished':
+          leg().push(ev.point);
+          return { legs, bounces, end: ev.kind, endPoint: ev.point };
+        case 'break':
+          break;
+      }
+    }
+    if (isTail) return { legs, bounces, end: 'tail', endPoint: flight.pos };
   }
-  return { points, end: 'tail' };
+  return { legs, bounces, end: 'tail', endPoint: flight.pos };
 };
 
-/** 발사 원점에서 각도(라디안, 0 = 오른쪽, 시계 방향은 화면 아래)로 방향 벡터 */
+/** 각도(라디안, 0 = 오른쪽, 양수 = 화면 아래쪽 회전)로 방향 벡터 */
 export const dirFromAngle = (rad: number): Vec2 => vec(Math.cos(rad), Math.sin(rad));
+
+/** 비행이 끝난 뒤 다음 발사에 넘길 부서진 울타리 목록 */
+export const brokenAfter = (flight: Flight): number[] => [...new Set([...flight.brokenBlocks, ...flight.newlyBroken])];

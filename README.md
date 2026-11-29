@@ -33,6 +33,12 @@ npm run typecheck  # 타입 검사
 | `decay` | 감속 계수 (1/s) | 0.55 |
 | `min` | 최저 속도 (px/s, 이 아래로 줄지 않음) | 520 |
 | `n` | 모든 스테이지의 튕김 횟수 N 덮어쓰기 (최대 5) | 스테이지별 |
+| `stage` | 시작 스테이지 번호 | 1 |
+
+## 스테이지 데이터 · 검증
+- 스테이지는 `src/stages/stages.json`에 있습니다 (좌표는 논리 해상도 720×1560 기준).
+- `npm run validate:stages`: 모든 스테이지 자동 검증 (최소 튕김 = 설계값, 1발 클리어 가능, 직선 명중 불가, 옥수수 필수 여부, 울타리 2발 해법, 기믹 등장 순서)
+- `LEVEL_LAB=candidates.json npm run level:lab`: 후보 스테이지를 분석해 `candidates.out.json`에 최소 튕김과 대표 해법 경로를 저장 (레벨 디자인용)
 
 ## 구조
 ```
@@ -45,7 +51,7 @@ src/
     sim.ts         #   비행 시뮬레이션 + 조준 미리보기 (같은 moveBy 사용)
     solver.ts      #   스테이지 자동 검증 (최소 튕김, 1발 클리어 가능 여부)
     stage.ts       #   스테이지 데이터 형식, 플레이 영역
-  stages/          # 스테이지 데이터 (M1: 테스트 스테이지 3개)
+  stages/          # stages.json (1~21) + 로더
   scenes/          # Phaser 씬 (GameScene)
   tuning.ts        # URL 튜닝 파라미터
 tests/             # Vitest 단위 테스트

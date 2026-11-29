@@ -13,13 +13,16 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "level:lab": "vitest run tests/levelLab.test.ts",
+    "validate:stages": "vitest run tests/stages.test.ts"
   },
   "dependencies": {
     "phaser": "^4.2.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
     "eslint": "^10.16.0",
     "globals": "^17.14.0",
     "typescript": "~6.0.3",
