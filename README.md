@@ -2,6 +2,9 @@
 
 플라잉치킨 — 엄마닭을 벽에 튕겨 알까지 날려 보내는 세로형 모바일 물리 퍼즐 게임
 
+## 플레이
+- 웹 빌드 (main 자동 배포): https://clyne-kim.github.io/flying_chicken/
+
 ## 문서
 - [기획서 (GDD)](docs/GDD.md)
 
