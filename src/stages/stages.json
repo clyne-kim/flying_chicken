@@ -1,0 +1,125 @@
+[
+  { "id": 1, "bounceLimit": 2, "designMinBounces": 0, "note": "튜토리얼: 바로 위의 알 (직선 허용)",
+    "egg": [360, 520] },
+  { "id": 2, "bounceLimit": 3, "designMinBounces": 1, "note": "가운데 가로벽 → 옆벽 1번",
+    "egg": [360, 460], "blocks": [{ "x": 200, "y": 760, "w": 320, "h": 40 }] },
+  { "id": 3, "bounceLimit": 4, "designMinBounces": 2, "note": "왼쪽 선반 뒤 구석의 알",
+    "egg": [150, 330], "blocks": [{ "x": 30, "y": 560, "w": 370, "h": 40 }] },
+
+  { "id": 4, "bounceLimit": 3, "designMinBounces": 1, "newGimmick": "trampoline", "note": "트램펄린 소개: 양옆 트램펄린",
+    "egg": [360, 420],
+    "blocks": [
+      { "x": 220, "y": 720, "w": 280, "h": 40 },
+      { "x": 30, "y": 520, "w": 36, "h": 560, "type": "trampoline" },
+      { "x": 654, "y": 520, "w": 36, "h": 560, "type": "trampoline" }
+    ] },
+  { "id": 5, "bounceLimit": 3, "designMinBounces": 2, "note": "오른쪽 선반 뒤, 천장 트램펄린",
+    "egg": [560, 330],
+    "blocks": [
+      { "x": 300, "y": 560, "w": 390, "h": 40 },
+      { "x": 330, "y": 190, "w": 260, "h": 30, "type": "trampoline" }
+    ] },
+  { "id": 6, "bounceLimit": 4, "designMinBounces": 3, "note": "가운데 기둥 + 양옆 트램펄린",
+    "egg": [360, 300],
+    "blocks": [
+      { "x": 160, "y": 480, "w": 400, "h": 40 },
+      { "x": 340, "y": 520, "w": 40, "h": 360 },
+      { "x": 30, "y": 300, "w": 36, "h": 400, "type": "trampoline" },
+      { "x": 654, "y": 300, "w": 36, "h": 400, "type": "trampoline" }
+    ] },
+
+  { "id": 7, "bounceLimit": 3, "designMinBounces": 1, "newGimmick": "straw", "note": "지푸라기 소개: 오른벽 전체가 지푸라기",
+    "egg": [360, 440],
+    "blocks": [
+      { "x": 200, "y": 740, "w": 320, "h": 40 },
+      { "x": 654, "y": 190, "w": 36, "h": 1180, "type": "straw" }
+    ] },
+  { "id": 8, "bounceLimit": 3, "designMinBounces": 2, "note": "왼쪽 천장이 지푸라기",
+    "egg": [150, 330],
+    "blocks": [
+      { "x": 30, "y": 560, "w": 370, "h": 40 },
+      { "x": 30, "y": 190, "w": 330, "h": 30, "type": "straw" }
+    ] },
+  { "id": 9, "bounceLimit": 4, "designMinBounces": 3, "note": "선반 두 개 + 왼쪽 위 지푸라기",
+    "egg": [580, 300],
+    "blocks": [
+      { "x": 30, "y": 860, "w": 420, "h": 40 },
+      { "x": 290, "y": 520, "w": 400, "h": 40 },
+      { "x": 30, "y": 190, "w": 36, "h": 330, "type": "straw" }
+    ] },
+
+  { "id": 10, "bounceLimit": 3, "designMinBounces": 1, "newGimmick": "fence", "note": "울타리 소개: 알 앞의 울타리",
+    "egg": [360, 420],
+    "blocks": [
+      { "x": 220, "y": 620, "w": 280, "h": 40, "type": "fence" },
+      { "x": 30, "y": 620, "w": 80, "h": 40 },
+      { "x": 610, "y": 620, "w": 80, "h": 40 }
+    ] },
+  { "id": 11, "bounceLimit": 3, "designMinBounces": 2, "note": "선반 일부가 울타리",
+    "egg": [180, 330],
+    "blocks": [
+      { "x": 30, "y": 560, "w": 200, "h": 40 },
+      { "x": 230, "y": 560, "w": 180, "h": 40, "type": "fence" }
+    ] },
+  { "id": 12, "bounceLimit": 4, "designMinBounces": 3, "note": "울타리 두 개가 달린 선반",
+    "egg": [580, 300],
+    "blocks": [
+      { "x": 30, "y": 860, "w": 300, "h": 40 },
+      { "x": 330, "y": 860, "w": 120, "h": 40, "type": "fence" },
+      { "x": 290, "y": 520, "w": 260, "h": 40 },
+      { "x": 550, "y": 520, "w": 140, "h": 40, "type": "fence" }
+    ] },
+
+  { "id": 13, "bounceLimit": 4, "designMinBounces": 2, "newGimmick": "portal", "note": "포탈 소개: 닫힌 방 안의 알",
+    "egg": [180, 330],
+    "portals": [{ "a": [560, 900], "b": [330, 330] }],
+    "blocks": [
+      { "x": 30, "y": 520, "w": 440, "h": 40 },
+      { "x": 430, "y": 190, "w": 40, "h": 330 }
+    ] },
+  { "id": 14, "bounceLimit": 3, "designMinBounces": 2, "note": "닫힌 방 + 왼쪽 포탈",
+    "egg": [560, 300],
+    "portals": [{ "a": [160, 800], "b": [470, 300] }],
+    "blocks": [
+      { "x": 250, "y": 450, "w": 440, "h": 40 },
+      { "x": 250, "y": 190, "w": 40, "h": 300 }
+    ] },
+  { "id": 15, "bounceLimit": 4, "designMinBounces": 3, "note": "포탈로 위층 이동",
+    "egg": [150, 300],
+    "portals": [{ "a": [560, 1000], "b": [560, 700] }],
+    "blocks": [
+      { "x": 30, "y": 820, "w": 520, "h": 40 },
+      { "x": 30, "y": 520, "w": 520, "h": 40 }
+    ] },
+
+  { "id": 16, "bounceLimit": 1, "designMinBounces": 2, "requiresCorn": true, "newGimmick": "corn", "note": "옥수수 소개: 먹어야 튕김이 모자라지 않음",
+    "egg": [150, 330], "corns": [[508, 1050]],
+    "blocks": [{ "x": 30, "y": 560, "w": 370, "h": 40 }] },
+  { "id": 17, "bounceLimit": 2, "designMinBounces": 3, "requiresCorn": true, "note": "옥수수 + 선반 두 개",
+    "egg": [580, 300], "corns": [[212, 1200]],
+    "blocks": [
+      { "x": 30, "y": 860, "w": 420, "h": 40 },
+      { "x": 290, "y": 520, "w": 400, "h": 40 }
+    ] },
+  { "id": 18, "bounceLimit": 2, "designMinBounces": 3, "requiresCorn": true, "note": "옥수수 + 트램펄린",
+    "egg": [360, 280], "corns": [[212, 888]],
+    "blocks": [
+      { "x": 130, "y": 460, "w": 460, "h": 40 },
+      { "x": 430, "y": 760, "w": 260, "h": 40 },
+      { "x": 654, "y": 190, "w": 36, "h": 400, "type": "trampoline" }
+    ] },
+
+  { "id": 19, "bounceLimit": 3, "designMinBounces": 1, "newGimmick": "fox", "note": "여우 소개: 길목의 여우",
+    "egg": [360, 400], "foxes": [[360, 800]],
+    "blocks": [{ "x": 30, "y": 560, "w": 200, "h": 40 }, { "x": 490, "y": 560, "w": 200, "h": 40 }] },
+  { "id": 20, "bounceLimit": 3, "designMinBounces": 2, "note": "여우 둘",
+    "egg": [150, 300], "foxes": [[500, 800], [250, 700]],
+    "blocks": [{ "x": 30, "y": 520, "w": 400, "h": 40 }] },
+  { "id": 21, "bounceLimit": 3, "designMinBounces": 2, "note": "여우 + 울타리 + 트램펄린",
+    "egg": [560, 300], "foxes": [[360, 700]],
+    "blocks": [
+      { "x": 290, "y": 520, "w": 400, "h": 40 },
+      { "x": 30, "y": 860, "w": 300, "h": 40, "type": "fence" },
+      { "x": 30, "y": 190, "w": 36, "h": 600, "type": "trampoline" }
+    ] }
+]
