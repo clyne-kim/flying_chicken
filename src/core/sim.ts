@@ -249,8 +249,22 @@ export const moveBy = (
 
     if (contact.type === 'portal') {
       const from = add(pos, scale(dir, hit.t));
-      // 출구 포탈의 트리거 원 바로 바깥에서 같은 방향으로 나온다
-      pos = add(contact.exit, scale(dir, PORTAL_RADIUS + SKIN));
+      // 출구 포탈의 트리거 원 바로 바깥에서 같은 방향으로 나온다.
+      // 출구가 벽 가까이 있으면 순간이동한 자리가 벽과 겹쳐 벽을 뚫고 나가므로,
+      // 출구 중심에서 그 자리까지 벽을 검사해 벽 앞에 멈춘다 (다음 반복에서 그 벽에 튕긴다).
+      const exitDist = PORTAL_RADIUS + SKIN;
+      let wallT = exitDist;
+      let wallNormal: Vec2 | null = null;
+      for (const seg of world.segments) {
+        if (seg.block >= 0 && brokenBlocks.includes(seg.block)) continue;
+        const w = raycastCapsule(contact.exit, dir, exitDist, seg, HEN_RADIUS);
+        if (w && w.t < wallT) {
+          wallT = w.t;
+          wallNormal = w.normal;
+        }
+      }
+      pos = add(contact.exit, scale(dir, wallT));
+      if (wallNormal) pos = add(pos, scale(wallNormal, SKIN));
       events.push({ kind: 'portal', from, to: pos });
       if (stopOnEvent) break;
       continue;
