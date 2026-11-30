@@ -56,6 +56,11 @@ describe('auto validation (GDD 5.3, 5.5)', () => {
       if (stage.id > 3) expect(a.directHit).toBe(false);
       // 옥수수 스테이지: 옥수수 없이는 N 안에 클리어 불가
       if (stage.requiresCorn) expect(a.oneShotAnglesWithoutCorn).toBe(0);
+      // 트램펄린 소개 스테이지: 트램펄린을 일반 벽으로 세면 N 안에 클리어할 수 없다 (트램펄린 필수)
+      if (stage.newGimmick === 'trampoline') {
+        expect(a.minBouncesTrampolineAsWall).not.toBeNull();
+        expect(a.minBouncesTrampolineAsWall!).toBeGreaterThan(stage.bounceLimit);
+      }
     });
   }
 });

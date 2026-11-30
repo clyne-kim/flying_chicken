@@ -34,7 +34,7 @@ it.skipIf(!input)('level lab', () => {
       f = res.flight;
       for (const e of res.events) if ('point' in e) pts.push([Math.round(e.point.x), Math.round(e.point.y)]);
     }
-    return { id: r.id, N: r.bounceLimit, B: a.minBounces, one: a.oneShotAngles, noCorn: a.oneShotAnglesWithoutCorn, width: (best[1] - best[0]) * 0.1, deg, path: pts };
+    return { id: r.id, N: r.bounceLimit, B: a.minBounces, Bwall: a.minBouncesTrampolineAsWall, direct: a.directHit, one: a.oneShotAngles, noCorn: a.oneShotAnglesWithoutCorn, width: (best[1] - best[0]) * 0.1, deg, path: pts };
   });
   writeFileSync(input!.replace(/\.json$/, '.out.json'), JSON.stringify(out, null, 1));
 }, 600_000);
