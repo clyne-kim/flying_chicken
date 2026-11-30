@@ -91,6 +91,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    audio.setTrack('game');
     // 같은 인스턴스가 다시 쓰이므로 (재시작 · 테마 변경) 이전 상태를 비운다
     this.pauseClose = null;
     onBack(this, () => {

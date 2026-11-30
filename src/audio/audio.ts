@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { store } from '../meta/store';
-import { startMusic, type MusicHandle } from './music';
+import { startMusic, TRACKS, type MusicHandle, type TrackName } from './music';
 import { SFX, type SfxName, type SfxOpts, type Synth } from './sfx';
 
 /**
@@ -9,6 +9,8 @@ import { SFX, type SfxName, type SfxOpts, type Synth } from './sfx';
  * - 모바일(특히 iOS)은 사용자가 화면을 탭하기 전에는 소리를 낼 수 없어,
  *   첫 탭(pointerup / touchend / click)에서 AudioContext를 만들고 깨운다 (잠금 해제).
  * - 장면을 다시 만들어도(테마 변경, 다시 하기) 음악이 끊기지 않도록 게임 전체에서 하나만 쓴다.
+ * - 배경 음악은 두 곡: 메뉴(타이틀 · 스테이지 선택)와 게임 플레이. 장면이 setTrack으로 고르고,
+ *   이미 그 곡이 나오고 있으면 그대로 두며, 다른 곡이면 천천히 바꾼다(크로스페이드).
  * - 앱이 백그라운드로 가면 멈추고, 돌아오면 다시 재생한다.
  */
 class AudioManager {
@@ -16,6 +18,10 @@ class AudioManager {
   private sfxBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private music: MusicHandle | null = null;
+  /** 지금 나와야 할 곡 (잠금 해제 전에도 기억해 둔다) */
+  private wantedTrack: TrackName = 'menu';
+  /** 지금 실제로 나오는 곡 */
+  private playingTrack: TrackName | null = null;
   private installed = false;
   /** 소리를 멈춘 이유들 (화면 숨김 · 앱 백그라운드 · 광고). 하나라도 있으면 멈춘다 */
   private pauseReasons = new Set<string>();
@@ -43,6 +49,18 @@ class AudioManager {
   /** 테스트 · 자동화 확인용 */
   get state(): AudioContextState | 'none' {
     return this.ctx?.state ?? 'none';
+  }
+
+  /** 테스트 · 자동화 확인용: 지금 나오는 곡 */
+  get track(): TrackName | null {
+    return this.playingTrack;
+  }
+
+  /** 장면에서 배경 음악 곡을 고른다. 같은 곡이면 아무것도 하지 않아 음악이 끊기지 않는다 */
+  setTrack(name: TrackName): void {
+    if (this.wantedTrack === name && this.playingTrack === name) return;
+    this.wantedTrack = name;
+    this.applySettings();
   }
 
   private unlock(): void {
@@ -79,10 +97,16 @@ class AudioManager {
     const now = this.ctx.currentTime;
     this.sfxBus.gain.setTargetAtTime(sound ? 1 : 0, now, 0.01);
     this.musicBus.gain.setTargetAtTime(music ? 0.55 : 0, now, 0.15);
-    if (music && !this.music) this.music = startMusic(this.ctx, this.musicBus);
+    if (music && this.playingTrack !== this.wantedTrack) {
+      // 다른 곡이 나오고 있으면 그 곡은 천천히 줄이고 새 곡을 천천히 키운다
+      this.music?.stop();
+      this.music = startMusic(this.ctx, this.musicBus, TRACKS[this.wantedTrack]);
+      this.playingTrack = this.wantedTrack;
+    }
     if (!music && this.music) {
       const m = this.music;
       this.music = null;
+      this.playingTrack = null;
       setTimeout(() => m.stop(), 600);
     }
   }

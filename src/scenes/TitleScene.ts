@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { audio } from '../audio/audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { LATIN_FONT, t } from '../i18n';
 import { palette } from '../theme';
@@ -12,6 +13,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    audio.setTrack('menu');
     const th = palette();
     const cx = GAME_WIDTH / 2;
     this.cameras.main.setBackgroundColor(th.background);
