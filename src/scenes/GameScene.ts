@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { showRewardedAd } from '../ads';
+import { preloadRewardedAd, showRewardedAd } from '../ads';
 import { audio } from '../audio/audio';
 import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
@@ -19,6 +19,7 @@ import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
 import { t as tr } from '../i18n';
+import { onBack } from '../native';
 import { palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop } from '../ui/backdrop';
@@ -77,6 +78,8 @@ export class GameScene extends Phaser.Scene {
   private pauseLayer: Phaser.GameObjects.Container | null = null;
   private introLayer: Phaser.GameObjects.Container | null = null;
   private hatchSkip: (() => void) | null = null;
+  /** 일시정지 창 닫기 (열려 있을 때만) */
+  private pauseClose: (() => void) | null = null;
 
   constructor() {
     super('Game');
@@ -89,6 +92,11 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     // 같은 인스턴스가 다시 쓰이므로 (재시작 · 테마 변경) 이전 상태를 비운다
+    this.pauseClose = null;
+    onBack(this, () => {
+      if (this.pauseClose) this.pauseClose();
+      else if (this.phase !== 'intro') this.showPause();
+    });
     this.bounceLabels = [];
     this.gimmickObjects = [];
     this.cornObjects = [];
@@ -252,6 +260,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (this.emptyCard) return;
+    preloadRewardedAd();
     const cx = GAME_WIDTH / 2;
     const cy = this.stage.launch.y - 240;
     const g = this.add.graphics();
@@ -270,8 +279,9 @@ export class GameScene extends Phaser.Scene {
       icon: (ig) => drawDrumstick(ig, 230, 0, 40),
       onTap: () => {
         ad.setEnabled(false);
-        void showRewardedAd().then((ok) => {
-          if (ok) store.rewardAd();
+        void showRewardedAd().then((res) => {
+          if (res === 'rewarded') store.rewardAd();
+          else if (res === 'failed') this.toast(tr('game.empty.adFailed'));
           this.chip?.bump();
           ad.setEnabled(true);
           this.updateEmptyCard();
@@ -289,6 +299,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- overlays
+
+  /** 화면 위쪽에 잠깐 떴다 사라지는 안내 */
+  private toast(text: string): void {
+    const t = label(this, GAME_WIDTH / 2, ARENA.y + 70, text, { size: 26, maxWidth: 620 }).setDepth(40);
+    const g = this.add.graphics().setDepth(39);
+    drawCard(g, GAME_WIDTH / 2, ARENA.y + 70, t.displayWidth + 60, 70, palette().surface, 35, 4);
+    this.tweens.add({ targets: [t, g], alpha: 0, delay: 2200, duration: 400, onComplete: () => { t.destroy(); g.destroy(); } });
+  }
 
   private showIntro(g: GimmickId): void {
     this.phase = 'intro';
@@ -346,8 +364,10 @@ export class GameScene extends Phaser.Scene {
     const close = () => {
       this.pauseLayer?.destroy();
       this.pauseLayer = null;
+      this.pauseClose = null;
       this.paused = false;
     };
+    this.pauseClose = close;
     const items: Phaser.GameObjects.GameObject[] = [
       scrim(this, GAME_WIDTH, GAME_HEIGHT),
       card,

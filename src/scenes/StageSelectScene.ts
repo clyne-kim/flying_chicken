@@ -5,6 +5,7 @@ import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
 import { t as tr } from '../i18n';
+import { onBack } from '../native';
 import { palette } from '../theme';
 import { font, button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth } from '../ui/widgets';
 
@@ -48,6 +49,7 @@ export class StageSelectScene extends Phaser.Scene {
     const t = palette();
     const progress = store.progress;
     const count = STAGES.length;
+    onBack(this, () => this.scene.start('Title'));
     const current = currentStageId(progress, count);
     this.worldH = TOP_BAR + BOTTOM_PAD + (count - 1) * SPACING + 260;
     const cam = this.cameras.main;

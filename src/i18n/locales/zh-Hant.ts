@@ -20,6 +20,7 @@ export const zhHant: Messages = {
   'game.empty.sub': "雞媽媽要吃點東西才能飛。",
   'game.empty.ad': "看廣告 · +3",
   'game.empty.wait': "或等待 · {time} 後恢復 1 個",
+  'game.empty.adFailed': '廣告載入失敗，請稍後再試。',
   'game.newGimmick': "新機關",
   'game.gotIt': "知道了！",
   'game.paused': "已暫停",

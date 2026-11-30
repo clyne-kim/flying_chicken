@@ -26,6 +26,7 @@ export const en = {
   'game.empty.sub': 'Mom needs a snack to fly.',
   'game.empty.ad': 'Watch ad · +3',
   'game.empty.wait': 'or wait · next one in {time}',
+  'game.empty.adFailed': "Couldn't load an ad. Try again soon.",
   'game.newGimmick': 'NEW GIMMICK',
   'game.gotIt': 'Got it!',
   'game.paused': 'Paused',

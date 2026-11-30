@@ -4,6 +4,7 @@ import type { Stars } from '../meta/progress';
 import { STAGES } from '../stages/loadStages';
 import { audio } from '../audio/audio';
 import { t as tr, tn } from '../i18n';
+import { onBack } from '../native';
 import { palette } from '../theme';
 import { createChick, createHen } from '../ui/figures';
 import { button, drawCard, drawDrumstick, drawStar, label, fitWidth } from '../ui/widgets';
@@ -89,6 +90,7 @@ export class ResultScene extends Phaser.Scene {
 
     const next = () => this.scene.start('Game', { stageId: r.stageId + 1 });
     const stages = () => this.scene.start('StageSelect', { focusId: isLast ? r.stageId : r.stageId + 1 });
+    onBack(this, stages);
     if (isLast) {
       button(this, { x: cx, y: 1230, w: 640, h: 116, text: tr('common.stages'), primary: true, size: 40, onTap: stages });
     } else {

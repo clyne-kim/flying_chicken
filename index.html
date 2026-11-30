@@ -12,7 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
     <style>
       html, body { margin: 0; height: 100%; background: #FFF4E0; overflow: hidden; touch-action: none; }
-      #game { position: fixed; inset: 0; }
+      /* 노치 · 홈 표시줄을 피해서 게임 화면을 놓는다 (앱, iOS Safari) */
+      #game { position: fixed; top: env(safe-area-inset-top); right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); }
       /* 스크립트가 뜨기 전 깜빡임 방지 (OS 다크 설정) */
       @media (prefers-color-scheme: dark) { html, body { background: #1F1915; } }
     </style>

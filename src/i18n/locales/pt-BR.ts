@@ -20,6 +20,7 @@ export const ptBR: Messages = {
   'game.empty.sub': "A mamãe galinha precisa de um lanche para voar.",
   'game.empty.ad': "Ver anúncio · +3",
   'game.empty.wait': "ou espere · próxima em {time}",
+  'game.empty.adFailed': 'Não foi possível carregar o anúncio. Tente de novo.',
   'game.newGimmick': "NOVO OBSTÁCULO",
   'game.gotIt': "Entendi!",
   'game.paused': "Pausado",
