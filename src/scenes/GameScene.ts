@@ -4,9 +4,9 @@ import { audio } from '../audio/audio';
 import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
   FIXED_DT,
-  brokenAfter,
   createFlight,
   previewPath,
+  starBounces,
   step,
   type Flight,
   type FlightEvent,
@@ -15,16 +15,17 @@ import {
 import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
 import { formatCountdown } from '../meta/drumsticks';
+import { starsForBounces, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
-import { t as tr } from '../i18n';
+import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
 import { palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop } from '../ui/backdrop';
 import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack } from '../ui/figures';
-import { button, drawCard, drawDrumstick, drumstickChip, fitWidth, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
+import { button, drawCard, drawDrumstick, drawStar, drumstickChip, fitWidth, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
 import type { ResultData } from './ResultScene';
 
 /**
@@ -40,6 +41,9 @@ const gimmickInfo = (g: GimmickId) => ({
   title: tr(`gimmick.${g}.title`),
   text: tr(`gimmick.${g}.text`),
 });
+
+/** ★2 구간 점 색 (스테이지 선택 화면의 ★2 후광과 같은 은색) */
+const SILVER = 0xc9ced6;
 
 type Phase = 'intro' | 'ready' | 'aiming' | 'flying' | 'hatching';
 
@@ -57,12 +61,14 @@ export class GameScene extends Phaser.Scene {
   private flight: Flight | null = null;
   private accumulator = 0;
   private shots = 0;
-  /** 부서진 울타리 (스테이지를 다시 시작할 때까지 유지) */
+  /** 이번 비행에서 부서진 울타리 (비행이 끝나면 복원, GDD 4.2.1-2) */
   private broken: number[] = [];
 
   private aimDir: Vec2 | null = null;
 
   private stageLayer!: Phaser.GameObjects.Graphics;
+  /** 울타리만 따로 그린다 (부서지고 복원될 때 이 층만 다시 그림) */
+  private fenceLayer!: Phaser.GameObjects.Graphics;
   private gimmickObjects: Phaser.GameObjects.GameObject[] = [];
   private cornObjects: Phaser.GameObjects.Container[] = [];
   private previewGfx!: Phaser.GameObjects.Graphics;
@@ -72,6 +78,9 @@ export class GameScene extends Phaser.Scene {
   private egg!: Phaser.GameObjects.Container;
   private shotsText!: Phaser.GameObjects.Text;
   private dotsGfx!: Phaser.GameObjects.Graphics;
+  /** 튕김 점 옆에 지금 받을 별 (GDD 7.2) */
+  private tierGfx!: Phaser.GameObjects.Graphics;
+  private shownTier: Stars | null = null;
   private chip: DrumstickChip | null = null;
   private emptyCard: Phaser.GameObjects.Container | null = null;
   private emptyTimer: Phaser.GameObjects.Text | null = null;
@@ -118,6 +127,7 @@ export class GameScene extends Phaser.Scene {
     this.tuning = readTuning();
     this.world = buildWorld(this.stage);
     this.stageLayer = this.add.graphics();
+    this.fenceLayer = this.add.graphics();
     this.drawStage();
     this.egg = createEgg(this, this.stage.egg.x, this.stage.egg.y);
     this.previewGfx = this.add.graphics().setDepth(5);
@@ -139,6 +149,7 @@ export class GameScene extends Phaser.Scene {
     this.resetHen();
     const g = this.stage.newGimmick;
     if (g && !store.progress.seenIntros.includes(g)) this.showIntro(g);
+    else this.showGoal();
   }
 
   private bounceLimit(): number {
@@ -157,6 +168,13 @@ export class GameScene extends Phaser.Scene {
     this.henFace.setRotation(0);
     this.previewGfx.clear();
     this.bounceLabels.forEach((t) => t.setVisible(false));
+    // 부서진 울타리는 비행이 끝나면 복원된다
+    if (this.broken.length > 0) {
+      this.broken = [];
+      this.drawFences();
+      this.fenceLayer.setAlpha(0);
+      this.tweens.add({ targets: this.fenceLayer, alpha: 1, duration: 220 });
+    }
     // 옥수수는 발사마다 다시 나타난다
     this.cornObjects.forEach((o) => o.setVisible(true).setScale(1));
     this.updateHud(this.bounceLimit());
@@ -174,9 +192,10 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(t.playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
     drawBackdrop(g, areaOf(this.stage.id), this.stage.id);
     g.lineStyle(12, t.wall).strokeRect(ARENA.x - 6, ARENA.y - 6, ARENA.w + 12, ARENA.h + 12);
-    this.stage.blocks.forEach((b, i) => {
-      if (!this.broken.includes(i)) drawBlock(g, b);
+    this.stage.blocks.forEach((b) => {
+      if (b.type !== 'fence') drawBlock(g, b);
     });
+    this.drawFences();
     this.stage.curves.forEach((cv) => drawCurve(g, cv));
     g.lineStyle(3, t.launchRing).strokeCircle(this.stage.launch.x, this.stage.launch.y, HEN_RADIUS + 10);
 
@@ -189,6 +208,14 @@ export class GameScene extends Phaser.Scene {
       this.gimmickObjects.push(corn);
     });
     this.stage.foxes.forEach((f) => this.gimmickObjects.push(createFox(this, f.x, f.y)));
+  }
+
+  private drawFences(): void {
+    const g = this.fenceLayer;
+    g.clear();
+    this.stage.blocks.forEach((b, i) => {
+      if (b.type === 'fence' && !this.broken.includes(i)) drawBlock(g, b);
+    });
   }
 
   // ---------------------------------------------------------------- HUD
@@ -219,6 +246,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.dotsGfx = this.add.graphics();
+    this.tierGfx = this.add.graphics();
+    this.shownTier = null;
     label(this, GAME_WIDTH / 2, ARENA.y + ARENA.h + 92, tr('game.bounces'), { size: 22, maxWidth: 400 });
 
     if (this.tuning.active) {
@@ -234,6 +263,11 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * 튕김 점 + 별 구간 (GDD 7.2). 점은 오른쪽부터 꺼진다.
+   * 오른쪽 B개(+ 먹은 옥수수)는 금색: 다 써도 ★3. 그다음 1개는 은색: 쓰면 ★2. 나머지는 ★1 구간.
+   * 남은 점 수 ≥ N − B 이면 ★3 (= 별점 튕김 수 ≤ B, 옥수수를 먹어도 경계 위치는 그대로).
+   */
   private updateHud(remaining: number, limit: number = this.bounceLimit()): void {
     this.shotsText.setText(tr('game.shots', { n: this.shots }));
     const g = this.dotsGfx;
@@ -242,11 +276,41 @@ export class GameScene extends Phaser.Scene {
     const gap = 46;
     const y = ARENA.y + ARENA.h + 50;
     const x0 = GAME_WIDTH / 2 - ((limit - 1) * gap) / 2;
+    const gold = this.bounceLimit() - this.stage.designMinBounces;
     for (let i = 0; i < limit; i++) {
       const x = x0 + i * gap;
-      if (i < remaining) g.fillStyle(t.dotFill).fillCircle(x, y, 15);
+      const zone = i >= gold ? COLORS.gold : i === gold - 1 ? SILVER : t.dotFill;
+      if (i < remaining) g.fillStyle(zone).fillCircle(x, y, 15);
+      else if (zone !== t.dotFill) g.lineStyle(3, zone, 0.8).strokeCircle(x, y, 9);
       g.lineStyle(5, i < remaining ? t.edge : t.off).strokeCircle(x, y, 15);
     }
+    const tier: Stars = remaining >= gold ? 3 : remaining >= gold - 1 ? 2 : 1;
+    this.drawTier(tier);
+  }
+
+  /** 지금 받을 별 3개 (튕김 점 오른쪽). 별이 줄어들면 살짝 튄다 */
+  private drawTier(tier: Stars): void {
+    // 별 묶음 가운데를 원점으로 두고 그려야 크기 트윈이 제자리에서 튄다
+    const g = this.tierGfx.setPosition(GAME_WIDTH - 94, ARENA.y + ARENA.h + 50);
+    g.clear();
+    for (let i = 0; i < 3; i++) drawStar(g, (i - 1) * 34, 0, 15, i < tier);
+    if (this.shownTier !== null && tier < this.shownTier) {
+      this.tweens.add({ targets: g, scale: { from: 1.06, to: 1 }, duration: 160, ease: 'Back.Out' });
+    }
+    this.shownTier = tier;
+  }
+
+  /** 스테이지 시작: ★3 기준을 잠깐 보여준다 (GDD 7.2) */
+  private showGoal(): void {
+    const cx = GAME_WIDTH / 2;
+    const cy = ARENA.y + 70;
+    const text = label(this, cx + 62, cy, tn('stars.goal', this.stage.designMinBounces), { size: 28, maxWidth: 440 }).setDepth(40);
+    const w = text.displayWidth + 180;
+    const g = this.add.graphics().setDepth(39);
+    drawCard(g, cx, cy, w, 76, palette().surface, 38, 4);
+    const left = cx + 62 - text.displayWidth / 2 - 104;
+    for (let i = 0; i < 3; i++) drawStar(g, left + i * 34, cy, 15, true);
+    this.tweens.add({ targets: [text, g], alpha: 0, delay: 2600, duration: 400, onComplete: () => { text.destroy(); g.destroy(); } });
   }
 
   // ---------------------------------------------------------------- drumsticks
@@ -348,6 +412,7 @@ export class GameScene extends Phaser.Scene {
         this.introLayer = null;
         this.phase = 'ready';
         this.updateEmptyCard();
+        this.showGoal();
       },
     });
     parts.push(ok.root);
@@ -429,7 +494,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.aimDir = toFinger;
     this.henFace.setRotation(Math.atan2(toFinger.y, toFinger.x));
-    const path = previewPath(this.world, this.stage.launch, toFinger, this.bounceLimit(), this.broken);
+    const path = previewPath(this.world, this.stage.launch, toFinger, this.bounceLimit());
     this.drawAim(finger, path);
   }
 
@@ -449,7 +514,7 @@ export class GameScene extends Phaser.Scene {
     audio.play('launch');
     audio.vibrate(15);
     this.shots += 1;
-    this.flight = createFlight(this.stage.launch, dir, this.bounceLimit(), this.tuning.params, this.broken);
+    this.flight = createFlight(this.stage.launch, dir, this.bounceLimit(), this.tuning.params);
     this.accumulator = 0;
     this.phase = 'flying';
     this.updateHud(this.bounceLimit());
@@ -555,8 +620,10 @@ export class GameScene extends Phaser.Scene {
         audio.vibrate(10);
         break;
       case 'break':
-        // 금이 간 울타리 표시. 실제로는 다음 발사부터 통과할 수 있다
-        this.drawCrack(ev.point);
+        // 울타리는 바로 부서져 이번 비행 동안 지나갈 수 있다
+        this.broken = [...this.broken, ev.block];
+        this.drawFences();
+        this.splinters(ev.point);
         this.cameras.main.shake(120, 0.006);
         audio.play('fence');
         audio.vibrate(25);
@@ -621,27 +688,30 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 울타리에 금이 간 표시 (다음 발사 전에 사라짐) */
-  private drawCrack(at: Vec2): void {
-    const g = this.stageLayer;
-    g.lineStyle(5, COLORS.ink);
-    g.lineBetween(at.x - 10, at.y - 30, at.x + 6, at.y - 4);
-    g.lineBetween(at.x + 6, at.y - 4, at.x - 6, at.y + 12);
-    g.lineBetween(at.x - 6, at.y + 12, at.x + 8, at.y + 32);
-  }
-
-  /** 비행이 끝나면 이번에 부순 울타리를 지운다 */
-  private applyBreaks(): void {
-    if (!this.flight) return;
-    const next = brokenAfter(this.flight);
-    if (next.length !== this.broken.length) {
-      this.broken = next;
-      this.drawStage();
+  /** 울타리가 부서질 때 나무 조각이 흩어진다 */
+  private splinters(at: Vec2): void {
+    for (let i = 0; i < 6; i++) {
+      const a = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      const d = Phaser.Math.Between(40, 90);
+      const p = this.add
+        .rectangle(at.x, at.y, 26, 8, COLORS.fence)
+        .setStrokeStyle(2.5, COLORS.ink)
+        .setAngle(Phaser.Math.Between(0, 180))
+        .setDepth(5);
+      this.tweens.add({
+        targets: p,
+        x: at.x + Math.cos(a) * d,
+        y: at.y + Math.sin(a) * d + 24,
+        angle: p.angle + Phaser.Math.Between(-160, 160),
+        alpha: 0,
+        duration: Phaser.Math.Between(380, 560),
+        ease: 'Quad.Out',
+        onComplete: () => p.destroy(),
+      });
     }
   }
 
   private onVanished(at: Vec2): void {
-    this.applyBreaks();
     this.phase = 'hatching'; // 사라지는 동안 입력 막기 (아래 resetHen에서 ready로)
     this.flight = null;
     this.hen.setPosition(at.x, at.y);
@@ -659,7 +729,6 @@ export class GameScene extends Phaser.Scene {
 
   /** 클리어: 기록 저장 → 부화 연출(약 1.5초, 탭하면 건너뛰기) → 결과 화면 (GDD 7.5) */
   private onCleared(): void {
-    this.applyBreaks();
     this.phase = 'hatching';
     if (this.flight) this.hen.setPosition(this.flight.pos.x, this.flight.pos.y);
     // 알의 금이 가려지지 않게 엄마닭이 알에서 살짝 물러난다
@@ -667,11 +736,13 @@ export class GameScene extends Phaser.Scene {
     const awayLen = length(away) || 1;
     const backX = this.hen.x + (away.x / awayLen) * 46;
     const backY = this.hen.y + (away.y / awayLen) * 46;
+    const bounces = this.flight ? starBounces(this.flight) : 0;
     this.flight = null;
-    const res = store.recordClear(this.stage.id, this.shots);
+    const res = store.recordClear(this.stage.id, starsForBounces(bounces, this.stage.designMinBounces));
     const data: ResultData = {
       stageId: this.stage.id,
-      shots: this.shots,
+      bounces,
+      minBounces: this.stage.designMinBounces,
       stars: res.stars,
       firstClear: res.firstClear,
       improved: res.improved,

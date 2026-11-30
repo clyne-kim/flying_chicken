@@ -16,7 +16,8 @@ import {
   isUnlocked,
   markIntroSeen,
   recordClear,
-  starsForShots,
+  starsForBounces,
+  starThresholds,
   totalStars,
 } from '../src/meta/progress';
 import { SAVE_KEY, defaultSave, loadSave, parseSave, writeSave, type KeyValueStore } from '../src/meta/save';
@@ -85,15 +86,17 @@ describe('drumsticks (GDD 6.1)', () => {
 });
 
 describe('progress (GDD 4.4)', () => {
-  it('stars by shots', () => {
-    expect([1, 2, 3, 7].map(starsForShots)).toEqual([3, 2, 1, 1]);
+  it('stars by star-bounces against the stage B (★3 ≤ B, ★2 = B + 1)', () => {
+    expect([0, 2, 3, 4, 7].map((b) => starsForBounces(b, 2))).toEqual([3, 3, 2, 1, 1]);
+    expect([0, 1, 2].map((b) => starsForBounces(b, 0))).toEqual([3, 2, 1]);
+    expect(starThresholds(3)).toEqual({ three: 3, two: 4 });
   });
 
   it('unlocks stages in order', () => {
     let p = emptyProgress();
     expect(isUnlocked(p, 1)).toBe(true);
     expect(isUnlocked(p, 2)).toBe(false);
-    p = recordClear(p, 1, 3).progress;
+    p = recordClear(p, 1, 1).progress;
     expect(isUnlocked(p, 2)).toBe(true);
     expect(currentStageId(p, 30)).toBe(2);
   });
@@ -101,17 +104,17 @@ describe('progress (GDD 4.4)', () => {
   it('keeps the best stars and reports first clear / improvement', () => {
     let r = recordClear(emptyProgress(), 5, 2);
     expect(r).toMatchObject({ stars: 2, firstClear: true, improved: false });
-    r = recordClear(r.progress, 5, 4);
+    r = recordClear(r.progress, 5, 1);
     expect(r).toMatchObject({ stars: 1, firstClear: false, improved: false });
     expect(r.progress.best[5]).toBe(2);
-    r = recordClear(r.progress, 5, 1);
+    r = recordClear(r.progress, 5, 3);
     expect(r).toMatchObject({ stars: 3, improved: true });
     expect(totalStars(r.progress)).toBe(3);
   });
 
   it('when everything is cleared the current stage is the last one', () => {
     let p = emptyProgress();
-    for (let id = 1; id <= 3; id++) p = recordClear(p, id, 1).progress;
+    for (let id = 1; id <= 3; id++) p = recordClear(p, id, 3).progress;
     expect(currentStageId(p, 3)).toBe(3);
   });
 
@@ -138,10 +141,21 @@ describe('save', () => {
     expect(parseSave('{not json', 5)).toEqual(defaultSave(5));
     expect(parseSave('null', 5)).toEqual(defaultSave(5));
     const s = memory();
-    s.map.set(SAVE_KEY, JSON.stringify({ progress: { best: { 1: 3, 2: 9, x: 1 }, seenIntros: ['fox', 'dragon'] } }));
+    s.map.set(SAVE_KEY, JSON.stringify({ v: 2, progress: { best: { 1: 3, 2: 9, x: 1 }, seenIntros: ['fox', 'dragon'] } }));
     const d = loadSave(s, 5);
     expect(d.progress.best).toEqual({ 1: 3 });
     expect(d.progress.seenIntros).toEqual(['fox']);
     expect(d.drumsticks.count).toBe(3);
+  });
+
+  it('drops stars, progress and drumsticks from the old (shot-based stars) format but keeps settings', () => {
+    const old = {
+      v: 1,
+      drumsticks: { count: 0, timerStart: 1 },
+      progress: { best: { 1: 3, 2: 2 }, seenIntros: ['fox'] },
+      settings: { sound: false, music: true, vibration: false },
+    };
+    const d = parseSave(JSON.stringify(old), 5);
+    expect(d).toEqual({ ...defaultSave(5), settings: { sound: false, music: true, vibration: false } });
   });
 });

@@ -1,19 +1,20 @@
 import { it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { analyzeStage, hasTwoShotFenceSolution } from '../src/core/solver';
+import { analyzeStage } from '../src/core/solver';
 import { curveOutline, curveSegments, type StageDef } from '../src/core/stage';
 import { parseStage, type RawStage } from '../src/stages/loadStages';
 
 /**
  * 레벨 자동 탐색 도구. 스테이지 틀(template)의 일부 좌표를 무작위로 바꿔 가며
- * 목표(B, N, 1발 클리어 각도 범위, 옥수수 필수 등)를 만족하는 배치를 찾는다.
+ * 목표(B, N, ★3 각도 범위, ★3에 옥수수 필요 등)를 만족하는 배치를 찾는다.
  *   LEVEL_SEARCH=templates.json npm run level:search
  * 결과는 templates.out.json (틀마다 조건을 만족한 후보 상위 3개). LEVEL_SEARCH가 없으면 건너뛴다.
  *
  * 틀 형식: { id, N, B, requiresCorn?, want, tries?, base: RawStage(일부), vary: { "경로": 범위 } }
  *  - 경로 예: "egg", "blocks.0.x", "portals.0.a", "corns.0", "foxes.1", "curves.0.c", "curves.0.r", "curves.1.from"
  *  - 범위: 숫자 하나면 [min,max], 좌표면 [[xmin,xmax],[ymin,ymax]] (10 단위로 반올림)
- *  - want: 원하는 1발 클리어 각도 수 (0.25° 간격 기준). 가까울수록 좋은 후보
+ *  - N은 B + 2 이상 (별 3단계가 모두 나오도록, GDD 5.1)
+ *  - want: 원하는 ★3 각도 수 (0.25° 간격 기준). 가까울수록 좋은 후보
  */
 interface Template {
   id: number;
@@ -104,7 +105,7 @@ it.skipIf(!input)(
   () => {
     const templates = JSON.parse(readFileSync(input!, 'utf8')) as Template[];
     const out = templates.map((t) => {
-      const found: { raw: RawStage; one: number; noCorn: number }[] = [];
+      const found: { raw: RawStage; star3: number; clear: number }[] = [];
       for (let k = 0; k < (t.tries ?? 300); k++) {
         const raw = JSON.parse(JSON.stringify(t.base)) as Record<string, unknown>;
         for (const [path, range] of Object.entries(t.vary)) {
@@ -128,20 +129,15 @@ it.skipIf(!input)(
         }
         if (!wellSpaced(r, stage)) continue;
         const a = analyzeStage(stage, 0.25);
-        if (a.minBounces !== t.B || a.directHit || a.oneShotAngles === 0) continue;
-        if (t.requiresCorn && a.oneShotAnglesWithoutCorn !== 0) continue;
-        found.push({ raw: r, one: a.oneShotAngles, noCorn: a.oneShotAnglesWithoutCorn });
+        if (a.minBounces !== t.B || a.directHit || a.star3Angles === 0) continue;
+        if (a.clearAngles <= a.star3Angles) continue;
+        if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
+        found.push({ raw: r, star3: a.star3Angles, clear: a.clearAngles });
       }
-      found.sort((x, y) => Math.abs(x.one - t.want) - Math.abs(y.one - t.want));
-      const top: { raw: RawStage; one: number; fence2: boolean | null }[] = [];
-      for (const f of found) {
-        if (top.length >= 3) break;
-        const stage = parseStage(f.raw);
-        const hasFence = stage.blocks.some((b) => b.type === 'fence');
-        const fence2 = hasFence ? hasTwoShotFenceSolution(stage, 0.5) : null;
-        if (hasFence && !fence2) continue;
-        top.push({ raw: { ...f.raw, newGimmick: t.newGimmick ?? null, note: t.note } as RawStage, one: f.one, fence2 });
-      }
+      found.sort((x, y) => Math.abs(x.star3 - t.want) - Math.abs(y.star3 - t.want));
+      const top = found
+        .slice(0, 3)
+        .map((f) => ({ raw: { ...f.raw, newGimmick: t.newGimmick ?? null, note: t.note } as RawStage, star3: f.star3, clear: f.clear }));
       return { id: t.id, candidates: found.length, top };
     });
     writeFileSync(input!.replace(/\.json$/, '.out.json'), JSON.stringify(out, null, 1));

@@ -11,8 +11,14 @@ export interface Settings {
   readonly vibration: boolean;
 }
 
+/**
+ * 저장 형식 버전. 2: 별점 기준을 발사 횟수 → 튕김 수로 바꾸면서 올림 (GDD 11).
+ * 버전이 다른 저장은 별 · 진행 · 닭다리를 버리고 설정만 이어 쓴다.
+ */
+export const SAVE_VERSION = 2;
+
 export interface SaveData {
-  readonly v: 1;
+  readonly v: typeof SAVE_VERSION;
   readonly drumsticks: DrumstickState;
   readonly progress: Progress;
   readonly settings: Settings;
@@ -27,7 +33,7 @@ export interface KeyValueStore {
 }
 
 export const defaultSave = (now: number): SaveData => ({
-  v: 1,
+  v: SAVE_VERSION,
   drumsticks: initialDrumsticks(now),
   progress: emptyProgress(),
   settings: { sound: true, music: true, vibration: true },
@@ -49,6 +55,15 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
   if (typeof data !== 'object' || data === null) return base;
   const d = data as Record<string, unknown>;
 
+  const st = d.settings as Record<string, unknown> | undefined;
+  const settings: Settings = {
+    sound: typeof st?.sound === 'boolean' ? st.sound : true,
+    music: typeof st?.music === 'boolean' ? st.music : true,
+    vibration: typeof st?.vibration === 'boolean' ? st.vibration : true,
+  };
+  // 예전 형식 (별점 기준이 달랐음): 설정만 남기고 처음부터
+  if (d.v !== SAVE_VERSION) return { ...base, settings };
+
   const ds = d.drumsticks as Record<string, unknown> | undefined;
   const drumsticks: DrumstickState =
     ds && isNum(ds.count) && isNum(ds.timerStart) && ds.count >= 0
@@ -67,14 +82,7 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
     ? (pr.seenIntros as unknown[]).filter((g): g is GimmickId => typeof g === 'string' && GIMMICKS.includes(g))
     : [];
 
-  const st = d.settings as Record<string, unknown> | undefined;
-  const settings: Settings = {
-    sound: typeof st?.sound === 'boolean' ? st.sound : true,
-    music: typeof st?.music === 'boolean' ? st.music : true,
-    vibration: typeof st?.vibration === 'boolean' ? st.vibration : true,
-  };
-
-  return { v: 1, drumsticks, progress: { best, seenIntros }, settings };
+  return { v: SAVE_VERSION, drumsticks, progress: { best, seenIntros }, settings };
 };
 
 export const loadSave = (store: KeyValueStore | null, now: number): SaveData => {

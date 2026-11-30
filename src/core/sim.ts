@@ -61,13 +61,11 @@ export interface Flight {
   /** 이번 발사의 튕김 한도 (옥수수를 먹으면 +1) */
   readonly bounceLimit: number;
   readonly status: FlightStatus;
-  /** 이번 발사 전에 이미 부서진 울타리 (통과 가능) */
-  readonly brokenBlocks: readonly number[];
   /**
-   * 이번 발사에서 부순 울타리. 같은 비행 중에는 그대로 남아 있고
-   * 다음 발사부터 통과할 수 있다 (GDD 4.2.2 "다음 발사부터 길이 열린다").
+   * 이번 비행에서 부순 울타리. 튕기는 순간 부서져 같은 비행 안에서는 통과할 수 있고,
+   * 비행이 끝나면 복원된다 (GDD 4.2.1-2). 발사는 항상 온전한 지형에서 시작한다.
    */
-  readonly newlyBroken: readonly number[];
+  readonly brokenBlocks: readonly number[];
   /** 이번 발사에서 먹은 옥수수 인덱스 */
   readonly cornsTaken: readonly number[];
 }
@@ -95,7 +93,6 @@ export const createFlight = (
   direction: Vec2,
   bounceLimit: number,
   params: FlightParams = DEFAULT_PARAMS,
-  brokenBlocks: readonly number[] = [],
 ): Flight => ({
   pos: origin,
   dir: normalize(direction),
@@ -104,8 +101,7 @@ export const createFlight = (
   freeBounces: 0,
   bounceLimit,
   status: 'flying',
-  brokenBlocks,
-  newlyBroken: [],
+  brokenBlocks: [],
   cornsTaken: [],
 });
 
@@ -208,8 +204,7 @@ export const moveBy = (
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return { flight, events };
 
-  let { pos, dir, bounces, freeBounces, bounceLimit, newlyBroken, cornsTaken } = flight;
-  const { brokenBlocks } = flight;
+  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken } = flight;
   let status: FlightStatus = 'flying';
   let remaining = distance;
 
@@ -291,15 +286,15 @@ export const moveBy = (
     if (free) freeBounces += 1;
     else bounces += 1;
     events.push({ kind: 'bounce', point: pos, index: bounces, surface: contact.kind, free, normal: hit.normal });
-    if (contact.kind === 'fence' && !newlyBroken.includes(contact.block)) {
-      newlyBroken = [...newlyBroken, contact.block];
+    if (contact.kind === 'fence' && !brokenBlocks.includes(contact.block)) {
+      brokenBlocks = [...brokenBlocks, contact.block];
       events.push({ kind: 'break', point: pos, block: contact.block });
     }
     if (stopOnEvent) break;
   }
 
   return {
-    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, newlyBroken, cornsTaken },
+    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken },
     events,
   };
 };
@@ -346,9 +341,8 @@ export const previewPath = (
   origin: Vec2,
   direction: Vec2,
   bounceLimit: number,
-  brokenBlocks: readonly number[] = [],
 ): PreviewPath => {
-  let flight = createFlight(origin, direction, bounceLimit, DEFAULT_PARAMS, brokenBlocks);
+  let flight = createFlight(origin, direction, bounceLimit, DEFAULT_PARAMS);
   const legs: Vec2[][] = [[origin]];
   const bounces: Vec2[] = [];
   const freeBounces: Vec2[] = [];
@@ -391,5 +385,9 @@ export const previewPath = (
 /** 각도(라디안, 0 = 오른쪽, 양수 = 화면 아래쪽 회전)로 방향 벡터 */
 export const dirFromAngle = (rad: number): Vec2 => vec(Math.cos(rad), Math.sin(rad));
 
-/** 비행이 끝난 뒤 다음 발사에 넘길 부서진 울타리 목록 */
-export const brokenAfter = (flight: Flight): number[] => [...new Set([...flight.brokenBlocks, ...flight.newlyBroken])];
+/**
+ * 별점 튕김 수 (GDD 4.4): N을 쓴 튕김 수 − 먹은 옥수수 수.
+ * 트램펄린 튕김은 N을 쓰지 않으므로 세지 않는다. 0보다 작아지지 않는다.
+ */
+export const starBounces = (flight: Pick<Flight, 'bounces' | 'cornsTaken'>): number =>
+  Math.max(0, flight.bounces - flight.cornsTaken.length);

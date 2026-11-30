@@ -4,6 +4,9 @@ import { add, scale, vec, type Vec2 } from './vector';
 /** 플레이 영역 (논리 좌표 720×1560 기준). 벽 안쪽 면의 경계. */
 export const ARENA: Rect = { x: 30, y: 190, w: 660, h: 1180 };
 
+/** 튕김 횟수 N 상한 (GDD 5.1, HUD 점 개수와 같음) */
+export const MAX_BOUNCE_LIMIT = 7;
+
 export const HEN_RADIUS = 34;
 export const EGG_RADIUS = 30;
 /** 엄마닭 중심이 이 반지름 안에 들어가면 포탈로 이동 */
@@ -16,7 +19,7 @@ export const FOX_RADIUS = 36;
  * - wall: 일반 벽
  * - trampoline: 튕겨도 N을 쓰지 않음 (속도 회복 연출)
  * - straw: 닿으면 엄마닭이 사라짐 (튕기지 않음)
- * - fence: 1회 튕긴 뒤 부서짐. 스테이지를 다시 시작할 때까지 부서진 상태 유지
+ * - fence: 1회 튕기는 순간 부서져 같은 비행 안에서는 통과 가능. 비행이 끝나면 복원
  */
 export type BlockType = 'wall' | 'trampoline' | 'straw' | 'fence';
 
@@ -165,9 +168,9 @@ export interface StageDef {
   readonly id: number;
   /** 1회 발사에서 튕길 수 있는 횟수 N */
   readonly bounceLimit: number;
-  /** 설계상 최소 필요 튕김 B (자동 검증으로 확인) */
+  /** 설계상 최소 별점 튕김 수 B = ★3 기준 (자동 검증으로 확인, GDD 4.4) */
   readonly designMinBounces: number;
-  /** 옥수수를 먹어야만 N 안에 클리어 가능한지 */
+  /** 옥수수를 먹어야만 ★3이 가능한지 (GDD 5.3 규칙 3) */
   readonly requiresCorn: boolean;
   /** 이 스테이지에서 처음 등장하는 기믹 */
   readonly newGimmick: GimmickId | null;
