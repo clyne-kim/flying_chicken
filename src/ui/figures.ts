@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, CSS } from '../config';
-import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS } from '../core/stage';
+import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type Curve } from '../core/stage';
 import { palette } from '../theme';
 import { FONT } from './widgets';
 
@@ -138,4 +138,15 @@ export const drawBlock = (
     }
   }
   g.lineStyle(4, COLORS.ink).strokeRect(b.x, b.y, b.w, b.h);
+};
+
+/** 곡면 지형 그림 (원형 기둥 · 볼록 · 오목). 일반 벽과 같은 색 */
+export const drawCurve = (g: Phaser.GameObjects.Graphics, cv: Curve): void => {
+  g.fillStyle(palette().wall);
+  if (cv.shape === 'circle') {
+    g.fillCircle(cv.c.x, cv.c.y, cv.r);
+    return;
+  }
+  // 테두리 쪽 변은 바깥 벽과 맞닿는 직선이라 점 목록을 닫기만 하면 된다
+  g.fillPoints(curveOutline(cv).map((p) => V(p.x, p.y)), true);
 };

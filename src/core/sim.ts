@@ -5,10 +5,11 @@ import {
   FOX_RADIUS,
   HEN_RADIUS,
   PORTAL_RADIUS,
+  type SmoothArc,
   type SurfaceKind,
   type World,
 } from './stage';
-import { add, normalize, reflect, scale, vec, type Vec2 } from './vector';
+import { add, dot, normalize, reflect, scale, sub, vec, type Vec2 } from './vector';
 
 /**
  * 비행 시뮬레이션. 조준 점선 미리보기와 실제 비행이 모두 이 모듈의
@@ -108,7 +109,13 @@ export const createFlight = (
 
 type Contact =
   | { readonly type: 'egg'; readonly hit: RayHit }
-  | { readonly type: 'wall'; readonly hit: RayHit; readonly kind: SurfaceKind; readonly block: number }
+  | {
+      readonly type: 'wall';
+      readonly hit: RayHit;
+      readonly kind: SurfaceKind;
+      readonly block: number;
+      readonly smooth?: SmoothArc;
+    }
   | { readonly type: 'portal'; readonly hit: RayHit; readonly exit: Vec2 }
   | { readonly type: 'corn'; readonly hit: RayHit; readonly index: number }
   | { readonly type: 'fox'; readonly hit: RayHit };
@@ -137,7 +144,7 @@ const earliestContact = (
   for (const seg of world.segments) {
     if (seg.block >= 0 && flight.brokenBlocks.includes(seg.block)) continue;
     const hit = raycastCapsule(pos, dir, maxDist, seg, HEN_RADIUS);
-    if (hit) consider({ type: 'wall', hit, kind: seg.kind, block: seg.block });
+    if (hit) consider({ type: 'wall', hit, kind: seg.kind, block: seg.block, smooth: seg.smooth });
   }
 
   for (const p of stage.portals) {
@@ -163,6 +170,24 @@ const earliestContact = (
   }
 
   return best;
+};
+
+/** 곡면 선분의 법선과 실제 원의 법선이 이보다 많이 다르면 (모서리에 닿은 경우) 매끄럽게 하지 않는다 */
+const SMOOTH_MIN_DOT = Math.cos((10 * Math.PI) / 180);
+
+/**
+ * 튕김 방향. 곡면(원호를 짧은 선분으로 근사)에 닿으면 선분 법선 대신
+ * 엄마닭 중심에서 잰 실제 원의 법선으로 반사해 둥근 면처럼 튕기게 한다.
+ * 반사 방향이 다시 면 안쪽을 향하면 (아주 비스듬히 스친 경우) 선분 법선을 쓴다.
+ */
+const bounceDir = (dir: Vec2, hit: RayHit, henCenter: Vec2, smooth: SmoothArc | undefined): Vec2 => {
+  const flat = normalize(reflect(dir, hit.normal));
+  if (!smooth) return flat;
+  const radial = smooth.concave ? sub(smooth.center, henCenter) : sub(henCenter, smooth.center);
+  const n = normalize(radial);
+  if (dot(n, hit.normal) < SMOOTH_MIN_DOT) return flat;
+  const round = normalize(reflect(dir, n));
+  return dot(round, hit.normal) > 0.02 ? round : flat;
 };
 
 /**
@@ -230,7 +255,8 @@ export const moveBy = (
     }
 
     // 벽
-    pos = add(add(pos, scale(dir, hit.t)), scale(hit.normal, SKIN));
+    const contactCenter = add(pos, scale(dir, hit.t));
+    pos = add(contactCenter, scale(hit.normal, SKIN));
 
     if (contact.kind === 'straw') {
       status = 'vanished';
@@ -245,7 +271,7 @@ export const moveBy = (
       break;
     }
 
-    dir = normalize(reflect(dir, hit.normal));
+    dir = bounceDir(dir, hit, contactCenter, contact.smooth);
     if (free) freeBounces += 1;
     else bounces += 1;
     events.push({ kind: 'bounce', point: pos, index: bounces, surface: contact.kind, free });

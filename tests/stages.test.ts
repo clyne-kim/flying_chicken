@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeStage, hasTwoShotFenceSolution } from '../src/core/solver';
-import type { GimmickId, StageDef } from '../src/core/stage';
+import { HEN_RADIUS, curveSegments, type GimmickId, type StageDef } from '../src/core/stage';
+import { length, sub, vec, type Vec2 } from '../src/core/vector';
 import { STAGES } from '../src/stages/loadStages';
 
 /** 스테이지에 쓰인 기믹 목록 */
@@ -36,6 +37,23 @@ describe('stage data', () => {
       if (s.newGimmick) known.add(s.newGimmick);
       for (const g of gimmicksOf(s)) expect(known.has(g), `stage ${s.id} uses ${g}`).toBe(true);
       if (s.newGimmick) expect(gimmicksOf(s).has(s.newGimmick)).toBe(true);
+    }
+  });
+
+  it('keeps curved terrain away from the launch point, the egg and gimmicks (GDD 4.2.4)', () => {
+    const dist = (p: Vec2, a: Vec2, b: Vec2) => {
+      const ab = sub(b, a);
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
+      return length(sub(p, vec(a.x + ab.x * t, a.y + ab.y * t)));
+    };
+    for (const s of STAGES) {
+      const things = [s.launch, s.egg, ...s.portals.flatMap((p) => [p.a, p.b]), ...s.corns, ...s.foxes];
+      for (const cv of s.curves) {
+        for (const p of things) {
+          if (cv.shape === 'circle') expect(length(sub(p, cv.c)), `stage ${s.id}`).toBeGreaterThan(cv.r + HEN_RADIUS);
+          for (const seg of curveSegments(cv)) expect(dist(p, seg.a, seg.b), `stage ${s.id}`).toBeGreaterThan(HEN_RADIUS);
+        }
+      }
     }
   });
 

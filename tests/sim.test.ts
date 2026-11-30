@@ -23,6 +23,7 @@ const stageWith = (over: Partial<StageDef>): StageDef => ({
   launch: vec(360, 1200),
   egg: vec(-1000, -1000), // 닿지 않는 위치
   blocks: [],
+  curves: [],
   portals: [],
   corns: [],
   foxes: [],

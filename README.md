@@ -41,7 +41,8 @@ npm run typecheck  # 타입 검사
 
 ## 스테이지 데이터 · 검증
 - 스테이지는 `src/stages/stages.json`에 있습니다 (좌표는 논리 해상도 720×1560 기준).
-- `npm run validate:stages`: 모든 스테이지 자동 검증 (최소 튕김 = 설계값, 1발 클리어 가능, 직선 명중 불가, 옥수수 필수 여부, 울타리 2발 해법, 기믹 등장 순서)
+- 곡면 지형은 `curves` 배열: 원형 기둥 `{ "shape": "circle", "c": [x, y], "r": 60 }`, 테두리 볼록 · 오목 `{ "shape": "bump" | "dent", "side": "left", "from": 700, "to": 1000, "depth": 80 }` (GDD 4.2.3)
+- `npm run validate:stages`: 모든 스테이지 자동 검증 (최소 튕김 = 설계값, 1발 클리어 가능, 직선 명중 불가, 옥수수 필수 여부, 울타리 2발 해법, 기믹 등장 순서, 곡면 지형 간격)
 - `LEVEL_LAB=candidates.json npm run level:lab`: 후보 스테이지를 분석해 `candidates.out.json`에 최소 튕김과 대표 해법 경로를 저장 (레벨 디자인용)
 - `LEVEL_SEARCH=templates.json npm run level:search`: 스테이지 틀의 좌표를 무작위로 바꿔 목표(B, N, 1발 클리어 각도 폭, 옥수수 필수, 울타리 2발 해법, 물체 간격)를 만족하는 배치를 찾아 `templates.out.json`에 저장 (형식은 `tests/levelSearch.test.ts` 주석)
 - B와 1발 클리어는 0.3° 이상 이어진 각도 범위만 셉니다 (사람이 노릴 수 없는 틈 제외)
