@@ -34,6 +34,7 @@ npm run typecheck  # 타입 검사
 | `min` | 최저 속도 (px/s, 이 아래로 줄지 않음) | 520 |
 | `n` | 모든 스테이지의 튕김 횟수 N 덮어쓰기 (최대 5) | 스테이지별 |
 | `stage` | 시작 스테이지 번호 | 1 |
+| `theme` | `light` · `dark` · `system` 테마 강제 (저장하지 않음) | OS 설정 |
 
 ## 스테이지 데이터 · 검증
 - 스테이지는 `src/stages/stages.json`에 있습니다 (좌표는 논리 해상도 720×1560 기준).
@@ -44,7 +45,8 @@ npm run typecheck  # 타입 검사
 ```
 src/
   main.ts          # Phaser 게임 설정 (720×1560 세로, FIT 스케일)
-  config.ts        # 해상도, 색 팔레트 (GDD 8.3)
+  config.ts        # 해상도, 테마와 무관한 색 (캐릭터 · 기믹, GDD 8.3)
+  theme.ts         # 라이트/다크 팔레트, OS 설정 따라가기 (GDD 8.3.1)
   core/            # Phaser에 의존하지 않는 순수 로직 (테스트 대상)
     vector.ts      #   벡터 연산
     geometry.ts    #   캡슐/원 광선 충돌

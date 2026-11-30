@@ -2,10 +2,11 @@
 export const GAME_WIDTH = 720;
 export const GAME_HEIGHT = 1560;
 
-/** GDD 8.3 색 팔레트 */
+/**
+ * GDD 8.3 색 팔레트 중 테마와 무관한 색 (캐릭터 · 기믹 · 점선).
+ * 바탕 · 면 · 글자 · 벽처럼 라이트/다크에서 바뀌는 색은 theme.ts의 palette().
+ */
 export const COLORS = {
-  background: 0xfff4e0,
-  wall: 0x6b4423,
   ink: 0x3a2a1e,
   accent: 0xff9a3c,
   aimPath: 0xe8762b,
@@ -18,9 +19,7 @@ export const COLORS = {
   gold: 0xffc531,
 } as const;
 
-/** 텍스트용 CSS 색 문자열 */
+/** 텍스트용 CSS 색 문자열 (주황 · 갈색 위 글자처럼 테마와 무관한 것) */
 export const CSS = {
-  background: '#FFF4E0',
   ink: '#3A2A1E',
-  muted: '#7A6352',
 } as const;
