@@ -1,4 +1,4 @@
-import type { Block, BlockType, GimmickId, PortalPair, StageDef } from '../core/stage';
+import { curveProblem, type Block, type BlockType, type Curve, type EdgeSide, type GimmickId, type PortalPair, type StageDef } from '../core/stage';
 import { vec, type Vec2 } from '../core/vector';
 import raw from './stages.json';
 
@@ -13,14 +13,33 @@ export interface RawStage {
   launch?: [number, number];
   egg: [number, number];
   blocks?: { x: number; y: number; w: number; h: number; type?: string }[];
+  curves?: RawCurve[];
   portals?: { a: [number, number]; b: [number, number] }[];
   corns?: [number, number][];
   foxes?: [number, number][];
 }
 
+/** 곡면 지형: 원형 기둥 { shape: "circle", c: [x, y], r } / 테두리 { shape: "bump" | "dent", side, from, to, depth } */
+export type RawCurve =
+  | { shape: 'circle'; c: [number, number]; r: number }
+  | { shape: 'bump' | 'dent'; side: EdgeSide; from: number; to: number; depth: number };
+
+const SIDES: readonly string[] = ['top', 'bottom', 'left', 'right'];
+
+const parseCurve = (id: number, c: RawCurve): Curve => {
+  let curve: Curve;
+  if (c.shape === 'circle') curve = { shape: 'circle', c: toVec(c.c), r: c.r };
+  else if ((c.shape === 'bump' || c.shape === 'dent') && SIDES.includes(c.side)) {
+    curve = { shape: c.shape, side: c.side, from: c.from, to: c.to, depth: c.depth };
+  } else throw new Error(`stage ${id}: unknown curve ${JSON.stringify(c)}`);
+  const problem = curveProblem(curve);
+  if (problem) throw new Error(`stage ${id}: curve ${JSON.stringify(c)}: ${problem}`);
+  return curve;
+};
+
 export const DEFAULT_LAUNCH: Vec2 = vec(360, 1270);
-const BLOCK_TYPES: readonly string[] = ['wall', 'trampoline', 'straw', 'fence'];
 const toVec = ([x, y]: [number, number]): Vec2 => vec(x, y);
+const BLOCK_TYPES: readonly string[] = ['wall', 'trampoline', 'straw', 'fence'];
 
 export const parseStage = (r: RawStage): StageDef => {
   if (r.bounceLimit < 0 || r.bounceLimit > 5) throw new Error(`stage ${r.id}: bounceLimit must be 0..5`);
@@ -39,6 +58,7 @@ export const parseStage = (r: RawStage): StageDef => {
     launch: r.launch ? toVec(r.launch) : DEFAULT_LAUNCH,
     egg: toVec(r.egg),
     blocks,
+    curves: (r.curves ?? []).map((c) => parseCurve(r.id, c)),
     portals,
     corns: (r.corns ?? []).map(toVec),
     foxes: (r.foxes ?? []).map(toVec),

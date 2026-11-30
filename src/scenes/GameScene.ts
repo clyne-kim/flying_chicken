@@ -19,7 +19,7 @@ import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
 import { palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
-import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock } from '../ui/figures';
+import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve } from '../ui/figures';
 import { button, drawCard, drawDrumstick, drumstickChip, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
 import type { ResultData } from './ResultScene';
 
@@ -168,6 +168,7 @@ export class GameScene extends Phaser.Scene {
     this.stage.blocks.forEach((b, i) => {
       if (!this.broken.includes(i)) drawBlock(g, b);
     });
+    this.stage.curves.forEach((cv) => drawCurve(g, cv));
     g.lineStyle(3, t.launchRing).strokeCircle(this.stage.launch.x, this.stage.launch.y, HEN_RADIUS + 10);
 
     this.stage.portals.forEach((p) => {

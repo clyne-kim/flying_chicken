@@ -2,7 +2,7 @@
   { "id": 1, "bounceLimit": 2, "designMinBounces": 0, "note": "튜토리얼: 바로 위의 알 (직선 허용)",
     "egg": [360, 520] },
   { "id": 2, "bounceLimit": 3, "designMinBounces": 1, "note": "가운데 가로벽 → 옆벽 1번",
-    "egg": [360, 460], "blocks": [{ "x": 200, "y": 760, "w": 320, "h": 40 }] },
+    "egg": [360, 460], "curves": [{ "shape": "circle", "c": [420, 990], "r": 60 }], "blocks": [{ "x": 200, "y": 760, "w": 320, "h": 40 }] },
   { "id": 3, "bounceLimit": 4, "designMinBounces": 2, "note": "왼쪽 선반 뒤 구석의 알",
     "egg": [150, 330], "blocks": [{ "x": 30, "y": 560, "w": 370, "h": 40 }] },
 
@@ -14,7 +14,7 @@
       { "x": 654, "y": 520, "w": 36, "h": 560, "type": "trampoline" }
     ] },
   { "id": 5, "bounceLimit": 2, "designMinBounces": 1, "note": "오른쪽 선반 뒤, 천장 트램펄린",
-    "egg": [560, 330],
+    "egg": [560, 330], "curves": [{ "shape": "bump", "side": "right", "from": 660, "to": 1010, "depth": 110 }],
     "blocks": [
       { "x": 300, "y": 560, "w": 390, "h": 40 },
       { "x": 330, "y": 190, "w": 260, "h": 30, "type": "trampoline" }
@@ -35,7 +35,7 @@
       { "x": 654, "y": 190, "w": 36, "h": 1180, "type": "straw" }
     ] },
   { "id": 8, "bounceLimit": 3, "designMinBounces": 2, "note": "왼쪽 천장이 지푸라기",
-    "egg": [150, 330],
+    "egg": [150, 330], "curves": [{ "shape": "dent", "side": "right", "from": 300, "to": 850, "depth": 60 }],
     "blocks": [
       { "x": 30, "y": 560, "w": 370, "h": 40 },
       { "x": 30, "y": 190, "w": 330, "h": 30, "type": "straw" }
@@ -56,7 +56,7 @@
       { "x": 610, "y": 620, "w": 80, "h": 40 }
     ] },
   { "id": 11, "bounceLimit": 3, "designMinBounces": 2, "note": "선반 일부가 울타리",
-    "egg": [180, 330],
+    "egg": [180, 330], "curves": [{ "shape": "circle", "c": [330, 1080], "r": 60 }],
     "blocks": [
       { "x": 30, "y": 560, "w": 200, "h": 40 },
       { "x": 230, "y": 560, "w": 180, "h": 40, "type": "fence" }
@@ -78,7 +78,7 @@
       { "x": 430, "y": 190, "w": 40, "h": 330 }
     ] },
   { "id": 14, "bounceLimit": 3, "designMinBounces": 2, "note": "닫힌 방 + 왼쪽 포탈",
-    "egg": [560, 300],
+    "egg": [560, 300], "curves": [{ "shape": "bump", "side": "right", "from": 700, "to": 1000, "depth": 80 }],
     "portals": [{ "a": [160, 800], "b": [470, 300] }],
     "blocks": [
       { "x": 250, "y": 450, "w": 440, "h": 40 },
@@ -113,7 +113,7 @@
     "egg": [360, 400], "foxes": [[360, 800]],
     "blocks": [{ "x": 30, "y": 560, "w": 200, "h": 40 }, { "x": 490, "y": 560, "w": 200, "h": 40 }] },
   { "id": 20, "bounceLimit": 3, "designMinBounces": 3, "note": "여우 둘",
-    "egg": [150, 300], "foxes": [[500, 800], [250, 700]],
+    "egg": [150, 300], "curves": [{ "shape": "bump", "side": "right", "from": 750, "to": 1060, "depth": 60 }], "foxes": [[500, 800], [250, 700]],
     "blocks": [{ "x": 30, "y": 520, "w": 400, "h": 40 }] },
   { "id": 21, "bounceLimit": 2, "designMinBounces": 1, "note": "여우 + 울타리 + 트램펄린",
     "egg": [560, 300], "foxes": [[360, 700]],
@@ -124,7 +124,7 @@
     ] },
 
   { "id": 22, "bounceLimit": 3, "designMinBounces": 2, "note": "지푸라기 + 포탈: 막힌 방으로 포탈 이동",
-    "egg": [340, 330],
+    "egg": [340, 330], "curves": [{ "shape": "circle", "c": [180, 980], "r": 60 }],
     "portals": [{ "a": [370, 990], "b": [140, 270] }],
     "blocks": [
       { "x": 30, "y": 520, "w": 420, "h": 40 },
@@ -146,7 +146,7 @@
       { "x": 290, "y": 520, "w": 410, "h": 40 }
     ] },
   { "id": 25, "bounceLimit": 4, "designMinBounces": 3, "note": "포탈 + 울타리",
-    "egg": [260, 290],
+    "egg": [260, 290], "curves": [{ "shape": "dent", "side": "left", "from": 940, "to": 1160, "depth": 50 }],
     "portals": [{ "a": [600, 1030], "b": [620, 280] }],
     "blocks": [
       { "x": 30, "y": 860, "w": 460, "h": 40 },
@@ -169,7 +169,7 @@
       { "x": 370, "y": 420, "w": 280, "h": 40 }
     ] },
   { "id": 28, "bounceLimit": 5, "designMinBounces": 5, "note": "울타리 + 지푸라기 + 포탈",
-    "egg": [170, 300],
+    "egg": [170, 300], "curves": [{ "shape": "bump", "side": "right", "from": 970, "to": 1210, "depth": 70 }],
     "portals": [{ "a": [360, 1060], "b": [600, 340] }],
     "blocks": [
       { "x": 30, "y": 900, "w": 450, "h": 40 },
@@ -187,7 +187,7 @@
       { "x": 260, "y": 190, "w": 40, "h": 310 }
     ] },
   { "id": 30, "bounceLimit": 5, "designMinBounces": 4, "note": "피날레: 기믹 6종 총출동",
-    "egg": [410, 310], "foxes": [[290, 720]], "corns": [[290, 1040]],
+    "egg": [410, 310], "curves": [{ "shape": "circle", "c": [600, 1190], "r": 50 }], "foxes": [[290, 720]], "corns": [[290, 1040]],
     "portals": [{ "a": [510, 840], "b": [110, 320] }],
     "blocks": [
       { "x": 30, "y": 940, "w": 410, "h": 40 },

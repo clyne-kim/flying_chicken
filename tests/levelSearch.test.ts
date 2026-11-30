@@ -1,6 +1,7 @@
 import { it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { analyzeStage, hasTwoShotFenceSolution } from '../src/core/solver';
+import { curveOutline, curveSegments, type StageDef } from '../src/core/stage';
 import { parseStage, type RawStage } from '../src/stages/loadStages';
 
 /**
@@ -10,7 +11,7 @@ import { parseStage, type RawStage } from '../src/stages/loadStages';
  * 결과는 templates.out.json (틀마다 조건을 만족한 후보 상위 3개). LEVEL_SEARCH가 없으면 건너뛴다.
  *
  * 틀 형식: { id, N, B, requiresCorn?, want, tries?, base: RawStage(일부), vary: { "경로": 범위 } }
- *  - 경로 예: "egg", "blocks.0.x", "portals.0.a", "corns.0", "foxes.1"
+ *  - 경로 예: "egg", "blocks.0.x", "portals.0.a", "corns.0", "foxes.1", "curves.0.c", "curves.0.r", "curves.1.from"
  *  - 범위: 숫자 하나면 [min,max], 좌표면 [[xmin,xmax],[ymin,ymax]] (10 단위로 반올림)
  *  - want: 원하는 1발 클리어 각도 수 (0.25° 간격 기준). 가까울수록 좋은 후보
  */
@@ -31,8 +32,39 @@ const input = process.env.LEVEL_SEARCH;
 
 const rand = (lo: number, hi: number) => Math.round((lo + Math.random() * (hi - lo)) / 10) * 10;
 
-/** 물체(알 · 포탈 · 옥수수 · 여우)끼리, 벽, 발사 위치와 충분히 떨어져 있는지 (겹쳐 보이지 않게) */
-const wellSpaced = (r: RawStage): boolean => {
+const distToSegment = (p: [number, number], a: { x: number; y: number }, b: { x: number; y: number }): number => {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p[0] - a.x) * abx + (p[1] - a.y) * aby) / (abx * abx + aby * aby)));
+  return Math.hypot(p[0] - (a.x + abx * t), p[1] - (a.y + aby * t));
+};
+
+/** 점에서 곡면 지형까지의 거리 (곡면 안이면 0) */
+const distToCurves = (stage: StageDef, p: [number, number]): number => {
+  let best = Infinity;
+  for (const cv of stage.curves) {
+    if (cv.shape === 'circle' && Math.hypot(p[0] - cv.c.x, p[1] - cv.c.y) < cv.r) return 0;
+    for (const s of curveSegments(cv)) best = Math.min(best, distToSegment(p, s.a, s.b));
+  }
+  return best;
+};
+
+/** 곡면 지형이 블록과 겹치거나 너무 붙어 있지 않은지 */
+const curvesClear = (stage: StageDef): boolean =>
+  stage.curves.every((cv) =>
+    curveOutline(cv).every((q) =>
+      stage.blocks.every((bl) => {
+        const dx = Math.max(bl.x - q.x, 0, q.x - (bl.x + bl.w));
+        const dy = Math.max(bl.y - q.y, 0, q.y - (bl.y + bl.h));
+        return Math.hypot(dx, dy) >= 24;
+      }),
+    ),
+  );
+
+/** 물체(알 · 포탈 · 옥수수 · 여우)끼리, 벽, 곡면, 발사 위치와 충분히 떨어져 있는지 (겹쳐 보이지 않게) */
+const wellSpaced = (r: RawStage, stage: StageDef): boolean => {
+  if (!curvesClear(stage)) return false;
+  if (distToCurves(stage, r.launch ?? [360, 1270]) < 34 + 60) return false;
   const launch: [number, number] = r.launch ?? [360, 1270];
   const pts: { p: [number, number]; r: number }[] = [
     { p: r.egg, r: 50 },
@@ -50,6 +82,7 @@ const wellSpaced = (r: RawStage): boolean => {
       const b = pts[j]!;
       if (Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]) < a.r + b.r + 30) return false;
     }
+    if (distToCurves(stage, a.p) < a.r + 10) return false;
     for (const bl of r.blocks ?? []) {
       const dx = Math.max(bl.x - a.p[0], 0, a.p[0] - (bl.x + bl.w));
       const dy = Math.max(bl.y - a.p[1], 0, a.p[1] - (bl.y + bl.h));
@@ -87,13 +120,13 @@ it.skipIf(!input)(
           requiresCorn: t.requiresCorn ?? false,
           ...raw,
         } as RawStage;
-        if (!wellSpaced(r)) continue;
         let stage;
         try {
           stage = parseStage(r);
         } catch {
           continue;
         }
+        if (!wellSpaced(r, stage)) continue;
         const a = analyzeStage(stage, 0.25);
         if (a.minBounces !== t.B || a.directHit || a.oneShotAngles === 0) continue;
         if (t.requiresCorn && a.oneShotAnglesWithoutCorn !== 0) continue;
