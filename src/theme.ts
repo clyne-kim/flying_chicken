@@ -28,8 +28,19 @@ export interface Palette {
   readonly off: number;
   /** 조준 당김 표시 */
   readonly muted: number;
-  /** 실패 표시 (X) */
+  /** 실패 표시 (X) · 닭다리 0개 */
   readonly warning: number;
+  /** 닭다리 0개 칩 바탕 */
+  readonly warningFill: number;
+  /** 풀밭 (바닥 띠) · 풀 무더기 */
+  readonly grass: number;
+  readonly grassPatch: number;
+  /** 스테이지 선택 흙길 */
+  readonly road: number;
+  readonly roadDash: number;
+  /** 잠긴 스테이지 */
+  readonly lockFill: number;
+  readonly lockEdge: number;
   /** 텍스트용 CSS 색 */
   readonly css: { readonly background: string; readonly text: string; readonly muted: string };
 }
@@ -47,6 +58,13 @@ export const PALETTES: Record<ThemeName, Palette> = {
     off: 0xcdbb9c,
     muted: 0x7a6352,
     warning: 0xb3261e,
+    warningFill: 0xffe3dc,
+    grass: 0xb8de8c,
+    grassPatch: 0xd7ecb5,
+    road: 0xebcb9a,
+    roadDash: 0xddb57c,
+    lockFill: 0xeadbc2,
+    lockEdge: 0xb9a584,
     css: { background: '#FFF4E0', text: '#3A2A1E', muted: '#7A6352' },
   },
   // "밤 농장" (Claude Design 다크모드 v1)
@@ -62,6 +80,13 @@ export const PALETTES: Record<ThemeName, Palette> = {
     off: 0x5e4e40,
     muted: 0xc9b49b,
     warning: 0xff8a7a,
+    warningFill: 0x4a1f1a,
+    grass: 0x2e4529,
+    grassPatch: 0x263522,
+    road: 0x4a3a2a,
+    roadDash: 0x7a6248,
+    lockFill: 0x33291f,
+    lockEdge: 0x5a4a3c,
     css: { background: '#1F1915', text: '#F7EBD8', muted: '#C9B49B' },
   },
 };

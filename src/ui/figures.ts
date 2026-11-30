@@ -1,0 +1,141 @@
+import Phaser from 'phaser';
+import { COLORS, CSS } from '../config';
+import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS } from '../core/stage';
+import { palette } from '../theme';
+import { FONT } from './widgets';
+
+/**
+ * 캐릭터 · 기믹 그림 (플랫 벡터, GDD 8.1~8.3). 인게임과 메뉴 화면이 함께 쓴다.
+ * 색은 테마와 무관 (캐릭터 외곽선은 항상 다크 브라운).
+ */
+
+const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
+
+export interface HenFigure {
+  readonly root: Phaser.GameObjects.Container;
+  /** 부리 · 눈 (진행 방향으로 회전) */
+  readonly face: Phaser.GameObjects.Container;
+}
+
+export const createHen = (scene: Phaser.Scene, x = 0, y = 0): HenFigure => {
+  const a = scene.add;
+  const comb = [
+    a.circle(-11, -36, 10, 0xe8463b).setStrokeStyle(4, COLORS.ink),
+    a.circle(2, -40, 11, 0xe8463b).setStrokeStyle(4, COLORS.ink),
+    a.circle(14, -34, 9, 0xe8463b).setStrokeStyle(4, COLORS.ink),
+  ];
+  const body = a.circle(0, 0, HEN_RADIUS, 0xffffff).setStrokeStyle(5, COLORS.ink);
+  const cheek = a.circle(8, 8, 6, 0xffc2b0);
+  const beak = a.triangle(HEN_RADIUS + 6, 0, 0, -9, 16, 0, 0, 9, COLORS.accent).setStrokeStyle(3, COLORS.ink);
+  const eye = a.circle(16, -10, 5, COLORS.ink);
+  const face = a.container(0, 0, [beak, eye]);
+  return { root: a.container(x, y, [...comb, body, cheek, face]), face };
+};
+
+export const createEgg = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjects.Container => {
+  const nest = scene.add.ellipse(0, 26, 92, 30, 0xc08a4e).setStrokeStyle(4, COLORS.ink);
+  const egg = scene.add.ellipse(0, -2, EGG_RADIUS * 1.6, EGG_RADIUS * 2.1, 0xfffdf7).setStrokeStyle(5, COLORS.ink);
+  const s1 = scene.add.circle(-7, -6, 3, 0xe9d7b8);
+  const s2 = scene.add.circle(6, 8, 4, 0xe9d7b8);
+  return scene.add.container(x, y, [nest, egg, s1, s2]);
+};
+
+/** 부화한 병아리 (깨진 껍데기 포함) */
+export const createChick = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjects.Container => {
+  const a = scene.add;
+  const tuft = a.graphics();
+  tuft.lineStyle(4, COLORS.ink).strokePoints([V(-6, -46), V(-2, -54), V(2, -46)]);
+  const head = a.circle(0, -22, 24, 0xffd84d).setStrokeStyle(4, COLORS.ink);
+  const eyeL = a.circle(-8, -25, 3.5, COLORS.ink);
+  const eyeR = a.circle(8, -25, 3.5, COLORS.ink);
+  const beak = a.triangle(0, -14, -5, -2, 5, -2, 0, 6, COLORS.accent).setStrokeStyle(2.5, COLORS.ink);
+  const shell = a.graphics();
+  const pts = [V(-34, 0), V(-24, -10), V(-14, 2), V(-4, -10), V(6, 2), V(16, -10), V(26, 2), V(34, -6), V(34, 18), V(18, 34), V(-18, 34), V(-34, 18)];
+  shell.fillStyle(0xfffdf7).fillPoints(pts, true);
+  shell.lineStyle(4, COLORS.ink).strokePoints(pts, true);
+  return a.container(x, y, [tuft, head, eyeL, eyeR, beak, shell]);
+};
+
+export const createPortal = (scene: Phaser.Scene, x: number, y: number, label: string): Phaser.GameObjects.Container => {
+  const nest = scene.add.ellipse(0, 0, PORTAL_RADIUS * 2.3, PORTAL_RADIUS * 1.5, 0xc08a4e).setStrokeStyle(4, COLORS.ink);
+  const hole = scene.add.ellipse(0, 0, PORTAL_RADIUS * 1.5, PORTAL_RADIUS * 0.9, COLORS.portal).setStrokeStyle(3, COLORS.ink);
+  const text = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.ink }).setOrigin(0.5);
+  return scene.add.container(x, y, [nest, hole, text]);
+};
+
+export const createCorn = (scene: Phaser.Scene, x: number, y: number, withLabel = true): Phaser.GameObjects.Container => {
+  const kernel = scene.add.ellipse(0, 0, CORN_RADIUS * 1.8, CORN_RADIUS * 2.2, COLORS.corn).setStrokeStyle(4, COLORS.ink);
+  const shine = scene.add.ellipse(-5, -7, 8, 5, 0xfff3b8);
+  const parts: Phaser.GameObjects.GameObject[] = [kernel, shine];
+  if (withLabel) {
+    parts.push(
+      scene.add
+        .text(CORN_RADIUS + 14, 0, '+1', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
+        .setOrigin(0.5),
+    );
+  }
+  return scene.add.container(x, y, parts);
+};
+
+export const createFox = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
+  const r = FOX_RADIUS;
+  const ears = scene.add.graphics();
+  for (const side of [-1, 1]) {
+    const pts = [V(side * r * 0.95, -r * 0.15), V(side * r * 0.7, -r * 1.3), V(side * r * 0.15, -r * 0.6)];
+    ears.fillStyle(COLORS.fox).fillPoints(pts, true);
+    ears.lineStyle(4, COLORS.ink).strokePoints(pts, true);
+  }
+  const head = scene.add.circle(0, 0, r, COLORS.fox).setStrokeStyle(4, COLORS.ink);
+  const muzzle = scene.add.ellipse(0, r * 0.45, r * 1.1, r * 0.7, 0xffffff).setStrokeStyle(3, COLORS.ink);
+  const eyeL = scene.add.circle(-r * 0.38, -r * 0.1, 4, COLORS.ink);
+  const eyeR = scene.add.circle(r * 0.38, -r * 0.1, 4, COLORS.ink);
+  const nose = scene.add.ellipse(0, r * 0.3, 10, 7, COLORS.ink);
+  return scene.add.container(x, y, [ears, head, muzzle, eyeL, eyeR, nose]);
+};
+
+export type WallKind = 'wall' | 'trampoline' | 'straw' | 'fence';
+
+/** 벽 블록 그림 (무늬로 기믹 구분, GDD 8.3) */
+export const drawBlock = (
+  g: Phaser.GameObjects.Graphics,
+  b: { x: number; y: number; w: number; h: number; type: WallKind },
+): void => {
+  const horizontal = b.w >= b.h;
+  const span = horizontal ? b.w : b.h;
+  const thick = horizontal ? b.h : b.w;
+  switch (b.type) {
+    case 'wall':
+      g.fillStyle(palette().wall).fillRoundedRect(b.x, b.y, b.w, b.h, 6);
+      return;
+    case 'trampoline': {
+      g.fillStyle(COLORS.trampoline).fillRect(b.x, b.y, b.w, b.h);
+      g.lineStyle(4, 0xffffff);
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let s = 6, k = 0; s < span - 6; s += 12, k++) {
+        const off = k % 2 === 0 ? thick * 0.25 : thick * 0.75;
+        pts.push(horizontal ? V(b.x + s, b.y + off) : V(b.x + off, b.y + s));
+      }
+      g.strokePoints(pts);
+      break;
+    }
+    case 'straw': {
+      g.fillStyle(COLORS.straw).fillRect(b.x, b.y, b.w, b.h);
+      g.lineStyle(3, 0xd9a21e);
+      for (let s = 0; s < span - thick; s += 12) {
+        if (horizontal) g.lineBetween(b.x + s, b.y + b.h, b.x + s + thick, b.y);
+        else g.lineBetween(b.x, b.y + s + thick, b.x + b.w, b.y + s);
+      }
+      break;
+    }
+    case 'fence': {
+      g.fillStyle(COLORS.fence).fillRect(b.x, b.y, b.w, b.h);
+      g.lineStyle(3, 0x7a4a26);
+      for (let s = 18; s < span; s += 18) {
+        if (horizontal) g.lineBetween(b.x + s, b.y, b.x + s, b.y + b.h);
+        else g.lineBetween(b.x, b.y + s, b.x + b.w, b.y + s);
+      }
+      break;
+    }
+  }
+  g.lineStyle(4, COLORS.ink).strokeRect(b.x, b.y, b.w, b.h);
+};

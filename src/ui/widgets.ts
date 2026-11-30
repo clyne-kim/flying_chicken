@@ -1,0 +1,245 @@
+import Phaser from 'phaser';
+import { COLORS, CSS } from '../config';
+import { formatCountdown } from '../meta/drumsticks';
+import { store } from '../meta/store';
+import { palette } from '../theme';
+
+/** 공통 UI 조각: 버튼, 카드, 별, 닭다리 칩 (비주얼 시안 v1 · 다크모드 v1) */
+
+export const FONT = '"M PLUS Rounded 1c", system-ui, -apple-system, "Segoe UI", sans-serif';
+
+const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
+
+export interface TextOpts {
+  size?: number;
+  bold?: boolean;
+  color?: string;
+}
+
+export const label = (scene: Phaser.Scene, x: number, y: number, text: string, o: TextOpts = {}): Phaser.GameObjects.Text =>
+  scene.add
+    .text(x, y, text, {
+      fontFamily: FONT,
+      fontSize: `${o.size ?? 28}px`,
+      fontStyle: o.bold === false ? 'normal' : 'bold',
+      color: o.color ?? palette().css.text,
+      align: 'center',
+    })
+    .setOrigin(0.5);
+
+/** 둥근 카드 (외곽선 + 아래 그림자) */
+export const drawCard = (
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: number = palette().surface,
+  radius = 28,
+  shadow = 8,
+): void => {
+  const t = palette();
+  if (shadow > 0) g.fillStyle(t.edge).fillRoundedRect(x - w / 2, y - h / 2 + shadow, w, h, radius);
+  g.fillStyle(fill).fillRoundedRect(x - w / 2, y - h / 2, w, h, radius);
+  g.lineStyle(5, t.edge).strokeRoundedRect(x - w / 2, y - h / 2, w, h, radius);
+};
+
+export interface ButtonOpts {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text?: string;
+  primary?: boolean;
+  size?: number;
+  /** 글자 대신 그릴 아이콘 (버튼 중심 기준 좌표) */
+  icon?: (g: Phaser.GameObjects.Graphics, color: number) => void;
+  ariaLabel?: string;
+  onTap: () => void;
+}
+
+export interface Button {
+  readonly root: Phaser.GameObjects.Container;
+  setText(text: string): void;
+  setEnabled(enabled: boolean): void;
+}
+
+/**
+ * 누르면 살짝 눌리고, 버튼 위에서 손을 떼면 실행된다.
+ * 장면 전체의 pointerdown(조준 시작)으로 전달되지 않는다.
+ */
+export const button = (scene: Phaser.Scene, o: ButtonOpts): Button => {
+  const t = palette();
+  const fill = o.primary ? COLORS.accent : t.surface;
+  const textColor = o.primary ? CSS.ink : t.css.text;
+  const iconColor = o.primary ? COLORS.ink : Phaser.Display.Color.HexStringToColor(t.css.text).color;
+  const radius = Math.min(24, o.h / 3);
+  const shadowG = scene.add.graphics();
+  shadowG.fillStyle(t.edge).fillRoundedRect(-o.w / 2, -o.h / 2 + 7, o.w, o.h, radius);
+  const face = scene.add.container(0, 0);
+  const faceG = scene.add.graphics();
+  faceG.fillStyle(fill).fillRoundedRect(-o.w / 2, -o.h / 2, o.w, o.h, radius);
+  faceG.lineStyle(5, t.edge).strokeRoundedRect(-o.w / 2, -o.h / 2, o.w, o.h, radius);
+  face.add(faceG);
+  let text: Phaser.GameObjects.Text | null = null;
+  if (o.icon) {
+    const ig = scene.add.graphics();
+    o.icon(ig, iconColor);
+    face.add(ig);
+  }
+  if (o.text !== undefined) {
+    text = scene.add
+      .text(0, 0, o.text, { fontFamily: FONT, fontSize: `${o.size ?? 32}px`, fontStyle: 'bold', color: textColor, align: 'center' })
+      .setOrigin(0.5);
+    face.add(text);
+  }
+  const hit = scene.add.rectangle(0, 0, o.w, o.h + 8, 0x000000, 0).setInteractive({ useHandCursor: true });
+  const root = scene.add.container(o.x, o.y, [shadowG, face, hit]);
+  if (o.ariaLabel) root.setName(o.ariaLabel);
+
+  let pressed = false;
+  let enabled = true;
+  const release = () => {
+    pressed = false;
+    face.y = 0;
+  };
+  hit.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+    e.stopPropagation();
+    if (!enabled) return;
+    pressed = true;
+    face.y = 5;
+  });
+  hit.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+    e.stopPropagation();
+    if (!pressed) return;
+    release();
+    o.onTap();
+  });
+  hit.on('pointerout', release);
+
+  return {
+    root,
+    setText: (s) => text?.setText(s),
+    setEnabled: (on) => {
+      enabled = on;
+      root.setAlpha(on ? 1 : 0.45);
+    },
+  };
+};
+
+/** 5각 별. fill이 null이면 꺼진 별 */
+export const drawStar = (g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, on: boolean): void => {
+  const pts: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 === 0 ? r : r * 0.48;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(V(x + Math.cos(a) * rr, y + Math.sin(a) * rr));
+  }
+  g.fillStyle(on ? COLORS.gold : palette().off).fillPoints(pts, true);
+  g.lineStyle(Math.max(2, r * 0.1), COLORS.ink).strokePoints(pts, true);
+};
+
+/** 닭다리 아이콘 (GDD 6.1). empty면 점선 느낌의 빈 닭다리 */
+export const drawDrumstick = (g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, empty = false): void => {
+  const s = size / 24;
+  const ink = empty ? Phaser.Display.Color.HexStringToColor(palette().css.muted).color : COLORS.ink;
+  // 뼈
+  g.lineStyle(3.4 * s, ink).lineBetween(x + (10.5 - 12) * s, y + (13.5 - 12) * s, x + (5.5 - 12) * s, y + (18.5 - 12) * s);
+  g.lineStyle(1.4 * s, 0xffffff).lineBetween(x + (10.5 - 12) * s, y + (13.5 - 12) * s, x + (5.5 - 12) * s, y + (18.5 - 12) * s);
+  for (const [cx, cy] of [
+    [4.2, 17.6],
+    [6.4, 19.8],
+  ] as const) {
+    g.fillStyle(0xffffff).fillCircle(x + (cx - 12) * s, y + (cy - 12) * s, 2 * s);
+    g.lineStyle(1.4 * s, ink).strokeCircle(x + (cx - 12) * s, y + (cy - 12) * s, 2 * s);
+  }
+  // 살 (45도 기운 타원)
+  const pts: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const ex = Math.cos(a) * 6.8;
+    const ey = Math.sin(a) * 5.2;
+    const r = -Math.PI / 4;
+    pts.push(V(x + (3 + ex * Math.cos(r) - ey * Math.sin(r)) * s, y + (-3 + ex * Math.sin(r) + ey * Math.cos(r)) * s));
+  }
+  g.fillStyle(empty ? palette().off : 0xd9792b).fillPoints(pts, true);
+  g.lineStyle(1.8 * s, ink).strokePoints(pts, true);
+};
+
+export interface DrumstickChip {
+  readonly root: Phaser.GameObjects.Container;
+  /** 개수 · 충전 타이머를 다시 그린다 (매 프레임 호출해도 됨) */
+  refresh(): void;
+  /** -1 / +N 튀는 연출 */
+  bump(): void;
+}
+
+/** 상단 닭다리 칩: 🍗 3/5 + 아래에 다음 충전 타이머 */
+export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): DrumstickChip => {
+  const t = palette();
+  const g = scene.add.graphics();
+  const count = scene.add.text(14, 0, '', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: t.css.text }).setOrigin(0, 0.5);
+  const timer = scene.add
+    .text(66, 46, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: t.css.muted })
+    .setOrigin(1, 0.5);
+  const pill = scene.add.container(0, 0, [g, count]);
+  const root = scene.add.container(x, y, [pill, timer]);
+  let last = '';
+  const refresh = () => {
+    const n = store.drumsticks();
+    const ms = store.msToNextDrumstick();
+    const key = `${n}|${ms === null ? '' : formatCountdown(ms)}`;
+    if (key === last) return;
+    last = key;
+    const zero = n === 0;
+    g.clear();
+    g.fillStyle(zero ? t.warningFill : t.surface).fillRoundedRect(-66, -30, 136, 60, 30);
+    g.lineStyle(5, zero ? t.warning : t.edge).strokeRoundedRect(-66, -30, 136, 60, 30);
+    drawDrumstick(g, -34, 0, 44, zero);
+    count.setText(`${n}/5`).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
+    timer.setText(ms === null ? '' : `+1 in ${formatCountdown(ms)}`);
+  };
+  refresh();
+  return {
+    root,
+    refresh,
+    bump: () => {
+      last = '';
+      refresh();
+      scene.tweens.add({ targets: pill, scale: 1.18, duration: 90, yoyo: true });
+    },
+  };
+};
+
+/** 화면 전체를 덮는 반투명 막 (아래 장면 입력 차단) */
+export const scrim = (scene: Phaser.Scene, w: number, h: number, alpha = 0.82): Phaser.GameObjects.Rectangle =>
+  scene.add
+    .rectangle(w / 2, h / 2, w, h, palette().background, alpha)
+    .setInteractive()
+    .on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => e.stopPropagation());
+
+/** 아이콘: 일시정지, 뒤로, 톱니, 다시하기, 재생 */
+export const icons = {
+  pause: (g: Phaser.GameObjects.Graphics, c: number) => {
+    g.fillStyle(c).fillRoundedRect(-11, -14, 8, 28, 3).fillRoundedRect(3, -14, 8, 28, 3);
+  },
+  back: (g: Phaser.GameObjects.Graphics, c: number) => {
+    g.lineStyle(6, c).strokePoints([V(6, -13), V(-7, 0), V(6, 13)]);
+  },
+  gear: (g: Phaser.GameObjects.Graphics, c: number) => {
+    g.fillStyle(c);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      g.fillCircle(Math.cos(a) * 14, Math.sin(a) * 14, 5);
+    }
+    g.fillCircle(0, 0, 13);
+    g.fillStyle(palette().surface).fillCircle(0, 0, 5.5);
+  },
+  retry: (g: Phaser.GameObjects.Graphics, c: number) => {
+    g.lineStyle(6, c).beginPath().arc(0, 0, 12, Phaser.Math.DegToRad(-60), Phaser.Math.DegToRad(230)).strokePath();
+    g.fillStyle(c).fillTriangle(4, -20, 14, -8, -1, -6);
+  },
+  play: (g: Phaser.GameObjects.Graphics, c: number) => {
+    g.fillStyle(c).fillTriangle(-8, -13, -8, 13, 13, 0);
+  },
+};

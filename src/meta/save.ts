@@ -1,0 +1,97 @@
+import type { GimmickId } from '../core/stage';
+import { DRUMSTICK, initialDrumsticks, type DrumstickState } from './drumsticks';
+import { emptyProgress, type Progress, type Stars } from './progress';
+
+/** 로컬 저장 데이터 (GDD 9: 진행 상황 로컬 저장). 테마는 theme.ts가 따로 저장한다 */
+export interface Settings {
+  readonly sound: boolean;
+  readonly vibration: boolean;
+}
+
+export interface SaveData {
+  readonly v: 1;
+  readonly drumsticks: DrumstickState;
+  readonly progress: Progress;
+  readonly settings: Settings;
+}
+
+export const SAVE_KEY = 'flyingChicken.save';
+
+/** localStorage와 같은 모양 (테스트에서 메모리 저장소로 바꿔 끼움) */
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const defaultSave = (now: number): SaveData => ({
+  v: 1,
+  drumsticks: initialDrumsticks(now),
+  progress: emptyProgress(),
+  settings: { sound: true, vibration: true },
+});
+
+const GIMMICKS: readonly string[] = ['trampoline', 'straw', 'fence', 'portal', 'corn', 'fox'];
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** 저장 데이터를 읽는다. 없거나 깨졌으면 기본값 (잘못된 항목만 기본값으로 바꾼다) */
+export const parseSave = (raw: string | null, now: number): SaveData => {
+  const base = defaultSave(now);
+  if (!raw) return base;
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return base;
+  }
+  if (typeof data !== 'object' || data === null) return base;
+  const d = data as Record<string, unknown>;
+
+  const ds = d.drumsticks as Record<string, unknown> | undefined;
+  const drumsticks: DrumstickState =
+    ds && isNum(ds.count) && isNum(ds.timerStart) && ds.count >= 0
+      ? { count: Math.floor(ds.count), timerStart: ds.timerStart }
+      : base.drumsticks;
+
+  const pr = d.progress as Record<string, unknown> | undefined;
+  const best: Record<number, Stars> = {};
+  if (pr && typeof pr.best === 'object' && pr.best !== null) {
+    for (const [k, v] of Object.entries(pr.best as Record<string, unknown>)) {
+      const id = Number(k);
+      if (Number.isInteger(id) && id >= 1 && (v === 1 || v === 2 || v === 3)) best[id] = v;
+    }
+  }
+  const seenIntros = Array.isArray(pr?.seenIntros)
+    ? (pr.seenIntros as unknown[]).filter((g): g is GimmickId => typeof g === 'string' && GIMMICKS.includes(g))
+    : [];
+
+  const st = d.settings as Record<string, unknown> | undefined;
+  const settings: Settings = {
+    sound: typeof st?.sound === 'boolean' ? st.sound : true,
+    vibration: typeof st?.vibration === 'boolean' ? st.vibration : true,
+  };
+
+  return { v: 1, drumsticks, progress: { best, seenIntros }, settings };
+};
+
+export const loadSave = (store: KeyValueStore | null, now: number): SaveData => {
+  try {
+    return parseSave(store?.getItem(SAVE_KEY) ?? null, now);
+  } catch {
+    return defaultSave(now);
+  }
+};
+
+export const writeSave = (store: KeyValueStore | null, data: SaveData): void => {
+  try {
+    store?.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch {
+    // 저장소가 가득 찼거나 쓸 수 없음: 이번 세션 동안만 유지
+  }
+};
+
+/** 진행 초기화 (설정 화면). 닭다리도 처음 상태로 */
+export const resetSave = (data: SaveData, now: number): SaveData => ({
+  ...defaultSave(now),
+  settings: data.settings,
+  drumsticks: { count: DRUMSTICK.start, timerStart: now },
+});

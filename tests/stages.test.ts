@@ -14,8 +14,8 @@ const gimmicksOf = (s: StageDef): Set<GimmickId> => {
 };
 
 describe('stage data', () => {
-  it('has stages 1..21 in order', () => {
-    expect(STAGES.map((s) => s.id)).toEqual(Array.from({ length: 21 }, (_, i) => i + 1));
+  it('has stages 1..30 in order (GDD 4.3)', () => {
+    expect(STAGES.map((s) => s.id)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
   });
 
   it('introduces one new gimmick every 3 stages (GDD 4.2.1)', () => {

@@ -112,7 +112,7 @@
   { "id": 19, "bounceLimit": 3, "designMinBounces": 1, "newGimmick": "fox", "note": "여우 소개: 길목의 여우",
     "egg": [360, 400], "foxes": [[360, 800]],
     "blocks": [{ "x": 30, "y": 560, "w": 200, "h": 40 }, { "x": 490, "y": 560, "w": 200, "h": 40 }] },
-  { "id": 20, "bounceLimit": 3, "designMinBounces": 2, "note": "여우 둘",
+  { "id": 20, "bounceLimit": 3, "designMinBounces": 3, "note": "여우 둘",
     "egg": [150, 300], "foxes": [[500, 800], [250, 700]],
     "blocks": [{ "x": 30, "y": 520, "w": 400, "h": 40 }] },
   { "id": 21, "bounceLimit": 2, "designMinBounces": 1, "note": "여우 + 울타리 + 트램펄린",
@@ -121,5 +121,79 @@
       { "x": 290, "y": 520, "w": 400, "h": 40 },
       { "x": 30, "y": 860, "w": 300, "h": 40, "type": "fence" },
       { "x": 30, "y": 190, "w": 36, "h": 600, "type": "trampoline" }
+    ] },
+
+  { "id": 22, "bounceLimit": 3, "designMinBounces": 2, "note": "지푸라기 + 포탈: 막힌 방으로 포탈 이동",
+    "egg": [340, 330],
+    "portals": [{ "a": [370, 990], "b": [140, 270] }],
+    "blocks": [
+      { "x": 30, "y": 520, "w": 420, "h": 40 },
+      { "x": 410, "y": 190, "w": 40, "h": 330, "type": "straw" },
+      { "x": 200, "y": 840, "w": 440, "h": 36, "type": "straw" }
+    ] },
+  { "id": 23, "bounceLimit": 4, "designMinBounces": 3, "note": "울타리 + 트램펄린",
+    "egg": [490, 470],
+    "blocks": [
+      { "x": 30, "y": 620, "w": 300, "h": 40 },
+      { "x": 430, "y": 620, "w": 260, "h": 40, "type": "fence" },
+      { "x": 30, "y": 260, "w": 36, "h": 430, "type": "trampoline" },
+      { "x": 270, "y": 300, "w": 200, "h": 40 }
+    ] },
+  { "id": 24, "bounceLimit": 2, "designMinBounces": 3, "requiresCorn": true, "note": "여우 + 옥수수",
+    "egg": [530, 350], "foxes": [[430, 640]], "corns": [[490, 1100]],
+    "blocks": [
+      { "x": 30, "y": 880, "w": 360, "h": 40 },
+      { "x": 290, "y": 520, "w": 410, "h": 40 }
+    ] },
+  { "id": 25, "bounceLimit": 4, "designMinBounces": 3, "note": "포탈 + 울타리",
+    "egg": [260, 290],
+    "portals": [{ "a": [600, 1030], "b": [620, 280] }],
+    "blocks": [
+      { "x": 30, "y": 860, "w": 460, "h": 40 },
+      { "x": 30, "y": 520, "w": 360, "h": 40 },
+      { "x": 450, "y": 520, "w": 240, "h": 40, "type": "fence" }
+    ] },
+  { "id": 26, "bounceLimit": 3, "designMinBounces": 3, "note": "지푸라기 + 트램펄린 + 여우",
+    "egg": [140, 300], "foxes": [[540, 720]],
+    "blocks": [
+      { "x": 30, "y": 520, "w": 410, "h": 40 },
+      { "x": 654, "y": 190, "w": 36, "h": 340, "type": "trampoline" },
+      { "x": 30, "y": 940, "w": 250, "h": 36, "type": "straw" }
+    ] },
+  { "id": 27, "bounceLimit": 3, "designMinBounces": 4, "requiresCorn": true, "note": "옥수수 + 포탈 (예측 퍼즐 B=4)",
+    "egg": [580, 270], "corns": [[390, 1050]],
+    "portals": [{ "a": [230, 710], "b": [480, 570] }],
+    "blocks": [
+      { "x": 30, "y": 880, "w": 390, "h": 40 },
+      { "x": 290, "y": 640, "w": 400, "h": 40 },
+      { "x": 370, "y": 420, "w": 280, "h": 40 }
+    ] },
+  { "id": 28, "bounceLimit": 5, "designMinBounces": 5, "note": "울타리 + 지푸라기 + 포탈",
+    "egg": [170, 300],
+    "portals": [{ "a": [360, 1060], "b": [600, 340] }],
+    "blocks": [
+      { "x": 30, "y": 900, "w": 450, "h": 40 },
+      { "x": 30, "y": 600, "w": 400, "h": 40, "type": "fence" },
+      { "x": 430, "y": 600, "w": 260, "h": 40 },
+      { "x": 410, "y": 190, "w": 36, "h": 270, "type": "straw" }
+    ] },
+  { "id": 29, "bounceLimit": 4, "designMinBounces": 4, "note": "여우 + 포탈 + 트램펄린 + 지푸라기",
+    "egg": [560, 300], "foxes": [[470, 600]],
+    "portals": [{ "a": [250, 1090], "b": [130, 410] }],
+    "blocks": [
+      { "x": 30, "y": 860, "w": 480, "h": 40 },
+      { "x": 30, "y": 190, "w": 36, "h": 600, "type": "trampoline" },
+      { "x": 460, "y": 440, "w": 260, "h": 36, "type": "straw" },
+      { "x": 260, "y": 190, "w": 40, "h": 310 }
+    ] },
+  { "id": 30, "bounceLimit": 5, "designMinBounces": 4, "note": "피날레: 기믹 6종 총출동",
+    "egg": [410, 310], "foxes": [[290, 720]], "corns": [[290, 1040]],
+    "portals": [{ "a": [510, 840], "b": [110, 320] }],
+    "blocks": [
+      { "x": 30, "y": 940, "w": 410, "h": 40 },
+      { "x": 654, "y": 190, "w": 36, "h": 520, "type": "trampoline" },
+      { "x": 180, "y": 560, "w": 360, "h": 40, "type": "fence" },
+      { "x": 180, "y": 380, "w": 40, "h": 220 },
+      { "x": 500, "y": 380, "w": 40, "h": 220, "type": "straw" }
     ] }
 ]
