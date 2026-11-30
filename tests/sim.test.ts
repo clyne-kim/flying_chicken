@@ -156,6 +156,28 @@ describe('gimmicks', () => {
     expect(flight.dir.y).toBeCloseTo(-1);
   });
 
+  it('portal exit next to a wall does not tunnel through it', () => {
+    // 출구 포탈이 오른쪽 벽 가까이 있고 벽 쪽으로 나오는 경우 (스테이지 25 버그)
+    const right = ARENA.x + ARENA.w;
+    const exit = vec(right - HEN_RADIUS - 10, 500);
+    const stage = stageWith({ portals: [{ a: vec(360, 900), b: exit }] });
+    const dir = dirFromAngle(-Math.PI / 6); // 오른쪽 위
+    const start = vec(360 - Math.cos(-Math.PI / 6) * 200, 900 - Math.sin(-Math.PI / 6) * 200);
+    const world = buildWorld(stage);
+    let flight = createFlight(start, dir, 3);
+    const events: FlightEvent[] = [];
+    for (let i = 0; i < 20_000 && flight.status === 'flying'; i++) {
+      const r = step(flight, world);
+      flight = r.flight;
+      events.push(...r.events);
+      expect(flight.pos.x).toBeLessThanOrEqual(right - HEN_RADIUS + 0.1);
+      expect(flight.pos.x).toBeGreaterThanOrEqual(ARENA.x + HEN_RADIUS - 0.1);
+      expect(flight.pos.y).toBeGreaterThanOrEqual(ARENA.y + HEN_RADIUS - 0.1);
+    }
+    expect(events[0]).toMatchObject({ kind: 'portal' });
+    expect(events[1]).toMatchObject({ kind: 'bounce' });
+  });
+
   it('corn adds one bounce to this shot', () => {
     const stage = stageWith({ bounceLimit: 1, corns: [vec(360, 900)] });
     const { flight, events } = runToEnd(stage, vec(0, -1));

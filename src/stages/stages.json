@@ -145,7 +145,7 @@
       { "x": 30, "y": 880, "w": 360, "h": 40 },
       { "x": 290, "y": 520, "w": 410, "h": 40 }
     ] },
-  { "id": 25, "bounceLimit": 4, "designMinBounces": 3, "note": "포탈 + 울타리",
+  { "id": 25, "bounceLimit": 4, "designMinBounces": 2, "note": "포탈 + 울타리",
     "egg": [260, 290], "curves": [{ "shape": "dent", "side": "left", "from": 940, "to": 1160, "depth": 50 }],
     "portals": [{ "a": [600, 1030], "b": [620, 280] }],
     "blocks": [
