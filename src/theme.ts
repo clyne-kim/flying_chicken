@@ -1,0 +1,141 @@
+/**
+ * 라이트/다크 테마 (GDD 8.3.1).
+ * - 기본값은 OS 설정을 따른다 (system). 설정에서 light/dark로 고정할 수 있다 (설정 UI는 M3).
+ * - 바뀌는 것은 바탕 · 면 · 글자 · 벽 같은 UI 색뿐이다.
+ *   캐릭터 · 알 · 기믹 색 · 주황 점선은 두 테마가 같다 (config.ts의 COLORS).
+ */
+
+export type ThemePref = 'system' | 'light' | 'dark';
+export type ThemeName = 'light' | 'dark';
+
+export interface Palette {
+  readonly name: ThemeName;
+  /** 화면 바탕 */
+  readonly background: number;
+  /** 플레이 영역 바닥 */
+  readonly playfield: number;
+  /** 버튼 · 카드 면 */
+  readonly surface: number;
+  /** UI 외곽선 · 그림자 (캐릭터 외곽선은 COLORS.ink 그대로) */
+  readonly edge: number;
+  /** 플레이 영역 테두리 벽 */
+  readonly wall: number;
+  /** 발사 위치 링 */
+  readonly launchRing: number;
+  /** 남은 튕김 점 (채움) */
+  readonly dotFill: number;
+  /** 다 쓴 튕김 점 · 꺼진 별 */
+  readonly off: number;
+  /** 조준 당김 표시 */
+  readonly muted: number;
+  /** 실패 표시 (X) */
+  readonly warning: number;
+  /** 텍스트용 CSS 색 */
+  readonly css: { readonly background: string; readonly text: string; readonly muted: string };
+}
+
+export const PALETTES: Record<ThemeName, Palette> = {
+  light: {
+    name: 'light',
+    background: 0xfff4e0,
+    playfield: 0xfffbf2,
+    surface: 0xffffff,
+    edge: 0x3a2a1e,
+    wall: 0x6b4423,
+    launchRing: 0xe2cfae,
+    dotFill: 0xffffff,
+    off: 0xcdbb9c,
+    muted: 0x7a6352,
+    warning: 0xb3261e,
+    css: { background: '#FFF4E0', text: '#3A2A1E', muted: '#7A6352' },
+  },
+  // "밤 농장" (Claude Design 다크모드 v1)
+  dark: {
+    name: 'dark',
+    background: 0x1f1915,
+    playfield: 0x2b231d,
+    surface: 0x3a2f27,
+    edge: 0x0d0907,
+    wall: 0x9a6738,
+    launchRing: 0x5e4e40,
+    dotFill: 0xf7ebd8,
+    off: 0x5e4e40,
+    muted: 0xc9b49b,
+    warning: 0xff8a7a,
+    css: { background: '#1F1915', text: '#F7EBD8', muted: '#C9B49B' },
+  },
+};
+
+const STORAGE_KEY = 'flyingChicken.theme';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+const isPref = (v: unknown): v is ThemePref => v === 'system' || v === 'light' || v === 'dark';
+
+/** ?theme=light|dark|system (테스트용, 저장하지 않음) > 저장된 설정 > system */
+export const readThemePref = (): ThemePref => {
+  const fromUrl = new URLSearchParams(window.location.search).get('theme');
+  if (isPref(fromUrl)) return fromUrl;
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (isPref(saved)) return saved;
+  } catch {
+    // 저장소를 쓸 수 없는 환경 (사생활 보호 모드 등)
+  }
+  return 'system';
+};
+
+export const saveThemePref = (pref: ThemePref): void => {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, pref);
+  } catch {
+    // 무시
+  }
+};
+
+export const systemPrefersDark = (): boolean => window.matchMedia?.(DARK_QUERY).matches ?? false;
+
+export const resolveTheme = (pref: ThemePref, prefersDark: boolean): ThemeName =>
+  pref === 'system' ? (prefersDark ? 'dark' : 'light') : pref;
+
+const resolveNow = (): Palette => PALETTES[resolveTheme(readThemePref(), systemPrefersDark())];
+
+let current: Palette | null = null;
+
+/** 지금 적용 중인 팔레트 */
+export const palette = (): Palette => (current ??= resolveNow());
+
+/** HTML 바탕과 브라우저 상단 색을 테마에 맞춘다 (게임 캔버스 바깥 여백) */
+const applyDocument = (p: Palette): void => {
+  document.documentElement.style.background = p.css.background;
+  document.body.style.background = p.css.background;
+  document.querySelector('meta[name="theme-color"]:not([media])')?.setAttribute('content', p.css.background);
+};
+
+/**
+ * 테마를 적용하고, OS 설정이 바뀌면 (pref가 system일 때) 다시 적용한다.
+ * 테마가 실제로 바뀔 때마다 onChange가 호출된다.
+ */
+export const initTheme = (onChange: (p: Palette) => void): void => {
+  applyDocument(palette());
+  const update = () => {
+    const next = resolveNow();
+    if (next === current) return;
+    current = next;
+    applyDocument(next);
+    onChange(next);
+  };
+  window.matchMedia?.(DARK_QUERY).addEventListener('change', update);
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY) update();
+  });
+};
+
+/** 설정 화면에서 테마를 바꿀 때 사용 (M3) */
+export const setThemePref = (pref: ThemePref, onChange: (p: Palette) => void): void => {
+  saveThemePref(pref);
+  const next = resolveNow();
+  if (next === current) return;
+  current = next;
+  applyDocument(next);
+  onChange(next);
+};

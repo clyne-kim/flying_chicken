@@ -25,6 +25,7 @@ import {
 } from '../core/stage';
 import { length, scale, sub, vec, type Vec2 } from '../core/vector';
 import { STAGES } from '../stages/loadStages';
+import { palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 
 /** 이 거리보다 덜 당기고 놓으면 발사 취소 (GDD 7.3) */
@@ -80,6 +81,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    // 테마 변경 시 restart()로 다시 만들어지므로 이전 객체 참조를 비운다
+    this.bounceLabels = [];
+    this.gimmickObjects = [];
+    this.cornObjects = [];
+    this.phase = 'ready';
+    this.flight = null;
+    this.accumulator = 0;
+    this.aimStart = null;
+    this.aimDir = null;
+    this.cameras.main.setBackgroundColor(palette().background);
     this.tuning = readTuning();
     this.stageLayer = this.add.graphics();
     this.egg = this.createEgg();
@@ -102,8 +113,9 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.onPointerUp, this);
 
+    const kept = this.registry.get('stageIndex') as number | undefined;
     const fromUrl = Number(new URLSearchParams(window.location.search).get('stage'));
-    this.loadStage(Number.isInteger(fromUrl) && fromUrl >= 1 ? fromUrl - 1 : 0);
+    this.loadStage(kept ?? (Number.isInteger(fromUrl) && fromUrl >= 1 ? fromUrl - 1 : 0));
   }
 
   // ---------------------------------------------------------------- stage
@@ -120,6 +132,7 @@ export class GameScene extends Phaser.Scene {
 
   private loadStage(index: number): void {
     this.stageIndex = ((index % STAGES.length) + STAGES.length) % STAGES.length;
+    this.registry.set('stageIndex', this.stageIndex);
     const stage = this.currentStage();
     this.world = buildWorld(stage);
     this.shots = 0;
@@ -153,12 +166,12 @@ export class GameScene extends Phaser.Scene {
     this.gimmickObjects = [];
     this.cornObjects = [];
 
-    g.fillStyle(0xfffbf2).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
-    g.lineStyle(12, COLORS.wall).strokeRect(ARENA.x - 6, ARENA.y - 6, ARENA.w + 12, ARENA.h + 12);
+    g.fillStyle(palette().playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
+    g.lineStyle(12, palette().wall).strokeRect(ARENA.x - 6, ARENA.y - 6, ARENA.w + 12, ARENA.h + 12);
     stage.blocks.forEach((b, i) => {
       if (!this.broken.includes(i)) this.drawBlock(g, b);
     });
-    g.lineStyle(3, 0xe2cfae).strokeCircle(stage.launch.x, stage.launch.y, HEN_RADIUS + 10);
+    g.lineStyle(3, palette().launchRing).strokeCircle(stage.launch.x, stage.launch.y, HEN_RADIUS + 10);
 
     stage.portals.forEach((p) => {
       this.gimmickObjects.push(this.createPortal(p.a, 'A'), this.createPortal(p.b, 'B'));
@@ -175,7 +188,7 @@ export class GameScene extends Phaser.Scene {
     const horizontal = b.w >= b.h;
     switch (b.type) {
       case 'wall':
-        g.fillStyle(COLORS.wall).fillRoundedRect(b.x, b.y, b.w, b.h, 6);
+        g.fillStyle(palette().wall).fillRoundedRect(b.x, b.y, b.w, b.h, 6);
         return;
       case 'trampoline': {
         g.fillStyle(COLORS.trampoline).fillRect(b.x, b.y, b.w, b.h);
@@ -249,7 +262,7 @@ export class GameScene extends Phaser.Scene {
     const kernel = this.add.ellipse(0, 0, CORN_RADIUS * 1.8, CORN_RADIUS * 2.2, COLORS.corn).setStrokeStyle(4, COLORS.ink);
     const shine = this.add.ellipse(-5, -7, 8, 5, 0xfff3b8);
     const plus = this.add
-      .text(CORN_RADIUS + 14, 0, '+1', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.ink })
+      .text(CORN_RADIUS + 14, 0, '+1', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
       .setOrigin(0.5);
     return this.add.container(p.x, p.y, [kernel, shine, plus]);
   }
@@ -276,8 +289,9 @@ export class GameScene extends Phaser.Scene {
 
   private createHud(): void {
     const button = (x: number, label: string, onTap: () => void) => {
-      const bg = this.add.rectangle(x, 110, 72, 72, 0xffffff).setStrokeStyle(5, COLORS.ink).setInteractive();
-      this.add.text(x, 110, label, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: CSS.ink }).setOrigin(0.5);
+      const t = palette();
+      const bg = this.add.rectangle(x, 110, 72, 72, t.surface).setStrokeStyle(5, t.edge).setInteractive();
+      this.add.text(x, 110, label, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: t.css.text }).setOrigin(0.5);
       bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
         e.stopPropagation();
         onTap();
@@ -288,10 +302,10 @@ export class GameScene extends Phaser.Scene {
     button(GAME_WIDTH - 160, '↻', () => this.loadStage(this.stageIndex));
 
     this.stageText = this.add
-      .text(GAME_WIDTH / 2 - 40, 92, '', { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: CSS.ink })
+      .text(GAME_WIDTH / 2 - 40, 92, '', { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: palette().css.text })
       .setOrigin(0.5);
     this.shotsText = this.add
-      .text(GAME_WIDTH / 2 - 40, 134, '', { fontFamily: FONT, fontSize: '24px', color: CSS.muted })
+      .text(GAME_WIDTH / 2 - 40, 134, '', { fontFamily: FONT, fontSize: '24px', color: palette().css.muted })
       .setOrigin(0.5);
     this.banner = this.add
       .text(GAME_WIDTH / 2, ARENA.y + 30, '', {
@@ -307,7 +321,7 @@ export class GameScene extends Phaser.Scene {
 
     this.dotsGfx = this.add.graphics();
     this.add
-      .text(GAME_WIDTH / 2, ARENA.y + ARENA.h + 92, 'BOUNCES', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.ink })
+      .text(GAME_WIDTH / 2, ARENA.y + ARENA.h + 92, 'BOUNCES', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
       .setOrigin(0.5);
 
     const p = this.tuning.params;
@@ -317,7 +331,7 @@ export class GameScene extends Phaser.Scene {
         GAME_WIDTH / 2,
         GAME_HEIGHT - 26,
         `speed ${p.launchSpeed} · decay ${p.decay} · min ${p.minSpeed}${n === null ? '' : ` · n ${n}`}`,
-        { fontFamily: FONT, fontSize: '18px', color: CSS.muted },
+        { fontFamily: FONT, fontSize: '18px', color: palette().css.muted },
       )
       .setOrigin(0.5);
   }
@@ -331,25 +345,27 @@ export class GameScene extends Phaser.Scene {
     const x0 = GAME_WIDTH / 2 - ((limit - 1) * gap) / 2;
     for (let i = 0; i < limit; i++) {
       const x = x0 + i * gap;
-      if (i < remaining) g.fillStyle(0xffffff).fillCircle(x, y, 15);
-      g.lineStyle(5, i < remaining ? COLORS.ink : 0xcdbb9c).strokeCircle(x, y, 15);
+      const t = palette();
+      if (i < remaining) g.fillStyle(t.dotFill).fillCircle(x, y, 15);
+      g.lineStyle(5, i < remaining ? t.edge : t.off).strokeCircle(x, y, 15);
     }
   }
 
   private createOverlay(): Phaser.GameObjects.Container {
-    const shade = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xfff4e0, 0.82);
-    const card = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 560, 420, 0xffffff).setStrokeStyle(6, COLORS.ink);
+    const t = palette();
+    const shade = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, t.background, 0.82);
+    const card = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 560, 420, t.surface).setStrokeStyle(6, t.edge);
     const title = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 120, 'Hatched!', { fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: CSS.ink })
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 120, 'Hatched!', { fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: t.css.text })
       .setOrigin(0.5);
     this.overlayStars = this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 10, '', { fontFamily: FONT, fontSize: '80px', color: '#D99400' })
       .setOrigin(0.5);
     this.overlayShots = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 80, '', { fontFamily: FONT, fontSize: '30px', color: CSS.muted })
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 80, '', { fontFamily: FONT, fontSize: '30px', color: t.css.muted })
       .setOrigin(0.5);
     const hint = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 150, 'Tap for next stage', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: CSS.ink })
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 150, 'Tap for next stage', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: t.css.text })
       .setOrigin(0.5);
     return this.add.container(0, 0, [shade, card, title, this.overlayStars, this.overlayShots, hint]).setDepth(10).setVisible(false);
   }
@@ -410,8 +426,8 @@ export class GameScene extends Phaser.Scene {
     if (!start) return;
 
     // 당김 표시: 시작점 링 + 손가락 위치
-    g.lineStyle(4, 0x7a6352, 0.8).strokeCircle(start.x, start.y, 18);
-    g.lineStyle(4, 0x7a6352, 0.5).lineBetween(start.x, start.y, finger.x, finger.y);
+    g.lineStyle(4, palette().muted, 0.8).strokeCircle(start.x, start.y, 18);
+    g.lineStyle(4, palette().muted, 0.5).lineBetween(start.x, start.y, finger.x, finger.y);
     g.fillStyle(COLORS.accent, 0.3).fillCircle(finger.x, finger.y, 30);
     g.lineStyle(4, COLORS.aimPath).strokeCircle(finger.x, finger.y, 30);
 
@@ -456,7 +472,7 @@ export class GameScene extends Phaser.Scene {
     if (path.end === 'cleared') {
       g.lineStyle(6, COLORS.gold).strokeCircle(end.x, end.y, HEN_RADIUS);
     } else if (path.end === 'vanished') {
-      g.lineStyle(6, 0xb3261e);
+      g.lineStyle(6, palette().warning);
       g.lineBetween(end.x - 16, end.y - 16, end.x + 16, end.y + 16);
       g.lineBetween(end.x - 16, end.y + 16, end.x + 16, end.y - 16);
     }
