@@ -1,8 +1,22 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH } from '../config';
+import { audio } from '../audio/audio';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import {
+  FONT_STACKS,
+  LOCALES,
+  NATIVE_NAMES,
+  detectLocale,
+  locale,
+  readLangPref,
+  resolveLocale,
+  saveLangPref,
+  t as tr,
+  type LangPref,
+} from '../i18n';
+import { loadFontsFor, loadNativeNameFonts } from '../i18n/fonts';
 import { store } from '../meta/store';
 import { palette, readThemePref, setThemePref, type ThemePref } from '../theme';
-import { button, drawCard, icons, label } from '../ui/widgets';
+import { button, drawCard, icons, label, scrim } from '../ui/widgets';
 
 export interface SettingsData {
   /** 닫을 때 돌아갈 장면 */
@@ -10,13 +24,15 @@ export interface SettingsData {
   readonly returnData?: object;
 }
 
-/**
- * 설정 (GDD 7.6): 테마, 사운드, 진동, 진행 초기화.
- * 언어 선택은 다국어 작업(M4)에서 추가한다. 사운드 · 진동 값은 저장만 하고 M4/M5에서 사용.
- */
+type Toggle = 'sound' | 'music' | 'vibration';
+
+let nativeNamesLoaded = false;
+
+/** 설정 (GDD 7.6): 언어, 테마, 효과음, 음악, 진동, 진행 초기화 */
 export class SettingsScene extends Phaser.Scene {
   private back!: SettingsData;
   private confirmReset = false;
+  private langLayer: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super('Settings');
@@ -25,6 +41,7 @@ export class SettingsScene extends Phaser.Scene {
   init(data: Partial<SettingsData>): void {
     this.back = { returnTo: data.returnTo ?? 'Title', returnData: data.returnData };
     this.confirmReset = false;
+    this.langLayer = null;
   }
 
   create(): void {
@@ -32,33 +49,55 @@ export class SettingsScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     this.cameras.main.setBackgroundColor(t.background);
 
+    // 언어 목록의 다른 언어 이름(한국어 · 简体中文 …) 글꼴을 받은 뒤 한 번 다시 그린다
+    if (!nativeNamesLoaded) {
+      void loadNativeNameFonts().then(() => {
+        nativeNamesLoaded = true;
+        if (this.scene.isActive()) this.scene.restart(this.sys.settings.data);
+      });
+    }
+
     button(this, {
       x: 70,
       y: 96,
       w: 84,
       h: 84,
       icon: icons.back,
-      ariaLabel: 'Back',
+      ariaLabel: tr('common.back'),
       onTap: () => this.scene.start(this.back.returnTo, this.back.returnData ?? {}),
     });
-    label(this, cx, 96, 'Settings', { size: 48 });
+    label(this, cx, 96, tr('common.settings'), { size: 48, maxWidth: 440 });
+
+    // 언어 (GDD 9.3): 누르면 목록
+    const lg = this.add.graphics();
+    drawCard(lg, cx, 250, 640, 112);
+    label(this, 80, 250, tr('settings.language'), { size: 32, maxWidth: 230 }).setOrigin(0, 0.5);
+    const pref = readLangPref();
+    button(this, {
+      x: cx + 150,
+      y: 247,
+      w: 300,
+      h: 76,
+      text: pref === 'auto' ? `${tr('settings.language.auto')} · ${NATIVE_NAMES[locale()]}` : NATIVE_NAMES[pref],
+      fontFamily: pref === 'auto' ? undefined : FONT_STACKS[pref],
+      size: 28,
+      onTap: () => this.showLanguages(),
+    });
 
     // 테마: System · Light · Dark (GDD 8.3.1)
     const card = this.add.graphics();
-    drawCard(card, cx, 340, 640, 220);
-    label(this, 80, 278, 'Theme', { size: 32 }).setOrigin(0, 0.5);
-    const pref = readThemePref();
+    drawCard(card, cx, 470, 640, 220);
+    label(this, 80, 408, tr('settings.theme'), { size: 32, maxWidth: 400 }).setOrigin(0, 0.5);
+    const theme = readThemePref();
     const options: ThemePref[] = ['system', 'light', 'dark'];
-    const names: Record<ThemePref, string> = { system: 'System', light: 'Light', dark: 'Dark' };
     options.forEach((opt, i) => {
-      const selected = pref === opt;
       button(this, {
         x: cx - 200 + i * 200,
-        y: 372,
+        y: 502,
         w: 184,
         h: 84,
-        text: names[opt],
-        primary: selected,
+        text: tr(`settings.theme.${opt}`),
+        primary: theme === opt,
         size: 30,
         onTap: () => {
           // 이 화면만 떠 있으므로 다시 그리면 새 팔레트가 적용된다
@@ -68,26 +107,30 @@ export class SettingsScene extends Phaser.Scene {
       });
     });
 
-    // 사운드 · 진동
-    const toggles: { key: 'sound' | 'vibration'; text: string; y: number }[] = [
-      { key: 'sound', text: 'Sound', y: 570 },
-      { key: 'vibration', text: 'Vibration', y: 700 },
+    // 효과음 · 음악 · 진동
+    const toggles: { key: Toggle; y: number }[] = [
+      { key: 'sound', y: 680 },
+      { key: 'music', y: 800 },
+      { key: 'vibration', y: 920 },
     ];
     for (const tg of toggles) {
       const g = this.add.graphics();
       drawCard(g, cx, tg.y, 640, 104);
-      label(this, 80, tg.y, tg.text, { size: 32 }).setOrigin(0, 0.5);
+      label(this, 80, tg.y, tr(`settings.${tg.key}`), { size: 32, maxWidth: 380 }).setOrigin(0, 0.5);
       const on = store.settings[tg.key];
       button(this, {
         x: cx + 210,
         y: tg.y - 3,
         w: 160,
         h: 72,
-        text: on ? 'On' : 'Off',
+        text: tr(on ? 'settings.on' : 'settings.off'),
         primary: on,
         size: 30,
         onTap: () => {
           store.setSettings({ [tg.key]: !store.settings[tg.key] });
+          audio.applySettings();
+          if (tg.key === 'sound' && store.settings.sound) audio.play('ui');
+          if (tg.key === 'vibration' && store.settings.vibration) audio.vibrate(30);
           this.scene.restart(this.sys.settings.data);
         },
       });
@@ -96,26 +139,74 @@ export class SettingsScene extends Phaser.Scene {
     // 진행 초기화: 두 번 눌러야 실행 (브라우저 확인창은 쓰지 않음)
     const reset = button(this, {
       x: cx,
-      y: 900,
+      y: 1080,
       w: 640,
       h: 96,
-      text: 'Reset progress',
+      text: tr('settings.reset'),
       size: 32,
       onTap: () => {
         if (!this.confirmReset) {
           this.confirmReset = true;
-          reset.setText('Tap again to reset everything');
+          reset.setText(tr('settings.reset.confirm'));
           this.time.delayedCall(3000, () => {
             this.confirmReset = false;
-            reset.setText('Reset progress');
+            reset.setText(tr('settings.reset'));
           });
           return;
         }
         store.resetProgress();
         this.confirmReset = false;
-        reset.setText('Progress reset');
+        reset.setText(tr('settings.reset.done'));
       },
     });
-    label(this, cx, 990, 'Clears stars, stages and drumsticks.', { size: 24, bold: false, color: t.css.muted });
+    label(this, cx, 1170, tr('settings.reset.note'), { size: 24, bold: false, color: t.css.muted, maxWidth: 640 });
+  }
+
+  /** 언어 목록: 자동 + 7개 언어. 각 이름은 그 언어의 글꼴로 */
+  private showLanguages(): void {
+    if (this.langLayer) return;
+    const cx = GAME_WIDTH / 2;
+    const items: LangPref[] = ['auto', ...LOCALES];
+    const gap = 88;
+    const h = items.length * gap + 150;
+    const top = GAME_HEIGHT / 2 - h / 2;
+    const card = this.add.graphics();
+    drawCard(card, cx, GAME_HEIGHT / 2, 600, h);
+    const current = readLangPref();
+    const device = NATIVE_NAMES[detectLocale(navigator.languages ?? [navigator.language])];
+    const parts: Phaser.GameObjects.GameObject[] = [
+      scrim(this, GAME_WIDTH, GAME_HEIGHT).on('pointerup', () => this.closeLanguages()),
+      card,
+      label(this, cx, top + 70, tr('settings.language'), { size: 40, maxWidth: 520 }),
+    ];
+    items.forEach((it, i) => {
+      parts.push(
+        button(this, {
+          x: cx,
+          y: top + 160 + i * gap,
+          w: 500,
+          h: 72,
+          text: it === 'auto' ? `${tr('settings.language.auto')} · ${device}` : NATIVE_NAMES[it],
+          fontFamily: it === 'auto' ? undefined : FONT_STACKS[it],
+          primary: it === current,
+          size: 30,
+          onTap: () => void this.chooseLanguage(it),
+        }).root,
+      );
+    });
+    this.langLayer = this.add.container(0, 0, parts).setDepth(30);
+  }
+
+  private closeLanguages(): void {
+    this.langLayer?.destroy();
+    this.langLayer = null;
+  }
+
+  private async chooseLanguage(pref: LangPref): Promise<void> {
+    saveLangPref(pref);
+    const l = resolveLocale();
+    document.documentElement.lang = l;
+    await loadFontsFor(l);
+    if (this.scene.isActive()) this.scene.restart(this.sys.settings.data);
   }
 }

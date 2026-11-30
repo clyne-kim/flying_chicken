@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { LATIN_FONT, t } from '../i18n';
 import { palette } from '../theme';
 import { createEgg, createHen } from '../ui/figures';
 import { button, icons, label } from '../ui/widgets';
@@ -11,21 +12,22 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const t = palette();
+    const th = palette();
     const cx = GAME_WIDTH / 2;
-    this.cameras.main.setBackgroundColor(t.background);
+    this.cameras.main.setBackgroundColor(th.background);
 
     // 풀밭과 울타리
     const g = this.add.graphics();
-    g.fillStyle(t.grassPatch).fillCircle(80, 980, 150).fillCircle(660, 700, 130);
-    g.fillStyle(t.grass).fillRect(0, GAME_HEIGHT - 300, GAME_WIDTH, 300);
-    g.fillStyle(t.wall);
+    g.fillStyle(th.grassPatch).fillCircle(80, 980, 150).fillCircle(660, 700, 130);
+    g.fillStyle(th.grass).fillRect(0, GAME_HEIGHT - 300, GAME_WIDTH, 300);
+    g.fillStyle(th.wall);
     for (let x = 30; x < GAME_WIDTH; x += 110) g.fillRoundedRect(x, GAME_HEIGHT - 370, 22, 110, 8);
     g.fillRect(0, GAME_HEIGHT - 345, GAME_WIDTH, 16).fillRect(0, GAME_HEIGHT - 300, GAME_WIDTH, 16);
 
     // 제목
-    label(this, cx, 300, 'Flying', { size: 120 });
-    label(this, cx, 430, 'Chicken', { size: 120, color: t.name === 'dark' ? '#FF9A3C' : '#D0621C' });
+    // 로고는 모든 언어에서 영어 그대로 (브랜드)
+    label(this, cx, 300, 'Flying', { size: 120, fontFamily: LATIN_FONT });
+    label(this, cx, 430, 'Chicken', { size: 120, color: th.name === 'dark' ? '#FF9A3C' : '#D0621C', fontFamily: LATIN_FONT });
 
     // 점선 궤적 + 날아가는 엄마닭 + 알
     const arc = this.add.graphics();
@@ -39,7 +41,7 @@ export class TitleScene extends Phaser.Scene {
     hen.root.setScale(2.2).setAngle(-20);
     this.tweens.add({ targets: hen.root, y: 730, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
-    const tap = label(this, cx, 1130, 'Tap to start', { size: 44 });
+    const tap = label(this, cx, 1130, t('title.tap'), { size: 44, maxWidth: 640 });
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 800, yoyo: true, repeat: -1 });
 
     button(this, {
@@ -48,7 +50,7 @@ export class TitleScene extends Phaser.Scene {
       w: 84,
       h: 84,
       icon: icons.gear,
-      ariaLabel: 'Settings',
+      ariaLabel: t('common.settings'),
       onTap: () => this.scene.start('Settings', { returnTo: 'Title' }),
     });
 

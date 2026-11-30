@@ -199,3 +199,13 @@ describe('preview matches the real flight (all stages)', () => {
     });
   }
 });
+
+describe('bounce event normal', () => {
+  it('reports the wall normal for effects', () => {
+    const stage = stageWith({ launch: vec(360, 800) });
+    const world = buildWorld(stage);
+    const r = moveBy(createFlight(stage.launch, vec(1, 0), 3), world, 100_000, true);
+    const b = r.events.find((e) => e.kind === 'bounce');
+    expect(b && b.kind === 'bounce' ? b.normal : null).toEqual(vec(-1, 0));
+  });
+});

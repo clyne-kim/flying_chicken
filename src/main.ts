@@ -6,16 +6,17 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
 import { TitleScene } from './scenes/TitleScene';
 import { restartActiveScenes } from './scenes/restart';
+import { audio } from './audio/audio';
+import { locale, readLangPref, resolveLocale } from './i18n';
+import { loadFontsFor } from './i18n/fonts';
 import { initTheme, palette } from './theme';
 
-/** 글꼴(M PLUS Rounded 1c)을 기다린 뒤 시작한다. 늦으면 대체 글꼴로 바로 시작 */
-const fontsReady = (): Promise<unknown> =>
-  Promise.race([
-    document.fonts?.load('700 32px "M PLUS Rounded 1c"') ?? Promise.resolve(),
-    new Promise((r) => setTimeout(r, 1500)),
-  ]).catch(() => undefined);
+// 언어를 정하고 (GDD 9.3) 그 언어의 글꼴을 기다린 뒤 시작한다. 늦으면 대체 글꼴로 바로 시작
+resolveLocale();
+document.documentElement.lang = locale();
+audio.installUnlock();
 
-void fontsReady().then(() => {
+void loadFontsFor(locale()).then(() => {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -44,12 +45,25 @@ void fontsReady().then(() => {
   // OS 설정(또는 저장된 테마)이 바뀌면 실행 중인 장면을 다시 그린다
   initTheme(restartActiveScenes(game));
 
+  // 언어가 "자동"일 때 기기 언어가 바뀌면 다시 그린다
+  window.addEventListener('languagechange', () => {
+    if (readLangPref() !== 'auto') return;
+    const before = locale();
+    if (resolveLocale() === before) return;
+    document.documentElement.lang = locale();
+    void loadFontsFor(locale()).then(restartActiveScenes(game));
+  });
+
   // 디버깅 · 브라우저 자동화 검증용
-  if (import.meta.env.DEV) window.__game = game;
+  if (import.meta.env.DEV) {
+    window.__game = game;
+    window.__audio = audio;
+  }
 });
 
 declare global {
   interface Window {
     __game?: Phaser.Game;
+    __audio?: typeof audio;
   }
 }

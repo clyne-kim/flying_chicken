@@ -2,9 +2,11 @@ import Phaser from 'phaser';
 import { COLORS, GAME_WIDTH } from '../config';
 import type { Stars } from '../meta/progress';
 import { STAGES } from '../stages/loadStages';
+import { audio } from '../audio/audio';
+import { t as tr, tn } from '../i18n';
 import { palette } from '../theme';
 import { createChick, createHen } from '../ui/figures';
-import { button, drawCard, drawDrumstick, drawStar, label } from '../ui/widgets';
+import { button, drawCard, drawDrumstick, drawStar, label, fitWidth } from '../ui/widgets';
 
 export interface ResultData {
   readonly stageId: number;
@@ -36,11 +38,11 @@ export class ResultScene extends Phaser.Scene {
     const isLast = r.stageId >= STAGES.length;
 
     // STAGE n 배지
-    const tag = label(this, cx, 190, `STAGE ${r.stageId}`, { size: 26, color: '#FFF4E0' });
+    const tag = label(this, cx, 190, tr('result.stage', { n: r.stageId }), { size: 26, color: '#FFF4E0' });
     const pill = this.add.graphics();
     pill.fillStyle(0x6b4423).fillRoundedRect(cx - tag.width / 2 - 24, 190 - 26, tag.width + 48, 52, 26);
     tag.setDepth(1);
-    label(this, cx, 270, isLast ? 'All hatched!' : 'Hatched!', { size: 80 });
+    label(this, cx, 270, tr(isLast ? 'result.allHatched' : 'result.hatched'), { size: 80, maxWidth: 660 });
 
     // 부화 장면
     const glow = this.add.circle(cx, 520, 210, t.name === 'dark' ? 0x4a3826 : 0xffe3b3);
@@ -50,11 +52,26 @@ export class ResultScene extends Phaser.Scene {
     this.tweens.add({ targets: glow, scale: 1.05, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
     // 별 (가운데가 크게)
-    const g = this.add.graphics();
+    // 별이 하나씩 튀어나온다 (켜진 별마다 음이 올라감)
     const sizes = [52, 70, 52];
     const xs = [cx - 150, cx, cx + 150];
-    for (let i = 0; i < 3; i++) drawStar(g, xs[i]!, i === 1 ? 830 : 850, sizes[i]!, i < r.stars);
-    label(this, cx, 940, `Cleared in ${r.shots} shot${r.shots === 1 ? '' : 's'}`, { size: 30, color: t.css.muted });
+    for (let i = 0; i < 3; i++) {
+      const sy = i === 1 ? 830 : 850;
+      const g = this.add.graphics({ x: xs[i]!, y: sy });
+      drawStar(g, 0, 0, sizes[i]!, i < r.stars);
+      g.setScale(0);
+      this.tweens.add({
+        targets: g,
+        scale: 1,
+        duration: 260,
+        delay: 250 + i * 220,
+        ease: 'Back.Out',
+        onStart: () => {
+          if (i < r.stars) audio.play('star', { index: i + 1 });
+        },
+      });
+    }
+    label(this, cx, 940, tn('result.cleared', r.shots), { size: 30, color: t.css.muted, maxWidth: 640 });
 
     // 최초 클리어 보상 / 최고 기록
     if (r.reward > 0 || r.improved) {
@@ -63,27 +80,27 @@ export class ResultScene extends Phaser.Scene {
       if (r.reward > 0) {
         drawDrumstick(cg, cx - 120, 1030, 46);
         label(this, cx - 66, 1030, `+${r.reward}`, { size: 32 }).setOrigin(0, 0.5);
-        label(this, cx + 10, 1030, 'First clear', { size: 26, color: t.css.muted }).setOrigin(0, 0.5);
+        fitWidth(label(this, cx + 10, 1030, tr('result.firstClear'), { size: 26, color: t.css.muted }).setOrigin(0, 0.5), 150);
       } else {
         drawStar(cg, cx - 120, 1030, 22, true);
-        label(this, cx - 86, 1030, 'New best!', { size: 30 }).setOrigin(0, 0.5);
+        fitWidth(label(this, cx - 86, 1030, tr('result.newBest'), { size: 30 }).setOrigin(0, 0.5), 240);
       }
     }
 
     const next = () => this.scene.start('Game', { stageId: r.stageId + 1 });
     const stages = () => this.scene.start('StageSelect', { focusId: isLast ? r.stageId : r.stageId + 1 });
     if (isLast) {
-      button(this, { x: cx, y: 1230, w: 640, h: 116, text: 'Stages', primary: true, size: 40, onTap: stages });
+      button(this, { x: cx, y: 1230, w: 640, h: 116, text: tr('common.stages'), primary: true, size: 40, onTap: stages });
     } else {
-      button(this, { x: cx, y: 1230, w: 640, h: 116, text: 'Next stage  ▶', primary: true, size: 40, onTap: next });
+      button(this, { x: cx, y: 1230, w: 640, h: 116, text: `${tr('result.next')}  ▶`, primary: true, size: 40, onTap: next });
     }
-    button(this, { x: cx - 162, y: 1380, w: 316, h: 92, text: 'Stages', onTap: stages }).root.setVisible(!isLast);
+    button(this, { x: cx - 162, y: 1380, w: 316, h: 92, text: tr('common.stages'), onTap: stages }).root.setVisible(!isLast);
     button(this, {
       x: isLast ? cx : cx + 162,
       y: 1380,
       w: 316,
       h: 92,
-      text: 'Retry',
+      text: tr('common.retry'),
       onTap: () => this.scene.start('Game', { stageId: r.stageId }),
     });
 

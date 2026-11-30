@@ -36,6 +36,7 @@ npm run typecheck  # 타입 검사
 | `stage` | 시작 스테이지 번호 | 1 |
 | `theme` | `light` · `dark` · `system` 테마 강제 (저장하지 않음) | OS 설정 |
 | `platform` | `app`이면 앱처럼 닭다리 제한 적용 (소모 · 충전 · 광고 카드) | `web` (제한 없음) |
+| `lang` | `en` · `ko` · `ja` · `zh-Hans` · `zh-Hant` · `es` · `pt-BR` 언어 강제 (저장하지 않음). 개발 서버에서는 `pseudo`로 번역 누락 · 넘침 확인 | 설정 또는 기기 언어 |
 
 `stage`를 주면 타이틀을 건너뛰고 그 스테이지로 바로 들어갑니다 (잠금 무시). 진행 상황은 브라우저 localStorage(`flyingChicken.save`)에 저장됩니다.
 
@@ -62,7 +63,9 @@ src/
   meta/            # 닭다리 · 별점 · 진행 · 로컬 저장 (Phaser 무관, 테스트 대상)
   stages/          # stages.json (1~30) + 로더
   scenes/          # Title → StageSelect → Game → Result, Settings
-  ui/              # 공통 UI (버튼 · 카드 · 별 · 닭다리 칩) + 캐릭터 · 기믹 그림
+  ui/              # 공통 UI (버튼 · 카드 · 별 · 닭다리 칩) + 캐릭터 · 기믹 그림 + 스테이지 배경
+  i18n/            # 다국어: t() · 언어 감지 · 언어별 글꼴, locales/ 에 7개 언어 문자열
+  audio/           # WebAudio 합성 효과음 · 배경 음악, 모바일 오디오 잠금 해제
   platform.ts      # 웹 / 앱 구분 (웹은 닭다리 제한 없음)
   ads.ts           # 보상형 광고 자리표시자 (M5에서 AdMob)
   tuning.ts        # URL 튜닝 파라미터

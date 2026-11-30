@@ -4,7 +4,10 @@ import { emptyProgress, type Progress, type Stars } from './progress';
 
 /** 로컬 저장 데이터 (GDD 9: 진행 상황 로컬 저장). 테마는 theme.ts가 따로 저장한다 */
 export interface Settings {
+  /** 효과음 */
   readonly sound: boolean;
+  /** 배경 음악 (M4에서 추가. 이전 저장 데이터는 켬으로 시작) */
+  readonly music: boolean;
   readonly vibration: boolean;
 }
 
@@ -27,7 +30,7 @@ export const defaultSave = (now: number): SaveData => ({
   v: 1,
   drumsticks: initialDrumsticks(now),
   progress: emptyProgress(),
-  settings: { sound: true, vibration: true },
+  settings: { sound: true, music: true, vibration: true },
 });
 
 const GIMMICKS: readonly string[] = ['trampoline', 'straw', 'fence', 'portal', 'corn', 'fox'];
@@ -67,6 +70,7 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
   const st = d.settings as Record<string, unknown> | undefined;
   const settings: Settings = {
     sound: typeof st?.sound === 'boolean' ? st.sound : true,
+    music: typeof st?.music === 'boolean' ? st.music : true,
     vibration: typeof st?.vibration === 'boolean' ? st.vibration : true,
   };
 

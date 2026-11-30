@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
 import { COLORS, CSS } from '../config';
+import { audio } from '../audio/audio';
 import { formatCountdown } from '../meta/drumsticks';
 import { store } from '../meta/store';
+import { fontFamily, t as tr } from '../i18n';
 import { palette } from '../theme';
 
 /** 공통 UI 조각: 버튼, 카드, 별, 닭다리 칩 (비주얼 시안 v1 · 다크모드 v1) */
 
-export const FONT = '"M PLUS Rounded 1c", system-ui, -apple-system, "Segoe UI", sans-serif';
+/** 현재 언어의 글꼴 (GDD 8.7). 언어를 바꾸면 장면을 다시 만들므로 그릴 때마다 읽는다 */
+export const font = (): string => fontFamily();
 
 const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
 
@@ -14,18 +17,31 @@ export interface TextOpts {
   size?: number;
   bold?: boolean;
   color?: string;
+  /** 이 너비를 넘으면 글자를 줄인다 (번역이 길 때) */
+  maxWidth?: number;
+  /** 글꼴을 따로 지정 (로고 · 다른 언어 이름) */
+  fontFamily?: string;
 }
 
-export const label = (scene: Phaser.Scene, x: number, y: number, text: string, o: TextOpts = {}): Phaser.GameObjects.Text =>
-  scene.add
+/** 글자가 maxWidth를 넘으면 비율을 유지한 채 줄인다 */
+export const fitWidth = <T extends Phaser.GameObjects.Text>(text: T, maxWidth: number): T => {
+  text.setScale(1);
+  if (text.width > maxWidth) text.setScale(maxWidth / text.width);
+  return text;
+};
+
+export const label = (scene: Phaser.Scene, x: number, y: number, text: string, o: TextOpts = {}): Phaser.GameObjects.Text => {
+  const obj = scene.add
     .text(x, y, text, {
-      fontFamily: FONT,
+      fontFamily: o.fontFamily ?? font(),
       fontSize: `${o.size ?? 28}px`,
       fontStyle: o.bold === false ? 'normal' : 'bold',
       color: o.color ?? palette().css.text,
       align: 'center',
     })
     .setOrigin(0.5);
+  return o.maxWidth ? fitWidth(obj, o.maxWidth) : obj;
+};
 
 /** 둥근 카드 (외곽선 + 아래 그림자) */
 export const drawCard = (
@@ -55,6 +71,10 @@ export interface ButtonOpts {
   /** 글자 대신 그릴 아이콘 (버튼 중심 기준 좌표) */
   icon?: (g: Phaser.GameObjects.Graphics, color: number) => void;
   ariaLabel?: string;
+  /** 글꼴을 따로 지정 (언어 이름 등) */
+  fontFamily?: string;
+  /** 글자가 들어갈 너비 (기본: 버튼 너비 - 40) */
+  textWidth?: number;
   onTap: () => void;
 }
 
@@ -89,8 +109,9 @@ export const button = (scene: Phaser.Scene, o: ButtonOpts): Button => {
   }
   if (o.text !== undefined) {
     text = scene.add
-      .text(0, 0, o.text, { fontFamily: FONT, fontSize: `${o.size ?? 32}px`, fontStyle: 'bold', color: textColor, align: 'center' })
+      .text(0, 0, o.text, { fontFamily: o.fontFamily ?? font(), fontSize: `${o.size ?? 32}px`, fontStyle: 'bold', color: textColor, align: 'center' })
       .setOrigin(0.5);
+    fitWidth(text, o.textWidth ?? o.w - 40);
     face.add(text);
   }
   const hit = scene.add.rectangle(0, 0, o.w, o.h + 8, 0x000000, 0).setInteractive({ useHandCursor: true });
@@ -113,13 +134,16 @@ export const button = (scene: Phaser.Scene, o: ButtonOpts): Button => {
     e.stopPropagation();
     if (!pressed) return;
     release();
+    audio.play('ui');
     o.onTap();
   });
   hit.on('pointerout', release);
 
   return {
     root,
-    setText: (s) => text?.setText(s),
+    setText: (s) => {
+      if (text) fitWidth(text.setText(s), o.textWidth ?? o.w - 40);
+    },
     setEnabled: (on) => {
       enabled = on;
       root.setAlpha(on ? 1 : 0.45);
@@ -178,9 +202,9 @@ export interface DrumstickChip {
 export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): DrumstickChip => {
   const t = palette();
   const g = scene.add.graphics();
-  const count = scene.add.text(14, 0, '', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: t.css.text }).setOrigin(0, 0.5);
+  const count = scene.add.text(14, 0, '', { fontFamily: font(), fontSize: '30px', fontStyle: 'bold', color: t.css.text }).setOrigin(0, 0.5);
   const timer = scene.add
-    .text(66, 46, '', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: t.css.muted })
+    .text(66, 46, '', { fontFamily: font(), fontSize: '22px', fontStyle: 'bold', color: t.css.muted })
     .setOrigin(1, 0.5);
   const pill = scene.add.container(0, 0, [g, count]);
   const root = scene.add.container(x, y, [pill, timer]);
@@ -197,7 +221,7 @@ export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): Drumst
     g.lineStyle(5, zero ? t.warning : t.edge).strokeRoundedRect(-66, -30, 136, 60, 30);
     drawDrumstick(g, -34, 0, 44, zero);
     count.setText(`${n}/5`).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
-    timer.setText(ms === null ? '' : `+1 in ${formatCountdown(ms)}`);
+    timer.setText(ms === null ? '' : tr('chip.next', { time: formatCountdown(ms) }));
   };
   refresh();
   return {
