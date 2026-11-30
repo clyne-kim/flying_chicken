@@ -50,7 +50,7 @@ npm run typecheck  # 타입 검사
 | `speed` | 발사 속도 (px/s) | 2200 |
 | `decay` | 감속 계수 (1/s) | 0.55 |
 | `min` | 최저 속도 (px/s, 이 아래로 줄지 않음) | 520 |
-| `n` | 모든 스테이지의 튕김 횟수 N 덮어쓰기 (최대 5) | 스테이지별 |
+| `n` | 모든 스테이지의 튕김 횟수 N 덮어쓰기 (최대 7) | 스테이지별 |
 | `stage` | 시작 스테이지 번호 | 1 |
 | `theme` | `light` · `dark` · `system` 테마 강제 (저장하지 않음) | OS 설정 |
 | `platform` | `app`이면 앱처럼 닭다리 제한 적용 (소모 · 충전 · 광고 카드) | `web` (제한 없음) |
@@ -61,10 +61,10 @@ npm run typecheck  # 타입 검사
 ## 스테이지 데이터 · 검증
 - 스테이지는 `src/stages/stages.json`에 있습니다 (좌표는 논리 해상도 720×1560 기준).
 - 곡면 지형은 `curves` 배열: 원형 기둥 `{ "shape": "circle", "c": [x, y], "r": 60 }`, 테두리 볼록 · 오목 `{ "shape": "bump" | "dent", "side": "left", "from": 700, "to": 1000, "depth": 80 }` (GDD 4.2.3)
-- `npm run validate:stages`: 모든 스테이지 자동 검증 (최소 튕김 = 설계값, 1발 클리어 가능, 직선 명중 불가, 옥수수 필수 여부, 울타리 2발 해법, 기믹 등장 순서, 곡면 지형 간격)
+- `npm run validate:stages`: 모든 스테이지 자동 검증 (최소 별점 튕김 수 = 설계값 B, ★3 해법 존재, N ≥ B + 2, 클리어 각도가 ★3보다 넓음, 직선 명중 불가, ★3에 옥수수 필요, 기믹 등장 순서, 곡면 지형 간격)
 - `LEVEL_LAB=candidates.json npm run level:lab`: 후보 스테이지를 분석해 `candidates.out.json`에 최소 튕김과 대표 해법 경로를 저장 (레벨 디자인용)
-- `LEVEL_SEARCH=templates.json npm run level:search`: 스테이지 틀의 좌표를 무작위로 바꿔 목표(B, N, 1발 클리어 각도 폭, 옥수수 필수, 울타리 2발 해법, 물체 간격)를 만족하는 배치를 찾아 `templates.out.json`에 저장 (형식은 `tests/levelSearch.test.ts` 주석)
-- B와 1발 클리어는 0.3° 이상 이어진 각도 범위만 셉니다 (사람이 노릴 수 없는 틈 제외)
+- `LEVEL_SEARCH=templates.json npm run level:search`: 스테이지 틀의 좌표를 무작위로 바꿔 목표(B, N, ★3 각도 폭, ★3에 옥수수 필요, 물체 간격)를 만족하는 배치를 찾아 `templates.out.json`에 저장 (형식은 `tests/levelSearch.test.ts` 주석)
+- B와 ★3 판정은 0.3° 이상 이어진 각도 범위만 셉니다 (사람이 노릴 수 없는 틈 제외)
 
 ## 구조
 ```
@@ -76,7 +76,7 @@ src/
     vector.ts      #   벡터 연산
     geometry.ts    #   캡슐/원 광선 충돌
     sim.ts         #   비행 시뮬레이션 + 조준 미리보기 (같은 moveBy 사용)
-    solver.ts      #   스테이지 자동 검증 (최소 튕김, 1발 클리어 가능 여부)
+    solver.ts      #   스테이지 자동 검증 (최소 별점 튕김 수, ★3 · 클리어 각도 폭)
     stage.ts       #   스테이지 데이터 형식, 플레이 영역
   meta/            # 닭다리 · 별점 · 진행 · 로컬 저장 (Phaser 무관, 테스트 대상)
   stages/          # stages.json (1~30) + 로더

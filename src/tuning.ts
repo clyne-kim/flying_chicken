@@ -1,4 +1,5 @@
 import { DEFAULT_PARAMS, type FlightParams } from './core/sim';
+import { MAX_BOUNCE_LIMIT } from './core/stage';
 
 /**
  * M1 튜닝용 URL 파라미터.
@@ -31,7 +32,7 @@ export const readTuning = (search: string = window.location.search): Tuning => {
       decay: num(q, 'decay') ?? DEFAULT_PARAMS.decay,
       minSpeed: num(q, 'min') ?? DEFAULT_PARAMS.minSpeed,
     },
-    bounceOverride: n === null ? null : Math.min(5, Math.floor(n)),
+    bounceOverride: n === null ? null : Math.min(MAX_BOUNCE_LIMIT, Math.floor(n)),
     active: ['speed', 'decay', 'min', 'n'].some((k) => q.has(k)),
   };
 };

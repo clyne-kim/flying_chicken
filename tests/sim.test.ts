@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  brokenAfter,
   createFlight,
   dirFromAngle,
   moveBy,
@@ -30,9 +29,9 @@ const stageWith = (over: Partial<StageDef>): StageDef => ({
   ...over,
 });
 
-const runToEnd = (stage: StageDef, dir: Vec2 = vec(1, -1), broken: number[] = []) => {
+const runToEnd = (stage: StageDef, dir: Vec2 = vec(1, -1)) => {
   const world = buildWorld(stage);
-  let flight = createFlight(stage.launch, dir, stage.bounceLimit, DEFAULT_PARAMS, broken);
+  let flight = createFlight(stage.launch, dir, stage.bounceLimit, DEFAULT_PARAMS);
   const events: FlightEvent[] = [];
   for (let i = 0; i < 40_000 && flight.status === 'flying'; i++) {
     const r = step(flight, world);
@@ -131,19 +130,25 @@ describe('gimmicks', () => {
     expect(events.at(-1)).toMatchObject({ kind: 'vanished', cause: 'straw' });
   });
 
-  it('fence breaks on hit but stays solid until the next shot', () => {
-    const stage = stageWith({ blocks: [{ x: 300, y: 500, w: 120, h: 40, type: 'fence' }], launch: vec(360, 1200) });
+  it('fence breaks on hit and is passable for the rest of the same flight (GDD 4.2.1-2)', () => {
+    const stage = stageWith({
+      blocks: [{ x: 300, y: 500, w: 120, h: 40, type: 'fence' }],
+      launch: vec(360, 1200),
+      bounceLimit: 3,
+    });
     const first = runToEnd(stage, vec(0, -1));
     expect(first.events[0]).toMatchObject({ kind: 'bounce', surface: 'fence' });
     expect(first.events[1]).toMatchObject({ kind: 'break', block: 0 });
-    expect(first.flight.newlyBroken).toEqual([0]);
-    // 같은 비행 중에는 아래 벽에 튕겨 돌아와도 울타리에 다시 막힌다
+    expect(first.flight.brokenBlocks).toEqual([0]);
+    // 바닥에 튕겨 돌아오면 부서진 울타리를 지나 천장에 닿는다
     const fenceHits = first.events.filter((e) => e.kind === 'bounce' && e.surface === 'fence');
-    expect(fenceHits.length).toBeGreaterThan(1);
-    // 두 번째 발사: 부서진 울타리를 통과해 천장에 닿는다
-    const second = runToEnd(stage, vec(0, -1), brokenAfter(first.flight));
-    const b = second.events[0];
-    expect(b?.kind === 'bounce' && b.point.y).toBeCloseTo(ARENA.y + HEN_RADIUS, 0);
+    expect(fenceHits).toHaveLength(1);
+    const bounces = first.events.filter((e) => e.kind === 'bounce');
+    const third = bounces[2];
+    expect(third?.kind === 'bounce' && third.point.y).toBeCloseTo(ARENA.y + HEN_RADIUS, 0);
+    // 다음 발사는 온전한 울타리에서 다시 시작한다
+    const second = runToEnd(stage, vec(0, -1));
+    expect(second.events[0]).toMatchObject({ kind: 'bounce', surface: 'fence' });
   });
 
   it('portal teleports keeping direction', () => {

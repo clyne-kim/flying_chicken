@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeStage, hasTwoShotFenceSolution } from '../src/core/solver';
-import { HEN_RADIUS, curveSegments, type GimmickId, type StageDef } from '../src/core/stage';
+import { analyzeStage } from '../src/core/solver';
+import { HEN_RADIUS, MAX_BOUNCE_LIMIT, curveSegments, type GimmickId, type StageDef } from '../src/core/stage';
 import { length, sub, vec, type Vec2 } from '../src/core/vector';
 import { STAGES } from '../src/stages/loadStages';
 
@@ -57,8 +57,11 @@ describe('stage data', () => {
     }
   });
 
-  it('keeps N within 0..5 (GDD 5.1)', () => {
-    for (const s of STAGES) expect(s.bounceLimit).toBeLessThanOrEqual(5);
+  it('keeps N within B + 2..7 so every star tier is reachable (GDD 5.1)', () => {
+    for (const s of STAGES) {
+      expect(s.bounceLimit, `stage ${s.id}`).toBeLessThanOrEqual(MAX_BOUNCE_LIMIT);
+      expect(s.bounceLimit, `stage ${s.id}`).toBeGreaterThanOrEqual(s.designMinBounces + 2);
+    }
   });
 });
 
@@ -66,27 +69,21 @@ describe('auto validation (GDD 5.3, 5.5)', () => {
   for (const stage of STAGES) {
     it(`stage ${stage.id}`, () => {
       const a = analyzeStage(stage, 0.1);
-      // 실제 최소 튕김 = 설계값
+      // 실제 최소 별점 튕김 수 = 설계값 B
       expect(a.minBounces).toBe(stage.designMinBounces);
-      // 1발 클리어(★3) 가능
-      expect(a.oneShotAngles).toBeGreaterThan(0);
+      // ★3 해법이 있다
+      expect(a.star3Angles).toBeGreaterThan(0);
+      // 클리어는 쉽고 ★3은 어렵다: ★3이 아닌 클리어 각도가 더 있다
+      expect(a.clearAngles).toBeGreaterThan(a.star3Angles);
       // 튜토리얼(1~3) 외에는 직선으로 바로 맞힐 수 없음
       if (stage.id > 3) expect(a.directHit).toBe(false);
-      // 옥수수 스테이지: 옥수수 없이는 N 안에 클리어 불가
-      if (stage.requiresCorn) expect(a.oneShotAnglesWithoutCorn).toBe(0);
-      // 트램펄린 소개 스테이지: 트램펄린을 일반 벽으로 세면 N 안에 클리어할 수 없다 (트램펄린 필수)
+      // 옥수수 스테이지: 옥수수 없이는 ★3 불가
+      if (stage.requiresCorn) expect(a.star3AnglesWithoutCorn).toBe(0);
+      // 트램펄린 소개 스테이지: 트램펄린을 일반 벽으로 세면 ★3이 안 된다 (★3에 트램펄린 필요)
       if (stage.newGimmick === 'trampoline') {
         expect(a.minBouncesTrampolineAsWall).not.toBeNull();
-        expect(a.minBouncesTrampolineAsWall!).toBeGreaterThan(stage.bounceLimit);
+        expect(a.minBouncesTrampolineAsWall!).toBeGreaterThan(stage.designMinBounces);
       }
-    }, 60_000);
-  }
-});
-
-describe('fence stages have a 2-shot route (GDD 5.3 rule 5)', () => {
-  for (const stage of STAGES.filter((s) => s.blocks.some((b) => b.type === 'fence'))) {
-    it(`stage ${stage.id}`, () => {
-      expect(hasTwoShotFenceSolution(stage)).toBe(true);
     }, 60_000);
   }
 });

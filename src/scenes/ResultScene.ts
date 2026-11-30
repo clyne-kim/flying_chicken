@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_WIDTH } from '../config';
-import type { Stars } from '../meta/progress';
+import { starThresholds, type Stars } from '../meta/progress';
 import { STAGES } from '../stages/loadStages';
 import { audio } from '../audio/audio';
 import { t as tr, tn } from '../i18n';
@@ -11,7 +11,10 @@ import { button, drawCard, drawDrumstick, drawStar, label, fitWidth } from '../u
 
 export interface ResultData {
   readonly stageId: number;
-  readonly shots: number;
+  /** 클리어한 발사의 별점 튕김 수 (N을 쓴 튕김 − 옥수수, GDD 4.4) */
+  readonly bounces: number;
+  /** 스테이지의 B (★3 기준) */
+  readonly minBounces: number;
   readonly stars: Stars;
   readonly firstClear: boolean;
   readonly improved: boolean;
@@ -19,7 +22,7 @@ export interface ResultData {
   readonly reward: number;
 }
 
-/** 결과 화면 (GDD 7.5): 별점, 발사 횟수, 최초 클리어 보상. [다음 스테이지]가 주 버튼 */
+/** 결과 화면 (GDD 7.5): 별점, 튕김 수와 다음 별 기준, 최초 클리어 보상. [다음 스테이지]가 주 버튼 */
 export class ResultScene extends Phaser.Scene {
   private result!: ResultData;
 
@@ -72,19 +75,32 @@ export class ResultScene extends Phaser.Scene {
         },
       });
     }
-    label(this, cx, 940, tn('result.cleared', r.shots), { size: 30, color: t.css.muted, maxWidth: 640 });
+    label(this, cx, 930, tn('result.cleared', r.bounces), { size: 30, color: t.css.muted, maxWidth: 640 });
+
+    // ★3이 아니면 다음 별 기준 (예: ★★★ 튕김 2번 이하)
+    if (r.stars < 3) {
+      const next = (r.stars + 1) as Stars;
+      const th = starThresholds(r.minBounces);
+      const goal = label(this, cx, 982, tn('stars.goal', next === 3 ? th.three : th.two), { size: 26, color: t.css.muted, maxWidth: 420 });
+      const sw = next * 30;
+      goal.setX(cx + sw / 2 + 6);
+      const sg = this.add.graphics();
+      const left = goal.x - goal.displayWidth / 2 - sw - 6 + 15;
+      for (let i = 0; i < next; i++) drawStar(sg, left + i * 30, 982, 13, true);
+    }
 
     // 최초 클리어 보상 / 최고 기록
+    const cardY = 1070;
     if (r.reward > 0 || r.improved) {
       const cg = this.add.graphics();
-      drawCard(cg, cx, 1030, 340, 76, t.surface, 38, 0);
+      drawCard(cg, cx, cardY, 340, 76, t.surface, 38, 0);
       if (r.reward > 0) {
-        drawDrumstick(cg, cx - 120, 1030, 46);
-        label(this, cx - 66, 1030, `+${r.reward}`, { size: 32 }).setOrigin(0, 0.5);
-        fitWidth(label(this, cx + 10, 1030, tr('result.firstClear'), { size: 26, color: t.css.muted }).setOrigin(0, 0.5), 150);
+        drawDrumstick(cg, cx - 120, cardY, 46);
+        label(this, cx - 66, cardY, `+${r.reward}`, { size: 32 }).setOrigin(0, 0.5);
+        fitWidth(label(this, cx + 10, cardY, tr('result.firstClear'), { size: 26, color: t.css.muted }).setOrigin(0, 0.5), 150);
       } else {
-        drawStar(cg, cx - 120, 1030, 22, true);
-        fitWidth(label(this, cx - 86, 1030, tr('result.newBest'), { size: 30 }).setOrigin(0, 0.5), 240);
+        drawStar(cg, cx - 120, cardY, 22, true);
+        fitWidth(label(this, cx - 86, cardY, tr('result.newBest'), { size: 30 }).setOrigin(0, 0.5), 240);
       }
     }
 

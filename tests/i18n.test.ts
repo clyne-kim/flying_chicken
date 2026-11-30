@@ -67,11 +67,14 @@ describe('t / tn', () => {
 
   it('picks plural forms by language rules', () => {
     setLocaleForTest('en');
-    expect(tn('result.cleared', 1)).toBe('Cleared in 1 shot');
-    expect(tn('result.cleared', 3)).toBe('Cleared in 3 shots');
+    expect(tn('result.cleared', 1)).toBe('Cleared with 1 bounce');
+    expect(tn('result.cleared', 3)).toBe('Cleared with 3 bounces');
     setLocaleForTest('es');
-    expect(tn('result.cleared', 1)).toBe('Superado en 1 tiro');
+    expect(tn('result.cleared', 1)).toBe('Superado con 1 rebote');
     setLocaleForTest('ja');
-    expect(tn('result.cleared', 2)).toBe('2回でクリア');
+    expect(tn('result.cleared', 2)).toBe('2回のバウンドでクリア');
+    setLocaleForTest('en');
+    expect(tn('stars.goal', 0)).toBe('0 bounces or fewer');
+    expect(tn('stars.goal', 1)).toBe('1 bounce or fewer');
   });
 });

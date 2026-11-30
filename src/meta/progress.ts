@@ -2,7 +2,8 @@ import type { GimmickId } from '../core/stage';
 
 /**
  * 스테이지 진행 · 별점 (GDD 4.4, 7.1).
- * - 별점: 발사 1회 ★3, 2회 ★2, 3회 이상 ★1
+ * - 별점: 클리어한 발사 한 번의 별점 튕김 수(N을 쓴 튕김 − 옥수수)로 준다.
+ *   B(스테이지 최소 튕김) 이하 ★3, B + 1 ★2, 그 이상 ★1
  * - 최고 기록만 남긴다 (별점이 오르면 갱신)
  * - 스테이지는 순서대로 열린다 (앞 스테이지를 클리어하면 다음이 열림)
  */
@@ -17,7 +18,18 @@ export interface Progress {
 
 export const emptyProgress = (): Progress => ({ best: {}, seenIntros: [] });
 
-export const starsForShots = (shots: number): Stars => (shots <= 1 ? 3 : shots === 2 ? 2 : 1);
+/** ★2 기준: B + STAR2_EXTRA 이하 (지금은 모든 스테이지 공통, GDD 4.4) */
+export const STAR2_EXTRA = 1;
+
+/** 별점 튕김 수와 스테이지의 B로 별점 */
+export const starsForBounces = (bounces: number, minBounces: number): Stars =>
+  bounces <= minBounces ? 3 : bounces <= minBounces + STAR2_EXTRA ? 2 : 1;
+
+/** 별점별 최대 별점 튕김 수 (HUD · 결과 화면 표시용). ★1은 N 이내면 되므로 없음 */
+export const starThresholds = (minBounces: number): { readonly three: number; readonly two: number } => ({
+  three: minBounces,
+  two: minBounces + STAR2_EXTRA,
+});
 
 export const isCleared = (p: Progress, id: number): boolean => p.best[id] !== undefined;
 
@@ -39,8 +51,7 @@ export interface ClearResult {
   readonly improved: boolean;
 }
 
-export const recordClear = (p: Progress, id: number, shots: number): ClearResult => {
-  const stars = starsForShots(shots);
+export const recordClear = (p: Progress, id: number, stars: Stars): ClearResult => {
   const prev = p.best[id];
   const firstClear = prev === undefined;
   const improved = !firstClear && stars > prev;

@@ -1,4 +1,4 @@
-import { curveProblem, type Block, type BlockType, type Curve, type EdgeSide, type GimmickId, type PortalPair, type StageDef } from '../core/stage';
+import { MAX_BOUNCE_LIMIT, curveProblem, type Block, type BlockType, type Curve, type EdgeSide, type GimmickId, type PortalPair, type StageDef } from '../core/stage';
 import { vec, type Vec2 } from '../core/vector';
 import raw from './stages.json';
 
@@ -42,7 +42,7 @@ const toVec = ([x, y]: [number, number]): Vec2 => vec(x, y);
 const BLOCK_TYPES: readonly string[] = ['wall', 'trampoline', 'straw', 'fence'];
 
 export const parseStage = (r: RawStage): StageDef => {
-  if (r.bounceLimit < 0 || r.bounceLimit > 5) throw new Error(`stage ${r.id}: bounceLimit must be 0..5`);
+  if (r.bounceLimit < 0 || r.bounceLimit > MAX_BOUNCE_LIMIT) throw new Error(`stage ${r.id}: bounceLimit must be 0..${MAX_BOUNCE_LIMIT}`);
   const blocks: Block[] = (r.blocks ?? []).map((b) => {
     const type = b.type ?? 'wall';
     if (!BLOCK_TYPES.includes(type)) throw new Error(`stage ${r.id}: unknown block type ${type}`);

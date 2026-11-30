@@ -1,53 +1,57 @@
-import { brokenAfter, createFlight, dirFromAngle, moveBy, type Flight } from './sim';
+import { createFlight, dirFromAngle, moveBy, starBounces, type Flight } from './sim';
 import { buildWorld, type StageDef, type World } from './stage';
 
 /**
  * 스테이지 자동 검증 (GDD 5.5). 발사 각도를 촘촘히 바꿔 가며 시뮬레이션해
- * 몇 번 튕겨야 알에 닿는지 조사한다.
+ * 별점 튕김 수(N을 쓴 튕김 − 옥수수, GDD 4.4)가 몇이면 알에 닿는지 조사한다.
+ * 울타리는 비행마다 복원되므로 한 발의 결과는 각도만으로 정해진다.
  */
 export interface StageAnalysis {
   /**
-   * 알에 닿는 데 필요한 최소 튕김 수 B (N 제한 없이). 해법이 없으면 null.
+   * 알에 닿는 최소 별점 튕김 수 B (N 제한 없이). 해법이 없으면 null.
    * 사람이 조준할 수 없는 아주 좁은 틈(MIN_WINDOW_DEG 미만)으로만 되는 해법은 세지 않는다.
    */
   readonly minBounces: number | null;
-  /** 틈 너비와 상관없이 한 각도라도 되는 최소 튕김 수 (참고용) */
+  /** 틈 너비와 상관없이 한 각도라도 되는 최소 별점 튕김 수 (참고용) */
   readonly minBouncesExact: number | null;
-  /** 실제 N으로 1발 클리어되는 각도 수 (MIN_WINDOW_DEG 이상 이어진 범위만 셈) */
-  readonly oneShotAngles: number;
-  /** 트램펄린을 일반 벽으로 셌을 때의 최소 튕김 (트램펄린이 해법에 필요한지 확인용) */
+  /** 실제 N으로 클리어되는 각도 수 (★ 상관없이, MIN_WINDOW_DEG 이상 이어진 범위만 셈) */
+  readonly clearAngles: number;
+  /** 실제 N으로 ★3(별점 튕김 수 ≤ designMinBounces) 클리어되는 각도 수 (같은 기준) */
+  readonly star3Angles: number;
+  /** 옥수수를 모두 없앴을 때 ★3 클리어되는 각도 수 (requiresCorn 검증용, 같은 기준) */
+  readonly star3AnglesWithoutCorn: number;
+  /** 트램펄린을 일반 벽으로 셌을 때의 최소 별점 튕김 수 (트램펄린이 ★3에 필요한지 확인용) */
   readonly minBouncesTrampolineAsWall: number | null;
   /** 아무것에도 튕기지 않고(트램펄린 포함) 바로 맞힐 수 있는지 */
   readonly directHit: boolean;
-  /** 옥수수를 모두 없앴을 때 1발 클리어되는 각도 수 (requiresCorn 검증용, 같은 기준) */
-  readonly oneShotAnglesWithoutCorn: number;
   readonly samples: number;
 }
 
 /** 이보다 좁은 각도 범위에서만 되는 해법은 "실제로 노릴 수 없는" 것으로 본다 */
 export const MIN_WINDOW_DEG = 0.3;
 
-/** 분석할 때 쓰는 넉넉한 튕김 한도 (N과 무관하게 최소 해법을 찾기 위함) */
-const ANALYSIS_LIMIT = 8;
+/** 분석할 때 쓰는 넉넉한 튕김 한도 (N과 무관하게 최소 해법을 찾기 위함. N 상한 7보다 큼) */
+const ANALYSIS_LIMIT = 9;
 const FAR = 100_000;
 const MAX_MOVES = 64;
 
-const fly = (world: World, angleRad: number, limit: number, broken: readonly number[] = []): Flight => {
+const fly = (world: World, angleRad: number, limit: number): Flight => {
   const { stage } = world;
-  let flight = createFlight(stage.launch, dirFromAngle(angleRad), limit, undefined, broken);
+  let flight = createFlight(stage.launch, dirFromAngle(angleRad), limit);
   for (let i = 0; i < MAX_MOVES && flight.status === 'flying'; i++) {
     flight = moveBy(flight, world, FAR).flight;
   }
   return flight;
 };
 
-/** 한 각도로 쐈을 때 클리어까지 튕긴 횟수. 클리어하지 못하면 null */
-export const bouncesToClear = (stage: StageDef, angleRad: number, limit = ANALYSIS_LIMIT): number | null => {
-  const f = fly(buildWorld(stage), angleRad, limit);
-  return f.status === 'cleared' ? f.bounces : null;
-};
+/** 클리어했으면 별점 튕김 수, 아니면 null */
+const clearScore = (f: Flight): number | null => (f.status === 'cleared' ? starBounces(f) : null);
 
-/** 트램펄린을 일반 벽으로 바꿨을 때의 최소 튕김. 트램펄린이 없으면 계산 생략 */
+/** 한 각도로 쐈을 때 클리어까지의 별점 튕김 수. 클리어하지 못하면 null */
+export const bouncesToClear = (stage: StageDef, angleRad: number, limit = ANALYSIS_LIMIT): number | null =>
+  clearScore(fly(buildWorld(stage), angleRad, limit));
+
+/** 트램펄린을 일반 벽으로 바꿨을 때의 최소 별점 튕김 수. 트램펄린이 없으면 계산 생략 */
 const minBouncesAsWall = (stage: StageDef, stepDeg: number): number | null => {
   if (!stage.blocks.some((b) => b.type === 'trampoline')) return null;
   const asWall: StageDef = {
@@ -58,8 +62,8 @@ const minBouncesAsWall = (stage: StageDef, stepDeg: number): number | null => {
   let best: number | null = null;
   const samples = Math.round(360 / stepDeg);
   for (let i = 0; i < samples; i++) {
-    const f = fly(world, (i * stepDeg * Math.PI) / 180, ANALYSIS_LIMIT);
-    if (f.status === 'cleared' && (best === null || f.bounces < best)) best = f.bounces;
+    const v = clearScore(fly(world, (i * stepDeg * Math.PI) / 180, ANALYSIS_LIMIT));
+    if (v !== null && (best === null || v < best)) best = v;
   }
   return best;
 };
@@ -100,64 +104,39 @@ const countInRuns = (flags: readonly boolean[], need: number): number => {
 export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => {
   const world = buildWorld(stage);
   const worldNoCorn = buildWorld({ ...stage, corns: [] });
+  const hasCorn = stage.corns.length > 0;
+  const b3 = stage.designMinBounces;
   let minBounces: number | null = null;
   let direct = false;
-  /** 각도별 클리어 튕김 수 (못 깨면 null) */
+  /** 각도별 클리어 별점 튕김 수 (못 깨면 null) */
   const clearAt: (number | null)[] = [];
-  const oneShot: boolean[] = [];
-  const oneShotNoCorn: boolean[] = [];
+  const clear: boolean[] = [];
+  const star3: boolean[] = [];
+  const star3NoCorn: boolean[] = [];
   const samples = Math.round(360 / stepDeg);
   for (let i = 0; i < samples; i++) {
     const rad = (i * stepDeg * Math.PI) / 180;
-    // 옥수수가 튕김 한도를 늘리지 않도록 넉넉한 한도로 최소 튕김을 잰다
-    const free = fly(worldNoCorn, rad, ANALYSIS_LIMIT);
-    const freeWithCorn = stage.corns.length > 0 ? fly(world, rad, ANALYSIS_LIMIT) : free;
-    let best: number | null = null;
-    for (const f of [free, freeWithCorn]) {
-      if (f.status === 'cleared' && (best === null || f.bounces < best)) best = f.bounces;
-      if (f.status === 'cleared' && f.bounces + f.freeBounces === 0) direct = true;
-    }
+    const free = fly(world, rad, ANALYSIS_LIMIT);
+    const best = clearScore(free);
+    if (free.status === 'cleared' && free.bounces + free.freeBounces === 0) direct = true;
     clearAt.push(best);
     if (best !== null && (minBounces === null || best < minBounces)) minBounces = best;
-    const ok = fly(world, rad, stage.bounceLimit).status === 'cleared';
-    oneShot.push(ok);
-    oneShotNoCorn.push(stage.corns.length > 0 ? fly(worldNoCorn, rad, stage.bounceLimit).status === 'cleared' : ok);
+
+    const real = clearScore(fly(world, rad, stage.bounceLimit));
+    clear.push(real !== null);
+    star3.push(real !== null && real <= b3);
+    const realNoCorn = hasCorn ? clearScore(fly(worldNoCorn, rad, stage.bounceLimit)) : real;
+    star3NoCorn.push(realNoCorn !== null && realNoCorn <= b3);
   }
   const need = Math.max(1, Math.ceil(MIN_WINDOW_DEG / stepDeg - 1e-9));
-  const oneShotAngles = countInRuns(oneShot, need);
-  const oneShotAnglesWithoutCorn = countInRuns(oneShotNoCorn, need);
   return {
     minBounces: practicalMin(clearAt, need),
     minBouncesExact: minBounces,
+    clearAngles: countInRuns(clear, need),
+    star3Angles: countInRuns(star3, need),
+    star3AnglesWithoutCorn: countInRuns(star3NoCorn, need),
     minBouncesTrampolineAsWall: minBouncesAsWall(stage, stepDeg),
-    oneShotAngles,
     directHit: direct,
-    oneShotAnglesWithoutCorn,
     samples,
   };
-};
-
-/**
- * 울타리를 먼저 부숴야 열리는 2발 해법이 있는지 (GDD 5.3 규칙 5).
- * 첫 발이 부순 울타리 조합마다, 울타리가 그대로면 실패하고
- * 부서진 뒤에는 클리어되는 두 번째 각도가 있는지 찾는다.
- */
-export const hasTwoShotFenceSolution = (stage: StageDef, stepDeg = 0.25): boolean => {
-  const world = buildWorld(stage);
-  const tried = new Set<string>();
-  const samples = Math.round(360 / stepDeg);
-  for (let i = 0; i < samples; i++) {
-    const first = fly(world, (i * stepDeg * Math.PI) / 180, stage.bounceLimit);
-    const broken = brokenAfter(first);
-    if (first.status === 'cleared' || broken.length === 0) continue;
-    const key = [...broken].sort().join(',');
-    if (tried.has(key)) continue;
-    tried.add(key);
-    for (let j = 0; j < samples; j++) {
-      const rad = (j * stepDeg * Math.PI) / 180;
-      const second = fly(world, rad, stage.bounceLimit, broken);
-      if (second.status === 'cleared' && fly(world, rad, stage.bounceLimit).status !== 'cleared') return true;
-    }
-  }
-  return false;
 };

@@ -1,7 +1,7 @@
 import type { GimmickId } from '../core/stage';
 import { USES_DRUMSTICKS } from '../platform';
 import { DRUMSTICK, consume, grant, msToNext, rewardAd, settle } from './drumsticks';
-import { markIntroSeen, recordClear, type ClearResult, type Progress } from './progress';
+import { markIntroSeen, recordClear, type ClearResult, type Progress, type Stars } from './progress';
 import { loadSave, resetSave, writeSave, type KeyValueStore, type SaveData, type Settings } from './save';
 
 /**
@@ -57,8 +57,8 @@ export const store = {
   },
 
   /** 클리어 기록. 최초 클리어면 닭다리 +1 (앱만) */
-  recordClear(stageId: number, shots: number, now = Date.now()): ClearResult & { reward: number } {
-    const res = recordClear(data.progress, stageId, shots);
+  recordClear(stageId: number, stars: Stars, now = Date.now()): ClearResult & { reward: number } {
+    const res = recordClear(data.progress, stageId, stars);
     const reward = res.firstClear && USES_DRUMSTICKS ? DRUMSTICK.clearReward : 0;
     commit({
       ...data,
