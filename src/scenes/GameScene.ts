@@ -23,8 +23,11 @@ import { createChick, createCorn, createEgg, createFox, createHen, createPortal,
 import { button, drawCard, drawDrumstick, drumstickChip, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
 import type { ResultData } from './ResultScene';
 
-/** 이 거리보다 덜 당기고 놓으면 발사 취소 (GDD 7.3) */
-const CANCEL_RADIUS = 48;
+/**
+ * 닭(발사 위치)에서 이 거리 안이면 조준하지 않고, 여기서 손을 떼면 발사 취소 (GDD 7.3).
+ * 닭에 너무 가까우면 방향이 크게 흔들리기 때문이기도 하다.
+ */
+const CANCEL_RADIUS = 80;
 const DOT_SPACING = 28;
 const SEGMENT_ALPHA = [1, 0.72, 0.48, 0.3];
 
@@ -57,7 +60,6 @@ export class GameScene extends Phaser.Scene {
   /** 부서진 울타리 (스테이지를 다시 시작할 때까지 유지) */
   private broken: number[] = [];
 
-  private aimStart: Vec2 | null = null;
   private aimDir: Vec2 | null = null;
 
   private stageLayer!: Phaser.GameObjects.Graphics;
@@ -100,7 +102,6 @@ export class GameScene extends Phaser.Scene {
     this.paused = false;
     this.flight = null;
     this.accumulator = 0;
-    this.aimStart = null;
     this.aimDir = null;
     this.shots = 0;
     this.broken = [];
@@ -369,7 +370,6 @@ export class GameScene extends Phaser.Scene {
 
   private cancelAim(): void {
     if (this.phase !== 'aiming') return;
-    this.aimStart = null;
     this.aimDir = null;
     this.previewGfx.clear();
     this.bounceLabels.forEach((t) => t.setVisible(false));
@@ -386,29 +386,32 @@ export class GameScene extends Phaser.Scene {
     if (p.y < ARENA.y - 20) return; // 상단 HUD 영역은 조준 시작 안 함
     if (!store.canLaunch()) return; // 닭다리 0개: 광고 카드가 떠 있음
     this.phase = 'aiming';
-    this.aimStart = vec(p.x, p.y);
     this.aimDir = null;
+    this.aimAt(vec(p.x, p.y)); // 누르는 순간부터 조준 (닭 → 손가락 방향)
   }
 
   private onPointerMove(p: Phaser.Input.Pointer): void {
-    if (this.phase !== 'aiming' || !this.aimStart || this.paused) return;
-    const pull = sub(vec(p.x, p.y), this.aimStart);
-    if (length(pull) < CANCEL_RADIUS) {
+    if (this.phase !== 'aiming' || this.paused) return;
+    this.aimAt(vec(p.x, p.y));
+  }
+
+  /** 닭(고정 시작점)에서 손가락 쪽으로 발사 방향을 정한다 (GDD 7.3) */
+  private aimAt(finger: Vec2): void {
+    const toFinger = sub(finger, this.stage.launch);
+    if (length(toFinger) < CANCEL_RADIUS) {
       this.aimDir = null;
-      this.drawAim(vec(p.x, p.y), null);
+      this.drawAim(finger, null);
       return;
     }
-    // 당긴 방향으로 발사 (GDD 7.3)
-    this.aimDir = pull;
-    this.henFace.setRotation(Math.atan2(this.aimDir.y, this.aimDir.x));
-    const path = previewPath(this.world, this.stage.launch, this.aimDir, this.bounceLimit(), this.broken);
-    this.drawAim(vec(p.x, p.y), path);
+    this.aimDir = toFinger;
+    this.henFace.setRotation(Math.atan2(toFinger.y, toFinger.x));
+    const path = previewPath(this.world, this.stage.launch, toFinger, this.bounceLimit(), this.broken);
+    this.drawAim(finger, path);
   }
 
   private onPointerUp(): void {
     if (this.phase !== 'aiming') return;
     const dir = this.aimDir;
-    this.aimStart = null;
     this.aimDir = null;
     this.previewGfx.clear();
     this.bounceLabels.forEach((t) => t.setVisible(false));
@@ -431,14 +434,15 @@ export class GameScene extends Phaser.Scene {
     const t = palette();
     g.clear();
     this.bounceLabels.forEach((l) => l.setVisible(false));
-    const start = this.aimStart;
-    if (!start) return;
+    const hen = this.stage.launch;
 
-    // 당김 표시: 시작점 링 + 손가락 위치
-    g.lineStyle(4, t.muted, 0.8).strokeCircle(start.x, start.y, 18);
-    g.lineStyle(4, t.muted, 0.5).lineBetween(start.x, start.y, finger.x, finger.y);
-    g.fillStyle(COLORS.accent, 0.3).fillCircle(finger.x, finger.y, 30);
-    g.lineStyle(4, COLORS.aimPath).strokeCircle(finger.x, finger.y, 30);
+    // 취소 영역: 닭 주변 원. 손가락이 안에 있으면 진하게 (여기서 떼면 취소)
+    const inCancel = path === null;
+    g.fillStyle(t.muted, inCancel ? 0.25 : 0.08).fillCircle(hen.x, hen.y, CANCEL_RADIUS);
+    g.lineStyle(3, t.muted, inCancel ? 0.9 : 0.4).strokeCircle(hen.x, hen.y, CANCEL_RADIUS);
+    // 손가락 위치
+    g.fillStyle(COLORS.accent, 0.25).fillCircle(finger.x, finger.y, 30);
+    g.lineStyle(4, COLORS.aimPath, 0.8).strokeCircle(finger.x, finger.y, 30);
 
     if (!path) return;
 
