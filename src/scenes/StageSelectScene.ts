@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { audio } from '../audio/audio';
 import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { currentStageId, isUnlocked, totalStars, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
@@ -46,6 +47,7 @@ export class StageSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    audio.setTrack('menu');
     const t = palette();
     const progress = store.progress;
     const count = STAGES.length;
