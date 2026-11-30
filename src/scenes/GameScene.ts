@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { showRewardedAd } from '../ads';
 import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
   FIXED_DT,
@@ -10,47 +11,46 @@ import {
   type FlightEvent,
   type PreviewPath,
 } from '../core/sim';
-import {
-  ARENA,
-  CORN_RADIUS,
-  EGG_RADIUS,
-  FOX_RADIUS,
-  HEN_RADIUS,
-  PORTAL_RADIUS,
-  buildWorld,
-  type Block,
-  type GimmickId,
-  type StageDef,
-  type World,
-} from '../core/stage';
+import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World } from '../core/stage';
 import { length, scale, sub, vec, type Vec2 } from '../core/vector';
+import { formatCountdown } from '../meta/drumsticks';
+import { store } from '../meta/store';
+import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
 import { palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
+import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock } from '../ui/figures';
+import { button, drawCard, drawDrumstick, drumstickChip, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
+import type { ResultData } from './ResultScene';
 
 /** 이 거리보다 덜 당기고 놓으면 발사 취소 (GDD 7.3) */
 const CANCEL_RADIUS = 48;
 const DOT_SPACING = 28;
 const SEGMENT_ALPHA = [1, 0.72, 0.48, 0.3];
-const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
-const GIMMICK_INFO: Record<GimmickId, string> = {
-  trampoline: 'NEW · Trampoline: free bounce — it doesn\'t use up your bounces',
-  straw: 'NEW · Straw wall: touching it ends the flight',
-  fence: 'NEW · Fence: breaks after one bounce (until restart)',
-  portal: 'NEW · Nest portal: fly in, pop out the twin nest',
-  corn: 'NEW · Corn: eat it for +1 bounce this shot',
-  fox: 'NEW · Fox: keep away from it!',
+/** 새 기믹 소개 팝업 문구 (GDD 7.1) */
+const GIMMICK_INFO: Record<GimmickId, { title: string; text: string }> = {
+  trampoline: { title: 'Trampoline', text: "Bounce off it for free —\nit doesn't use up your bounces." },
+  straw: { title: 'Straw wall', text: 'Touch it and the flight ends.\nFly around it!' },
+  fence: { title: 'Fence', text: 'Breaks after one bounce.\nThe way opens from your next shot.' },
+  portal: { title: 'Nest portal', text: 'Fly into one nest,\npop out of its twin.' },
+  corn: { title: 'Corn', text: 'Eat it for +1 bounce\non this shot.' },
+  fox: { title: 'Fox', text: 'Keep away from the fox!\nTouching it ends the flight.' },
 };
 
-type Phase = 'ready' | 'aiming' | 'flying' | 'cleared';
+type Phase = 'intro' | 'ready' | 'aiming' | 'flying' | 'hatching';
 
-/** 코어 플레이: 조준 · 점선 미리보기 · 반사 · 감속 · N회 튕김 · 재발사 · 기믹 6종 */
+export interface GameData {
+  readonly stageId: number;
+}
+
+/** 인게임: 조준 · 점선 미리보기 · 비행 · 기믹 · 닭다리 소모 · 클리어 연출 */
 export class GameScene extends Phaser.Scene {
   private tuning!: Tuning;
-  private stageIndex = 0;
+  private stage!: StageDef;
   private world!: World;
   private phase: Phase = 'ready';
+  private paused = false;
   private flight: Flight | null = null;
   private accumulator = 0;
   private shots = 0;
@@ -62,331 +62,336 @@ export class GameScene extends Phaser.Scene {
 
   private stageLayer!: Phaser.GameObjects.Graphics;
   private gimmickObjects: Phaser.GameObjects.GameObject[] = [];
-  private cornObjects: Phaser.GameObjects.GameObject[] = [];
+  private cornObjects: Phaser.GameObjects.Container[] = [];
   private previewGfx!: Phaser.GameObjects.Graphics;
   private bounceLabels: Phaser.GameObjects.Text[] = [];
   private hen!: Phaser.GameObjects.Container;
   private henFace!: Phaser.GameObjects.Container;
   private egg!: Phaser.GameObjects.Container;
-  private stageText!: Phaser.GameObjects.Text;
   private shotsText!: Phaser.GameObjects.Text;
-  private banner!: Phaser.GameObjects.Text;
   private dotsGfx!: Phaser.GameObjects.Graphics;
-  private overlay!: Phaser.GameObjects.Container;
-  private overlayStars!: Phaser.GameObjects.Text;
-  private overlayShots!: Phaser.GameObjects.Text;
+  private chip: DrumstickChip | null = null;
+  private emptyCard: Phaser.GameObjects.Container | null = null;
+  private emptyTimer: Phaser.GameObjects.Text | null = null;
+  private pauseLayer: Phaser.GameObjects.Container | null = null;
+  private introLayer: Phaser.GameObjects.Container | null = null;
+  private hatchSkip: (() => void) | null = null;
 
   constructor() {
     super('Game');
   }
 
+  init(data: Partial<GameData>): void {
+    const id = data.stageId ?? 1;
+    this.stage = STAGES.find((s) => s.id === id) ?? STAGES[0]!;
+  }
+
   create(): void {
-    // 테마 변경 시 restart()로 다시 만들어지므로 이전 객체 참조를 비운다
+    // 같은 인스턴스가 다시 쓰이므로 (재시작 · 테마 변경) 이전 상태를 비운다
     this.bounceLabels = [];
     this.gimmickObjects = [];
     this.cornObjects = [];
-    this.phase = 'ready';
+    this.chip = null;
+    this.emptyCard = null;
+    this.emptyTimer = null;
+    this.pauseLayer = null;
+    this.introLayer = null;
+    this.hatchSkip = null;
+    this.paused = false;
     this.flight = null;
     this.accumulator = 0;
     this.aimStart = null;
     this.aimDir = null;
+    this.shots = 0;
+    this.broken = [];
+
     this.cameras.main.setBackgroundColor(palette().background);
     this.tuning = readTuning();
+    this.world = buildWorld(this.stage);
     this.stageLayer = this.add.graphics();
-    this.egg = this.createEgg();
+    this.drawStage();
+    this.egg = createEgg(this, this.stage.egg.x, this.stage.egg.y);
     this.previewGfx = this.add.graphics().setDepth(5);
     for (let i = 0; i < 3; i++) {
       this.bounceLabels.push(
-        this.add
-          .text(0, 0, String(i + 1), { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.ink })
-          .setOrigin(0.5)
-          .setDepth(6)
-          .setVisible(false),
+        label(this, 0, 0, String(i + 1), { size: 22, color: CSS.ink }).setDepth(6).setVisible(false),
       );
     }
-    this.hen = this.createHen().setDepth(4);
+    const hen = createHen(this);
+    this.hen = hen.root.setDepth(4);
+    this.henFace = hen.face;
     this.createHud();
-    this.overlay = this.createOverlay();
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
     this.input.on('pointerup', this.onPointerUp, this);
     this.input.on('pointerupoutside', this.onPointerUp, this);
 
-    const kept = this.registry.get('stageIndex') as number | undefined;
-    const fromUrl = Number(new URLSearchParams(window.location.search).get('stage'));
-    this.loadStage(kept ?? (Number.isInteger(fromUrl) && fromUrl >= 1 ? fromUrl - 1 : 0));
-  }
-
-  // ---------------------------------------------------------------- stage
-
-  private currentStage(): StageDef {
-    const stage = STAGES[this.stageIndex];
-    if (!stage) throw new Error(`No stage at index ${this.stageIndex}`);
-    return stage;
+    this.resetHen();
+    const g = this.stage.newGimmick;
+    if (g && !store.progress.seenIntros.includes(g)) this.showIntro(g);
   }
 
   private bounceLimit(): number {
-    return this.tuning.bounceOverride ?? this.currentStage().bounceLimit;
+    return this.tuning.bounceOverride ?? this.stage.bounceLimit;
   }
 
-  private loadStage(index: number): void {
-    this.stageIndex = ((index % STAGES.length) + STAGES.length) % STAGES.length;
-    this.registry.set('stageIndex', this.stageIndex);
-    const stage = this.currentStage();
-    this.world = buildWorld(stage);
-    this.shots = 0;
-    this.broken = [];
-    this.drawStage();
-    this.egg.setPosition(stage.egg.x, stage.egg.y).setScale(1).setAlpha(1);
-    this.stageText.setText(`Stage ${stage.id}`);
-    this.banner.setText(stage.newGimmick ? GIMMICK_INFO[stage.newGimmick] : '').setVisible(!!stage.newGimmick);
-    this.overlay.setVisible(false);
-    this.resetHen();
+  private restartStage(): void {
+    this.scene.restart({ stageId: this.stage.id } satisfies GameData);
   }
 
   private resetHen(): void {
-    const { launch } = this.currentStage();
+    const { launch } = this.stage;
     this.flight = null;
-    this.phase = 'ready';
+    this.phase = this.introLayer ? 'intro' : 'ready';
     this.hen.setPosition(launch.x, launch.y).setAlpha(1).setScale(1);
     this.henFace.setRotation(0);
     this.previewGfx.clear();
     this.bounceLabels.forEach((t) => t.setVisible(false));
     // 옥수수는 발사마다 다시 나타난다
-    this.cornObjects.forEach((o) => (o as Phaser.GameObjects.Container).setVisible(true).setScale(1));
+    this.cornObjects.forEach((o) => o.setVisible(true).setScale(1));
     this.updateHud(this.bounceLimit());
+    this.updateEmptyCard();
   }
 
   private drawStage(): void {
-    const stage = this.currentStage();
     const g = this.stageLayer;
+    const t = palette();
     g.clear();
     this.gimmickObjects.forEach((o) => o.destroy());
     this.gimmickObjects = [];
     this.cornObjects = [];
 
-    g.fillStyle(palette().playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
-    g.lineStyle(12, palette().wall).strokeRect(ARENA.x - 6, ARENA.y - 6, ARENA.w + 12, ARENA.h + 12);
-    stage.blocks.forEach((b, i) => {
-      if (!this.broken.includes(i)) this.drawBlock(g, b);
+    g.fillStyle(t.playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
+    g.lineStyle(12, t.wall).strokeRect(ARENA.x - 6, ARENA.y - 6, ARENA.w + 12, ARENA.h + 12);
+    this.stage.blocks.forEach((b, i) => {
+      if (!this.broken.includes(i)) drawBlock(g, b);
     });
-    g.lineStyle(3, palette().launchRing).strokeCircle(stage.launch.x, stage.launch.y, HEN_RADIUS + 10);
+    g.lineStyle(3, t.launchRing).strokeCircle(this.stage.launch.x, this.stage.launch.y, HEN_RADIUS + 10);
 
-    stage.portals.forEach((p) => {
-      this.gimmickObjects.push(this.createPortal(p.a, 'A'), this.createPortal(p.b, 'B'));
+    this.stage.portals.forEach((p) => {
+      this.gimmickObjects.push(createPortal(this, p.a.x, p.a.y, 'A'), createPortal(this, p.b.x, p.b.y, 'B'));
     });
-    stage.corns.forEach((c) => {
-      const corn = this.createCorn(c);
+    this.stage.corns.forEach((c) => {
+      const corn = createCorn(this, c.x, c.y);
       this.cornObjects.push(corn);
       this.gimmickObjects.push(corn);
     });
-    stage.foxes.forEach((f) => this.gimmickObjects.push(this.createFox(f)));
+    this.stage.foxes.forEach((f) => this.gimmickObjects.push(createFox(this, f.x, f.y)));
   }
 
-  private drawBlock(g: Phaser.GameObjects.Graphics, b: Block): void {
-    const horizontal = b.w >= b.h;
-    switch (b.type) {
-      case 'wall':
-        g.fillStyle(palette().wall).fillRoundedRect(b.x, b.y, b.w, b.h, 6);
-        return;
-      case 'trampoline': {
-        g.fillStyle(COLORS.trampoline).fillRect(b.x, b.y, b.w, b.h);
-        g.lineStyle(4, 0xffffff);
-        const pts: Phaser.Math.Vector2[] = [];
-        const span = horizontal ? b.w : b.h;
-        const thick = horizontal ? b.h : b.w;
-        for (let s = 6, k = 0; s < span - 6; s += 12, k++) {
-          const off = k % 2 === 0 ? thick * 0.25 : thick * 0.75;
-          pts.push(horizontal ? new Phaser.Math.Vector2(b.x + s, b.y + off) : new Phaser.Math.Vector2(b.x + off, b.y + s));
-        }
-        g.strokePoints(pts);
-        break;
-      }
-      case 'straw': {
-        g.fillStyle(COLORS.straw).fillRect(b.x, b.y, b.w, b.h);
-        g.lineStyle(3, 0xd9a21e);
-        const span = horizontal ? b.w : b.h;
-        const thick = horizontal ? b.h : b.w;
-        for (let s = 0; s < span - thick; s += 12) {
-          if (horizontal) g.lineBetween(b.x + s, b.y + b.h, b.x + s + thick, b.y);
-          else g.lineBetween(b.x, b.y + s + thick, b.x + b.w, b.y + s);
-        }
-        break;
-      }
-      case 'fence': {
-        g.fillStyle(COLORS.fence).fillRect(b.x, b.y, b.w, b.h);
-        g.lineStyle(3, 0x7a4a26);
-        const span = horizontal ? b.w : b.h;
-        for (let s = 18; s < span; s += 18) {
-          if (horizontal) g.lineBetween(b.x + s, b.y, b.x + s, b.y + b.h);
-          else g.lineBetween(b.x, b.y + s, b.x + b.w, b.y + s);
-        }
-        break;
-      }
-    }
-    g.lineStyle(4, COLORS.ink).strokeRect(b.x, b.y, b.w, b.h);
-  }
-
-  // ---------------------------------------------------------------- objects
-
-  private createHen(): Phaser.GameObjects.Container {
-    const comb = [
-      this.add.circle(-11, -36, 10, 0xe8463b).setStrokeStyle(4, COLORS.ink),
-      this.add.circle(2, -40, 11, 0xe8463b).setStrokeStyle(4, COLORS.ink),
-      this.add.circle(14, -34, 9, 0xe8463b).setStrokeStyle(4, COLORS.ink),
-    ];
-    const body = this.add.circle(0, 0, HEN_RADIUS, 0xffffff).setStrokeStyle(5, COLORS.ink);
-    const beak = this.add.triangle(HEN_RADIUS + 6, 0, 0, -9, 16, 0, 0, 9, COLORS.accent).setStrokeStyle(3, COLORS.ink);
-    const eye = this.add.circle(16, -10, 5, COLORS.ink);
-    this.henFace = this.add.container(0, 0, [beak, eye]);
-    return this.add.container(0, 0, [...comb, body, this.henFace]);
-  }
-
-  private createEgg(): Phaser.GameObjects.Container {
-    const nest = this.add.ellipse(0, 26, 92, 30, 0xc08a4e).setStrokeStyle(4, COLORS.ink);
-    const egg = this.add.ellipse(0, -2, EGG_RADIUS * 1.6, EGG_RADIUS * 2.1, 0xfffdf7).setStrokeStyle(5, COLORS.ink);
-    return this.add.container(0, 0, [nest, egg]);
-  }
-
-  private createPortal(p: Vec2, label: string): Phaser.GameObjects.Container {
-    const nest = this.add.ellipse(0, 0, PORTAL_RADIUS * 2.3, PORTAL_RADIUS * 1.5, 0xc08a4e).setStrokeStyle(4, COLORS.ink);
-    const hole = this.add.ellipse(0, 0, PORTAL_RADIUS * 1.5, PORTAL_RADIUS * 0.9, COLORS.portal).setStrokeStyle(3, COLORS.ink);
-    const text = this.add
-      .text(0, 0, label, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.ink })
-      .setOrigin(0.5);
-    return this.add.container(p.x, p.y, [nest, hole, text]);
-  }
-
-  private createCorn(p: Vec2): Phaser.GameObjects.Container {
-    const kernel = this.add.ellipse(0, 0, CORN_RADIUS * 1.8, CORN_RADIUS * 2.2, COLORS.corn).setStrokeStyle(4, COLORS.ink);
-    const shine = this.add.ellipse(-5, -7, 8, 5, 0xfff3b8);
-    const plus = this.add
-      .text(CORN_RADIUS + 14, 0, '+1', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
-      .setOrigin(0.5);
-    return this.add.container(p.x, p.y, [kernel, shine, plus]);
-  }
-
-  private createFox(p: Vec2): Phaser.GameObjects.Container {
-    const r = FOX_RADIUS;
-    const ears = this.add.graphics();
-    for (const side of [-1, 1]) {
-      const pts = [
-        new Phaser.Math.Vector2(side * r * 0.95, -r * 0.15),
-        new Phaser.Math.Vector2(side * r * 0.7, -r * 1.3),
-        new Phaser.Math.Vector2(side * r * 0.15, -r * 0.6),
-      ];
-      ears.fillStyle(COLORS.fox).fillPoints(pts, true);
-      ears.lineStyle(4, COLORS.ink).strokePoints(pts, true);
-    }
-    const head = this.add.circle(0, 0, r, COLORS.fox).setStrokeStyle(4, COLORS.ink);
-    const muzzle = this.add.ellipse(0, r * 0.45, r * 1.1, r * 0.7, 0xffffff).setStrokeStyle(3, COLORS.ink);
-    const eyeL = this.add.circle(-r * 0.38, -r * 0.1, 4, COLORS.ink);
-    const eyeR = this.add.circle(r * 0.38, -r * 0.1, 4, COLORS.ink);
-    const nose = this.add.ellipse(0, r * 0.3, 10, 7, COLORS.ink);
-    return this.add.container(p.x, p.y, [ears, head, muzzle, eyeL, eyeR, nose]);
-  }
+  // ---------------------------------------------------------------- HUD
 
   private createHud(): void {
-    const button = (x: number, label: string, onTap: () => void) => {
-      const t = palette();
-      const bg = this.add.rectangle(x, 110, 72, 72, t.surface).setStrokeStyle(5, t.edge).setInteractive();
-      this.add.text(x, 110, label, { fontFamily: FONT, fontSize: '34px', fontStyle: 'bold', color: t.css.text }).setOrigin(0.5);
-      bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
-        e.stopPropagation();
-        onTap();
-      });
-    };
-    button(70, '◀', () => this.loadStage(this.stageIndex - 1));
-    button(GAME_WIDTH - 70, '▶', () => this.loadStage(this.stageIndex + 1));
-    button(GAME_WIDTH - 160, '↻', () => this.loadStage(this.stageIndex));
+    const t = palette();
+    button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.pause, ariaLabel: 'Pause', onTap: () => this.showPause() });
 
-    this.stageText = this.add
-      .text(GAME_WIDTH / 2 - 40, 92, '', { fontFamily: FONT, fontSize: '36px', fontStyle: 'bold', color: palette().css.text })
-      .setOrigin(0.5);
-    this.shotsText = this.add
-      .text(GAME_WIDTH / 2 - 40, 134, '', { fontFamily: FONT, fontSize: '24px', color: palette().css.muted })
-      .setOrigin(0.5);
-    this.banner = this.add
-      .text(GAME_WIDTH / 2, ARENA.y + 30, '', {
-        fontFamily: FONT,
-        fontSize: '24px',
-        fontStyle: 'bold',
-        color: '#FFF4E0',
-        backgroundColor: '#6B4423',
-        padding: { x: 14, y: 8 },
-      })
-      .setOrigin(0.5, 0)
-      .setDepth(7);
+    const pill = this.add.graphics();
+    const stageLabel = label(this, GAME_WIDTH / 2, 84, `Stage ${this.stage.id}`, { size: 34, color: '#FFF4E0' });
+    const pw = stageLabel.width + 48;
+    pill.fillStyle(0x6b4423).fillRoundedRect(GAME_WIDTH / 2 - pw / 2, 84 - 32, pw, 64, 32);
+    if (t.name === 'dark') pill.lineStyle(4, t.wall).strokeRoundedRect(GAME_WIDTH / 2 - pw / 2, 84 - 32, pw, 64, 32);
+    this.shotsText = label(this, GAME_WIDTH / 2, 140, '', { size: 24, color: t.css.muted });
+
+    if (USES_DRUMSTICKS) {
+      this.chip = drumstickChip(this, GAME_WIDTH - 104, 84);
+    } else {
+      button(this, {
+        x: GAME_WIDTH - 70,
+        y: 96,
+        w: 84,
+        h: 84,
+        icon: icons.retry,
+        ariaLabel: 'Retry',
+        onTap: () => this.restartStage(),
+      });
+    }
 
     this.dotsGfx = this.add.graphics();
-    this.add
-      .text(GAME_WIDTH / 2, ARENA.y + ARENA.h + 92, 'BOUNCES', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
-      .setOrigin(0.5);
+    label(this, GAME_WIDTH / 2, ARENA.y + ARENA.h + 92, 'BOUNCES', { size: 22 });
 
-    const p = this.tuning.params;
-    const n = this.tuning.bounceOverride;
-    this.add
-      .text(
+    if (this.tuning.active) {
+      const p = this.tuning.params;
+      const n = this.tuning.bounceOverride;
+      label(
+        this,
         GAME_WIDTH / 2,
         GAME_HEIGHT - 26,
         `speed ${p.launchSpeed} · decay ${p.decay} · min ${p.minSpeed}${n === null ? '' : ` · n ${n}`}`,
-        { fontFamily: FONT, fontSize: '18px', color: palette().css.muted },
-      )
-      .setOrigin(0.5);
+        { size: 18, bold: false, color: t.css.muted },
+      );
+    }
   }
 
   private updateHud(remaining: number, limit: number = this.bounceLimit()): void {
     this.shotsText.setText(`Shots ${this.shots}`);
     const g = this.dotsGfx;
+    const t = palette();
     g.clear();
     const gap = 46;
     const y = ARENA.y + ARENA.h + 50;
     const x0 = GAME_WIDTH / 2 - ((limit - 1) * gap) / 2;
     for (let i = 0; i < limit; i++) {
       const x = x0 + i * gap;
-      const t = palette();
       if (i < remaining) g.fillStyle(t.dotFill).fillCircle(x, y, 15);
       g.lineStyle(5, i < remaining ? t.edge : t.off).strokeCircle(x, y, 15);
     }
   }
 
-  private createOverlay(): Phaser.GameObjects.Container {
-    const t = palette();
-    const shade = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, t.background, 0.82);
-    const card = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 560, 420, t.surface).setStrokeStyle(6, t.edge);
-    const title = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 120, 'Hatched!', { fontFamily: FONT, fontSize: '64px', fontStyle: 'bold', color: t.css.text })
-      .setOrigin(0.5);
-    this.overlayStars = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 10, '', { fontFamily: FONT, fontSize: '80px', color: '#D99400' })
-      .setOrigin(0.5);
-    this.overlayShots = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 80, '', { fontFamily: FONT, fontSize: '30px', color: t.css.muted })
-      .setOrigin(0.5);
-    const hint = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 150, 'Tap for next stage', { fontFamily: FONT, fontSize: '28px', fontStyle: 'bold', color: t.css.text })
-      .setOrigin(0.5);
-    return this.add.container(0, 0, [shade, card, title, this.overlayStars, this.overlayShots, hint]).setDepth(10).setVisible(false);
+  // ---------------------------------------------------------------- drumsticks
+
+  /** 닭다리가 0개면 발사 위치에 광고 버튼 + 충전 타이머 (GDD 7.4) */
+  private updateEmptyCard(): void {
+    const show = USES_DRUMSTICKS && this.phase === 'ready' && !store.canLaunch();
+    if (!show) {
+      this.emptyCard?.destroy();
+      this.emptyCard = null;
+      this.emptyTimer = null;
+      return;
+    }
+    if (this.emptyCard) return;
+    const cx = GAME_WIDTH / 2;
+    const cy = this.stage.launch.y - 240;
+    const g = this.add.graphics();
+    drawCard(g, 0, 0, 620, 300);
+    const title = label(this, 0, -96, 'Out of drumsticks!', { size: 38 });
+    const sub = label(this, 0, -50, 'Mom needs a snack to fly.', { size: 26, color: palette().css.muted });
+    const ad = button(this, {
+      x: 0,
+      y: 30,
+      w: 540,
+      h: 92,
+      text: 'Watch ad  · +3',
+      primary: true,
+      size: 34,
+      icon: (ig) => drawDrumstick(ig, 200, 0, 40),
+      onTap: () => {
+        ad.setEnabled(false);
+        void showRewardedAd().then((ok) => {
+          if (ok) store.rewardAd();
+          this.chip?.bump();
+          ad.setEnabled(true);
+          this.updateEmptyCard();
+        });
+      },
+    });
+    this.emptyTimer = label(this, 0, 112, '', { size: 24, color: palette().css.muted });
+    this.emptyCard = this.add.container(cx, cy, [g, title, sub, ad.root, this.emptyTimer]).setDepth(8);
+    this.refreshEmptyTimer();
+  }
+
+  private refreshEmptyTimer(): void {
+    const ms = store.msToNextDrumstick();
+    this.emptyTimer?.setText(ms === null ? '' : `or wait · next one in ${formatCountdown(ms)}`);
+  }
+
+  // ---------------------------------------------------------------- overlays
+
+  private showIntro(g: GimmickId): void {
+    this.phase = 'intro';
+    const info = GIMMICK_INFO[g];
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const parts: Phaser.GameObjects.GameObject[] = [scrim(this, GAME_WIDTH, GAME_HEIGHT)];
+    const card = this.add.graphics();
+    drawCard(card, cx, cy, 600, 560);
+    parts.push(card);
+    parts.push(label(this, cx, cy - 214, 'NEW GIMMICK', { size: 24, color: palette().css.muted }));
+    // 기믹 그림
+    const art = this.add.graphics();
+    const ax = cx;
+    const ay = cy - 90;
+    if (g === 'trampoline' || g === 'straw' || g === 'fence') {
+      drawBlock(art, { x: ax - 120, y: ay - 22, w: 240, h: 44, type: g });
+      parts.push(art);
+    } else if (g === 'portal') {
+      parts.push(createPortal(this, ax - 90, ay, 'A'), createPortal(this, ax + 90, ay, 'B'));
+    } else if (g === 'corn') {
+      parts.push(createCorn(this, ax - 10, ay).setScale(1.6));
+    } else {
+      parts.push(createFox(this, ax, ay + 10).setScale(1.4));
+    }
+    parts.push(label(this, cx, cy + 20, info.title, { size: 46 }));
+    parts.push(label(this, cx, cy + 104, info.text, { size: 28, bold: false }).setLineSpacing(8));
+    const ok = button(this, {
+      x: cx,
+      y: cy + 210,
+      w: 300,
+      h: 84,
+      text: 'Got it!',
+      primary: true,
+      onTap: () => {
+        store.markIntroSeen(g);
+        this.introLayer?.destroy();
+        this.introLayer = null;
+        this.phase = 'ready';
+        this.updateEmptyCard();
+      },
+    });
+    parts.push(ok.root);
+    this.introLayer = this.add.container(0, 0, parts).setDepth(20);
+  }
+
+  private showPause(): void {
+    if (this.pauseLayer || this.phase === 'hatching') return;
+    this.paused = true;
+    this.cancelAim();
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const card = this.add.graphics();
+    drawCard(card, cx, cy, 560, 640);
+    const close = () => {
+      this.pauseLayer?.destroy();
+      this.pauseLayer = null;
+      this.paused = false;
+    };
+    const items: Phaser.GameObjects.GameObject[] = [
+      scrim(this, GAME_WIDTH, GAME_HEIGHT),
+      card,
+      label(this, cx, cy - 236, 'Paused', { size: 48 }),
+      button(this, { x: cx, y: cy - 120, w: 440, h: 92, text: 'Resume', primary: true, size: 34, onTap: close }).root,
+      button(this, { x: cx, y: cy - 4, w: 440, h: 84, text: 'Retry', onTap: () => this.restartStage() }).root,
+      button(this, { x: cx, y: cy + 104, w: 440, h: 84, text: 'Stages', onTap: () => this.scene.start('StageSelect', { focusId: this.stage.id }) })
+        .root,
+      button(this, {
+        x: cx,
+        y: cy + 212,
+        w: 440,
+        h: 84,
+        text: 'Settings',
+        onTap: () => this.scene.start('Settings', { returnTo: 'Game', returnData: { stageId: this.stage.id } }),
+      }).root,
+    ];
+    this.pauseLayer = this.add.container(0, 0, items).setDepth(30);
   }
 
   // ---------------------------------------------------------------- input
 
+  private cancelAim(): void {
+    if (this.phase !== 'aiming') return;
+    this.aimStart = null;
+    this.aimDir = null;
+    this.previewGfx.clear();
+    this.bounceLabels.forEach((t) => t.setVisible(false));
+    this.phase = 'ready';
+  }
+
   private onPointerDown(p: Phaser.Input.Pointer): void {
-    if (this.phase === 'cleared') {
-      this.loadStage(this.stageIndex + 1);
+    if (this.paused) return;
+    if (this.phase === 'hatching') {
+      this.hatchSkip?.();
       return;
     }
     if (this.phase !== 'ready') return;
     if (p.y < ARENA.y - 20) return; // 상단 HUD 영역은 조준 시작 안 함
-    this.banner.setVisible(false);
+    if (!store.canLaunch()) return; // 닭다리 0개: 광고 카드가 떠 있음
     this.phase = 'aiming';
     this.aimStart = vec(p.x, p.y);
     this.aimDir = null;
   }
 
   private onPointerMove(p: Phaser.Input.Pointer): void {
-    if (this.phase !== 'aiming' || !this.aimStart) return;
+    if (this.phase !== 'aiming' || !this.aimStart || this.paused) return;
     const pull = sub(vec(p.x, p.y), this.aimStart);
     if (length(pull) < CANCEL_RADIUS) {
       this.aimDir = null;
@@ -396,7 +401,7 @@ export class GameScene extends Phaser.Scene {
     // 당긴 방향의 반대로 발사 (GDD 7.3)
     this.aimDir = scale(pull, -1);
     this.henFace.setRotation(Math.atan2(this.aimDir.y, this.aimDir.x));
-    const path = previewPath(this.world, this.currentStage().launch, this.aimDir, this.bounceLimit(), this.broken);
+    const path = previewPath(this.world, this.stage.launch, this.aimDir, this.bounceLimit(), this.broken);
     this.drawAim(vec(p.x, p.y), path);
   }
 
@@ -407,12 +412,15 @@ export class GameScene extends Phaser.Scene {
     this.aimDir = null;
     this.previewGfx.clear();
     this.bounceLabels.forEach((t) => t.setVisible(false));
-    if (!dir) {
-      this.phase = 'ready'; // 취소: 닭다리 소모 없음
+    // 취소이거나 닭다리가 없으면 발사하지 않음 (취소는 닭다리 소모 없음)
+    if (!dir || !store.spendForLaunch()) {
+      this.phase = 'ready';
+      this.updateEmptyCard();
       return;
     }
+    this.chip?.bump();
     this.shots += 1;
-    this.flight = createFlight(this.currentStage().launch, dir, this.bounceLimit(), this.tuning.params, this.broken);
+    this.flight = createFlight(this.stage.launch, dir, this.bounceLimit(), this.tuning.params, this.broken);
     this.accumulator = 0;
     this.phase = 'flying';
     this.updateHud(this.bounceLimit());
@@ -420,14 +428,15 @@ export class GameScene extends Phaser.Scene {
 
   private drawAim(finger: Vec2, path: PreviewPath | null): void {
     const g = this.previewGfx;
+    const t = palette();
     g.clear();
-    this.bounceLabels.forEach((t) => t.setVisible(false));
+    this.bounceLabels.forEach((l) => l.setVisible(false));
     const start = this.aimStart;
     if (!start) return;
 
     // 당김 표시: 시작점 링 + 손가락 위치
-    g.lineStyle(4, palette().muted, 0.8).strokeCircle(start.x, start.y, 18);
-    g.lineStyle(4, palette().muted, 0.5).lineBetween(start.x, start.y, finger.x, finger.y);
+    g.lineStyle(4, t.muted, 0.8).strokeCircle(start.x, start.y, 18);
+    g.lineStyle(4, t.muted, 0.5).lineBetween(start.x, start.y, finger.x, finger.y);
     g.fillStyle(COLORS.accent, 0.3).fillCircle(finger.x, finger.y, 30);
     g.lineStyle(4, COLORS.aimPath).strokeCircle(finger.x, finger.y, 30);
 
@@ -448,9 +457,9 @@ export class GameScene extends Phaser.Scene {
         const baseAlpha = SEGMENT_ALPHA[Math.min(bouncesSoFar, SEGMENT_ALPHA.length - 1)]!;
         const count = Math.floor(length(sub(b, a)) / DOT_SPACING);
         for (let i = 0; i <= count; i++) {
-          const t = count === 0 ? 0 : i / count;
-          const alpha = isTail ? baseAlpha * (1 - t) : baseAlpha;
-          g.fillStyle(COLORS.aimPath, alpha).fillCircle(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 7);
+          const k = count === 0 ? 0 : i / count;
+          const alpha = isTail ? baseAlpha * (1 - k) : baseAlpha;
+          g.fillStyle(COLORS.aimPath, alpha).fillCircle(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 7);
         }
         if (path.bounces.includes(b)) bouncesSoFar += 1;
       }
@@ -472,7 +481,7 @@ export class GameScene extends Phaser.Scene {
     if (path.end === 'cleared') {
       g.lineStyle(6, COLORS.gold).strokeCircle(end.x, end.y, HEN_RADIUS);
     } else if (path.end === 'vanished') {
-      g.lineStyle(6, palette().warning);
+      g.lineStyle(6, t.warning);
       g.lineBetween(end.x - 16, end.y - 16, end.x + 16, end.y + 16);
       g.lineBetween(end.x - 16, end.y + 16, end.x + 16, end.y - 16);
     }
@@ -481,7 +490,12 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- flight
 
   override update(_time: number, deltaMs: number): void {
-    if (this.phase !== 'flying' || !this.flight) return;
+    this.chip?.refresh();
+    if (this.emptyCard) {
+      this.refreshEmptyTimer();
+      if (store.canLaunch()) this.updateEmptyCard(); // 시간 충전으로 다시 발사 가능
+    }
+    if (this.paused || this.phase !== 'flying' || !this.flight) return;
     this.accumulator = Math.min(this.accumulator + deltaMs / 1000, 0.25);
     while (this.accumulator >= FIXED_DT && this.flight && this.phase === 'flying') {
       this.accumulator -= FIXED_DT;
@@ -509,7 +523,7 @@ export class GameScene extends Phaser.Scene {
         this.cameras.main.shake(120, 0.006);
         break;
       case 'corn': {
-        const corn = this.cornObjects[ev.index] as Phaser.GameObjects.Container | undefined;
+        const corn = this.cornObjects[ev.index];
         if (corn) this.tweens.add({ targets: corn, scale: 0, duration: 150, onComplete: () => corn.setVisible(false) });
         if (f) this.updateHud(f.bounceLimit - f.bounces, f.bounceLimit);
         break;
@@ -547,36 +561,60 @@ export class GameScene extends Phaser.Scene {
 
   private onVanished(at: Vec2): void {
     this.applyBreaks();
-    this.phase = 'ready';
+    this.phase = 'hatching'; // 사라지는 동안 입력 막기 (아래 resetHen에서 ready로)
     this.flight = null;
     this.hen.setPosition(at.x, at.y);
-    this.input.enabled = false;
     this.tweens.add({
       targets: this.hen,
       alpha: 0,
       scale: 0.4,
       duration: 260,
-      onComplete: () => {
-        this.input.enabled = true;
-        this.resetHen();
-      },
+      onComplete: () => this.resetHen(),
     });
   }
 
+  /** 클리어: 기록 저장 → 부화 연출(약 1.5초, 탭하면 건너뛰기) → 결과 화면 (GDD 7.5) */
   private onCleared(): void {
     this.applyBreaks();
-    this.phase = 'cleared';
+    this.phase = 'hatching';
     if (this.flight) this.hen.setPosition(this.flight.pos.x, this.flight.pos.y);
     this.flight = null;
-    const stars = this.shots <= 1 ? 3 : this.shots === 2 ? 2 : 1; // GDD 4.4
-    this.overlayStars.setText('★'.repeat(stars) + '☆'.repeat(3 - stars));
-    this.overlayShots.setText(`Cleared in ${this.shots} shot${this.shots === 1 ? '' : 's'}`);
-    this.tweens.add({
+    const res = store.recordClear(this.stage.id, this.shots);
+    const data: ResultData = {
+      stageId: this.stage.id,
+      shots: this.shots,
+      stars: res.stars,
+      firstClear: res.firstClear,
+      improved: res.improved,
+      reward: res.reward,
+    };
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      this.scene.start('Result', data);
+    };
+    this.hatchSkip = finish;
+
+    const { x, y } = this.stage.egg;
+    const side = x > GAME_WIDTH / 2 ? -1 : 1;
+    this.tweens.chain({
       targets: this.egg,
-      scale: 1.3,
-      duration: 140,
-      yoyo: true,
-      onComplete: () => this.overlay.setVisible(true),
+      tweens: [
+        { angle: -10, duration: 90, yoyo: true, repeat: 2 },
+        { angle: 10, duration: 90, yoyo: true, repeat: 1 },
+        {
+          scale: 0,
+          duration: 140,
+          onComplete: () => {
+            const chick = createChick(this, x, y).setScale(0).setDepth(4);
+            this.tweens.add({ targets: chick, scale: 1, duration: 260, ease: 'Back.Out' });
+            this.tweens.add({ targets: this.hen, x: x + side * 90, y: y + 10, angle: 0, duration: 320, ease: 'Sine.Out' });
+            this.henFace.setRotation(side > 0 ? Math.PI : 0);
+            this.time.delayedCall(800, finish);
+          },
+        },
+      ],
     });
   }
 }

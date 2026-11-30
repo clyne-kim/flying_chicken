@@ -35,11 +35,16 @@ npm run typecheck  # 타입 검사
 | `n` | 모든 스테이지의 튕김 횟수 N 덮어쓰기 (최대 5) | 스테이지별 |
 | `stage` | 시작 스테이지 번호 | 1 |
 | `theme` | `light` · `dark` · `system` 테마 강제 (저장하지 않음) | OS 설정 |
+| `platform` | `app`이면 앱처럼 닭다리 제한 적용 (소모 · 충전 · 광고 카드) | `web` (제한 없음) |
+
+`stage`를 주면 타이틀을 건너뛰고 그 스테이지로 바로 들어갑니다 (잠금 무시). 진행 상황은 브라우저 localStorage(`flyingChicken.save`)에 저장됩니다.
 
 ## 스테이지 데이터 · 검증
 - 스테이지는 `src/stages/stages.json`에 있습니다 (좌표는 논리 해상도 720×1560 기준).
 - `npm run validate:stages`: 모든 스테이지 자동 검증 (최소 튕김 = 설계값, 1발 클리어 가능, 직선 명중 불가, 옥수수 필수 여부, 울타리 2발 해법, 기믹 등장 순서)
 - `LEVEL_LAB=candidates.json npm run level:lab`: 후보 스테이지를 분석해 `candidates.out.json`에 최소 튕김과 대표 해법 경로를 저장 (레벨 디자인용)
+- `LEVEL_SEARCH=templates.json npm run level:search`: 스테이지 틀의 좌표를 무작위로 바꿔 목표(B, N, 1발 클리어 각도 폭, 옥수수 필수, 울타리 2발 해법, 물체 간격)를 만족하는 배치를 찾아 `templates.out.json`에 저장 (형식은 `tests/levelSearch.test.ts` 주석)
+- B와 1발 클리어는 0.3° 이상 이어진 각도 범위만 셉니다 (사람이 노릴 수 없는 틈 제외)
 
 ## 구조
 ```
@@ -53,8 +58,12 @@ src/
     sim.ts         #   비행 시뮬레이션 + 조준 미리보기 (같은 moveBy 사용)
     solver.ts      #   스테이지 자동 검증 (최소 튕김, 1발 클리어 가능 여부)
     stage.ts       #   스테이지 데이터 형식, 플레이 영역
-  stages/          # stages.json (1~21) + 로더
-  scenes/          # Phaser 씬 (GameScene)
+  meta/            # 닭다리 · 별점 · 진행 · 로컬 저장 (Phaser 무관, 테스트 대상)
+  stages/          # stages.json (1~30) + 로더
+  scenes/          # Title → StageSelect → Game → Result, Settings
+  ui/              # 공통 UI (버튼 · 카드 · 별 · 닭다리 칩) + 캐릭터 · 기믹 그림
+  platform.ts      # 웹 / 앱 구분 (웹은 닭다리 제한 없음)
+  ads.ts           # 보상형 광고 자리표시자 (M5에서 AdMob)
   tuning.ts        # URL 튜닝 파라미터
 tests/             # Vitest 단위 테스트
 ```

@@ -1,0 +1,232 @@
+import Phaser from 'phaser';
+import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { currentStageId, isUnlocked, totalStars, type Stars } from '../meta/progress';
+import { store } from '../meta/store';
+import { USES_DRUMSTICKS } from '../platform';
+import { STAGES } from '../stages/loadStages';
+import { palette } from '../theme';
+import { FONT, button, drawStar, drumstickChip, icons, label, type DrumstickChip } from '../ui/widgets';
+
+/** 위로 올라가는 세로 경로 맵 (GDD 7.1, 8.4, 8.5) */
+const TOP_BAR = 190;
+const SPACING = 170;
+const BOTTOM_PAD = 260;
+const XS = [360, 540, 360, 180];
+const NODE_R = 52;
+/** 드래그로 보는 동안 이 거리 이상 움직이면 탭이 아니다 */
+const TAP_SLOP = 14;
+
+/** 10스테이지 단위 구역 (GDD 8.4) */
+const AREAS = ['Farm Yard', 'Barn', 'Sunset Hill'];
+
+export interface StageSelectData {
+  /** 처음에 화면 가운데로 보여줄 스테이지 */
+  readonly focusId?: number;
+}
+
+const nodePos = (id: number, worldH: number) => ({
+  x: XS[(id - 1) % XS.length]!,
+  y: worldH - BOTTOM_PAD - (id - 1) * SPACING,
+});
+
+export class StageSelectScene extends Phaser.Scene {
+  private focusId: number | undefined;
+  private chip: DrumstickChip | null = null;
+  private areaText!: Phaser.GameObjects.Text;
+  private worldH = 0;
+
+  constructor() {
+    super('StageSelect');
+  }
+
+  init(data: StageSelectData): void {
+    this.focusId = data.focusId;
+  }
+
+  create(): void {
+    const t = palette();
+    const progress = store.progress;
+    const count = STAGES.length;
+    const current = currentStageId(progress, count);
+    this.worldH = TOP_BAR + BOTTOM_PAD + (count - 1) * SPACING + 260;
+    const cam = this.cameras.main;
+    cam.setBackgroundColor(t.background);
+    cam.setBounds(0, 0, GAME_WIDTH, this.worldH);
+
+    // 풀 무더기 · 흙길
+    const bg = this.add.graphics();
+    for (let i = 0; i < count; i += 2) {
+      const p = nodePos(i + 1, this.worldH);
+      bg.fillStyle(t.grassPatch).fillCircle(p.x > 360 ? 90 : 640, p.y - 60, 110);
+    }
+    const pts = STAGES.map((s) => {
+      const p = nodePos(s.id, this.worldH);
+      return new Phaser.Math.Vector2(p.x, p.y);
+    });
+    const spline = new Phaser.Curves.Spline(pts);
+    const road = spline.getPoints(count * 12);
+    bg.lineStyle(34, t.road).strokePoints(road);
+    road.forEach((p, i) => {
+      if (i % 3 === 0) bg.fillStyle(t.roadDash).fillCircle(p.x, p.y, 3);
+    });
+
+    // 구역 표지판
+    for (let a = 0; a < AREAS.length; a++) {
+      const first = a * 10 + 1;
+      if (first > count) break;
+      const p = nodePos(first, this.worldH);
+      const sign = label(this, GAME_WIDTH / 2, p.y + 165, AREAS[a]!, { size: 24, color: '#FFF4E0' });
+      const sg = this.add.graphics();
+      sg.fillStyle(0x6b4423).fillRoundedRect(GAME_WIDTH / 2 - sign.width / 2 - 20, p.y + 165 - 22, sign.width + 40, 44, 22);
+      sign.setDepth(1);
+    }
+
+    // 스테이지 노드
+    const nodes: { id: number; x: number; y: number }[] = [];
+    for (const s of STAGES) {
+      const p = nodePos(s.id, this.worldH);
+      const stars = progress.best[s.id];
+      const unlocked = isUnlocked(progress, s.id);
+      this.drawNode(s.id, p.x, p.y, stars, unlocked && s.id === current && stars === undefined, s.newGimmick !== null);
+      if (unlocked) nodes.push({ id: s.id, ...p });
+    }
+
+    // 상단 바 (고정)
+    const bar = this.add.graphics().setScrollFactor(0).setDepth(10);
+    bar.fillStyle(t.background).fillRect(0, 0, GAME_WIDTH, TOP_BAR);
+    bar.fillStyle(t.wall).fillRect(0, TOP_BAR - 8, GAME_WIDTH, 8);
+    button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.back, ariaLabel: 'Back', onTap: () => this.scene.start('Title') })
+      .root.setScrollFactor(0)
+      .setDepth(11);
+    this.areaText = label(this, GAME_WIDTH / 2, 78, '', { size: 36 }).setScrollFactor(0).setDepth(11);
+    const starLine = this.add.graphics().setScrollFactor(0).setDepth(11);
+    const st = label(this, GAME_WIDTH / 2 + 18, 130, `${totalStars(progress)} / ${count * 3}`, { size: 26, color: t.css.muted })
+      .setScrollFactor(0)
+      .setDepth(11);
+    drawStar(starLine, GAME_WIDTH / 2 - st.width / 2 - 8, 130, 15, true);
+    if (USES_DRUMSTICKS) {
+      this.chip = drumstickChip(this, GAME_WIDTH - 104, 84);
+      this.chip.root.setScrollFactor(0).setDepth(11);
+    } else {
+      this.chip = null;
+    }
+
+    // 처음 위치: 지정한 스테이지(없으면 현재 스테이지)를 화면 가운데에
+    const focus = nodePos(Math.min(this.focusId ?? current, count), this.worldH);
+    cam.scrollY = Phaser.Math.Clamp(focus.y - GAME_HEIGHT / 2 - 60, 0, this.worldH - GAME_HEIGHT);
+
+    // 드래그 스크롤 + 탭
+    let downY = 0;
+    let downScroll = 0;
+    let moved = 0;
+    let dragging = false;
+    let velocity = 0;
+    let lastY = 0;
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      dragging = true;
+      downY = p.y;
+      lastY = p.y;
+      downScroll = cam.scrollY;
+      moved = 0;
+      velocity = 0;
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!dragging) return;
+      moved = Math.max(moved, Math.abs(p.y - downY));
+      velocity = lastY - p.y;
+      lastY = p.y;
+      cam.scrollY = Phaser.Math.Clamp(downScroll - (p.y - downY), 0, this.worldH - GAME_HEIGHT);
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (!dragging) return;
+      dragging = false;
+      if (moved > TAP_SLOP) return;
+      if (p.y < TOP_BAR) return;
+      const wx = p.x;
+      const wy = p.y + cam.scrollY;
+      const hit = nodes.find((n) => Phaser.Math.Distance.Between(wx, wy, n.x, n.y) <= NODE_R + 16);
+      if (hit) this.scene.start('Game', { stageId: hit.id });
+    });
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      cam.scrollY = Phaser.Math.Clamp(cam.scrollY + dy, 0, this.worldH - GAME_HEIGHT);
+    });
+    this.events.on('update', () => {
+      if (!dragging && Math.abs(velocity) > 0.5) {
+        cam.scrollY = Phaser.Math.Clamp(cam.scrollY + velocity, 0, this.worldH - GAME_HEIGHT);
+        velocity *= 0.92;
+      }
+    });
+  }
+
+  override update(): void {
+    this.chip?.refresh();
+    // 화면 가운데 스테이지가 속한 구역 이름
+    const cam = this.cameras.main;
+    const mid = cam.scrollY + GAME_HEIGHT / 2;
+    const idx = Math.round((this.worldH - BOTTOM_PAD - mid) / SPACING);
+    const area = AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!;
+    if (this.areaText.text !== area) this.areaText.setText(area);
+  }
+
+  private drawNode(
+    id: number,
+    x: number,
+    y: number,
+    stars: Stars | undefined,
+    current: boolean,
+    isNew: boolean,
+  ): void {
+    const t = palette();
+    const g = this.add.graphics();
+    if (current) {
+      // 지금 할 스테이지: 주황 큰 원 + PLAY
+      const pulse = this.add.circle(x, y, NODE_R + 14, COLORS.accent, 0.3);
+      this.tweens.add({ targets: pulse, scale: 1.25, alpha: 0, duration: 1100, repeat: -1 });
+      g.fillStyle(t.edge).fillCircle(x, y + 7, NODE_R + 8);
+      g.fillStyle(COLORS.accent).fillCircle(x, y, NODE_R + 8);
+      g.lineStyle(6, t.edge).strokeCircle(x, y, NODE_R + 8);
+      label(this, x, y, String(id), { size: 44, color: CSS.ink });
+      label(this, x, y + NODE_R + 38, 'PLAY', { size: 24 });
+    } else if (stars !== undefined) {
+      // 클리어: 별점별 후광 (GDD 8.5)
+      if (stars === 3) {
+        const glow = this.add.circle(x, y, NODE_R + 26, COLORS.gold, 0.35);
+        this.tweens.add({ targets: glow, alpha: 0.1, scale: 1.12, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+        g.lineStyle(10, COLORS.gold).strokeCircle(x, y, NODE_R + 10);
+        g.lineStyle(3, 0xc98b00).strokeCircle(x, y, NODE_R + 15);
+      } else if (stars === 2) {
+        g.lineStyle(9, 0xc9ced6).strokeCircle(x, y, NODE_R + 9);
+        g.lineStyle(3, 0x8e96a3).strokeCircle(x, y, NODE_R + 14);
+      } else {
+        g.lineStyle(6, t.name === 'dark' ? 0xf7ebd8 : 0xffffff).strokeCircle(x, y, NODE_R + 7);
+        g.lineStyle(2, t.name === 'dark' ? 0x8a7a66 : 0xe2cfae).strokeCircle(x, y, NODE_R + 10);
+      }
+      g.fillStyle(t.edge).fillCircle(x, y + 6, NODE_R);
+      g.fillStyle(t.surface).fillCircle(x, y, NODE_R);
+      g.lineStyle(5, t.edge).strokeCircle(x, y, NODE_R);
+      label(this, x, y, String(id), { size: 38 });
+      const sg = this.add.graphics();
+      for (let i = 0; i < 3; i++) drawStar(sg, x - 34 + i * 34, y + NODE_R + 30, 15, i < stars);
+    } else {
+      // 잠김
+      g.fillStyle(t.lockFill).fillCircle(x, y, NODE_R);
+      g.lineStyle(5, t.lockEdge).strokeCircle(x, y, NODE_R);
+      const lc = t.muted;
+      g.lineStyle(6, lc).beginPath().arc(x, y - 6, 13, Math.PI, 0).strokePath();
+      g.fillStyle(lc).fillRoundedRect(x - 19, y - 6, 38, 28, 6);
+    }
+    if (isNew) {
+      const tag = this.add
+        .text(x + NODE_R - 6, y - NODE_R + 2, 'NEW', {
+          fontFamily: FONT,
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color: '#FFF4E0',
+          backgroundColor: '#6B4423',
+          padding: { x: 8, y: 3 },
+        })
+        .setOrigin(0.5);
+      tag.setDepth(2);
+    }
+  }
+}

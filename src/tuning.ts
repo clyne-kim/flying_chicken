@@ -11,6 +11,8 @@ import { DEFAULT_PARAMS, type FlightParams } from './core/sim';
 export interface Tuning {
   readonly params: FlightParams;
   readonly bounceOverride: number | null;
+  /** URL에 튜닝 파라미터가 하나라도 있는지 (화면 하단에 값 표시) */
+  readonly active: boolean;
 }
 
 const num = (q: URLSearchParams, key: string): number | null => {
@@ -30,5 +32,6 @@ export const readTuning = (search: string = window.location.search): Tuning => {
       minSpeed: num(q, 'min') ?? DEFAULT_PARAMS.minSpeed,
     },
     bounceOverride: n === null ? null : Math.min(5, Math.floor(n)),
+    active: ['speed', 'decay', 'min', 'n'].some((k) => q.has(k)),
   };
 };
