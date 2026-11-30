@@ -4,8 +4,9 @@ import { currentStageId, isUnlocked, totalStars, type Stars } from '../meta/prog
 import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
+import { t as tr } from '../i18n';
 import { palette } from '../theme';
-import { FONT, button, drawStar, drumstickChip, icons, label, type DrumstickChip } from '../ui/widgets';
+import { font, button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth } from '../ui/widgets';
 
 /** 위로 올라가는 세로 경로 맵 (GDD 7.1, 8.4, 8.5) */
 const TOP_BAR = 190;
@@ -17,7 +18,7 @@ const NODE_R = 52;
 const TAP_SLOP = 14;
 
 /** 10스테이지 단위 구역 (GDD 8.4) */
-const AREAS = ['Farm Yard', 'Barn', 'Sunset Hill'];
+const AREAS = ['select.area.farm', 'select.area.barn', 'select.area.sunset'] as const;
 
 export interface StageSelectData {
   /** 처음에 화면 가운데로 보여줄 스테이지 */
@@ -75,9 +76,9 @@ export class StageSelectScene extends Phaser.Scene {
       const first = a * 10 + 1;
       if (first > count) break;
       const p = nodePos(first, this.worldH);
-      const sign = label(this, GAME_WIDTH / 2, p.y + 165, AREAS[a]!, { size: 24, color: '#FFF4E0' });
+      const sign = label(this, GAME_WIDTH / 2, p.y + 165, tr(AREAS[a]!), { size: 24, color: '#FFF4E0', maxWidth: 560 });
       const sg = this.add.graphics();
-      sg.fillStyle(0x6b4423).fillRoundedRect(GAME_WIDTH / 2 - sign.width / 2 - 20, p.y + 165 - 22, sign.width + 40, 44, 22);
+      sg.fillStyle(0x6b4423).fillRoundedRect(GAME_WIDTH / 2 - sign.displayWidth / 2 - 20, p.y + 165 - 22, sign.displayWidth + 40, 44, 22);
       sign.setDepth(1);
     }
 
@@ -95,7 +96,7 @@ export class StageSelectScene extends Phaser.Scene {
     const bar = this.add.graphics().setScrollFactor(0).setDepth(10);
     bar.fillStyle(t.background).fillRect(0, 0, GAME_WIDTH, TOP_BAR);
     bar.fillStyle(t.wall).fillRect(0, TOP_BAR - 8, GAME_WIDTH, 8);
-    button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.back, ariaLabel: 'Back', onTap: () => this.scene.start('Title') })
+    button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.back, ariaLabel: tr('common.back'), onTap: () => this.scene.start('Title') })
       .root.setScrollFactor(0)
       .setDepth(11);
     this.areaText = label(this, GAME_WIDTH / 2, 78, '', { size: 36 }).setScrollFactor(0).setDepth(11);
@@ -164,8 +165,8 @@ export class StageSelectScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const mid = cam.scrollY + GAME_HEIGHT / 2;
     const idx = Math.round((this.worldH - BOTTOM_PAD - mid) / SPACING);
-    const area = AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!;
-    if (this.areaText.text !== area) this.areaText.setText(area);
+    const area = tr(AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!);
+    if (this.areaText.text !== area) fitWidth(this.areaText.setText(area), 380);
   }
 
   private drawNode(
@@ -186,7 +187,7 @@ export class StageSelectScene extends Phaser.Scene {
       g.fillStyle(COLORS.accent).fillCircle(x, y, NODE_R + 8);
       g.lineStyle(6, t.edge).strokeCircle(x, y, NODE_R + 8);
       label(this, x, y, String(id), { size: 44, color: CSS.ink });
-      label(this, x, y + NODE_R + 38, 'PLAY', { size: 24 });
+      label(this, x, y + NODE_R + 38, tr('select.play'), { size: 24, maxWidth: 150 });
     } else if (stars !== undefined) {
       // 클리어: 별점별 후광 (GDD 8.5)
       if (stars === 3) {
@@ -217,8 +218,8 @@ export class StageSelectScene extends Phaser.Scene {
     }
     if (isNew) {
       const tag = this.add
-        .text(x + NODE_R - 6, y - NODE_R + 2, 'NEW', {
-          fontFamily: FONT,
+        .text(x + NODE_R - 6, y - NODE_R + 2, tr('select.new'), {
+          fontFamily: font(),
           fontSize: '20px',
           fontStyle: 'bold',
           color: '#FFF4E0',

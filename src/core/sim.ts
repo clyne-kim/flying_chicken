@@ -81,6 +81,8 @@ export type FlightEvent =
       readonly surface: SurfaceKind;
       /** N을 쓰지 않은 튕김 (트램펄린) */
       readonly free: boolean;
+      /** 부딪힌 면의 법선 (연출용: 찌그러지는 방향, 깃털 방향) */
+      readonly normal: Vec2;
     }
   | { readonly kind: 'break'; readonly point: Vec2; readonly block: number }
   | { readonly kind: 'portal'; readonly from: Vec2; readonly to: Vec2 }
@@ -274,7 +276,7 @@ export const moveBy = (
     dir = bounceDir(dir, hit, contactCenter, contact.smooth);
     if (free) freeBounces += 1;
     else bounces += 1;
-    events.push({ kind: 'bounce', point: pos, index: bounces, surface: contact.kind, free });
+    events.push({ kind: 'bounce', point: pos, index: bounces, surface: contact.kind, free, normal: hit.normal });
     if (contact.kind === 'fence' && !newlyBroken.includes(contact.block)) {
       newlyBroken = [...newlyBroken, contact.block];
       events.push({ kind: 'break', point: pos, block: contact.block });

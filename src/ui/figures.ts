@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { COLORS, CSS } from '../config';
 import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type Curve } from '../core/stage';
 import { palette } from '../theme';
-import { FONT } from './widgets';
+import { font } from './widgets';
 
 /**
  * 캐릭터 · 기믹 그림 (플랫 벡터, GDD 8.1~8.3). 인게임과 메뉴 화면이 함께 쓴다.
@@ -59,7 +59,7 @@ export const createChick = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjec
 export const createPortal = (scene: Phaser.Scene, x: number, y: number, label: string): Phaser.GameObjects.Container => {
   const nest = scene.add.ellipse(0, 0, PORTAL_RADIUS * 2.3, PORTAL_RADIUS * 1.5, 0xc08a4e).setStrokeStyle(4, COLORS.ink);
   const hole = scene.add.ellipse(0, 0, PORTAL_RADIUS * 1.5, PORTAL_RADIUS * 0.9, COLORS.portal).setStrokeStyle(3, COLORS.ink);
-  const text = scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.ink }).setOrigin(0.5);
+  const text = scene.add.text(0, 0, label, { fontFamily: font(), fontSize: '24px', fontStyle: 'bold', color: CSS.ink }).setOrigin(0.5);
   return scene.add.container(x, y, [nest, hole, text]);
 };
 
@@ -70,7 +70,7 @@ export const createCorn = (scene: Phaser.Scene, x: number, y: number, withLabel 
   if (withLabel) {
     parts.push(
       scene.add
-        .text(CORN_RADIUS + 14, 0, '+1', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
+        .text(CORN_RADIUS + 14, 0, '+1', { fontFamily: font(), fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
         .setOrigin(0.5),
     );
   }
@@ -149,4 +149,14 @@ export const drawCurve = (g: Phaser.GameObjects.Graphics, cv: Curve): void => {
   }
   // 테두리 쪽 변은 바깥 벽과 맞닿는 직선이라 점 목록을 닫기만 하면 된다
   g.fillPoints(curveOutline(cv).map((p) => V(p.x, p.y)), true);
+};
+
+/** 알의 금 (부화 연출 1~3단계). 알 컨테이너 안 좌표 */
+export const drawEggCrack = (g: Phaser.GameObjects.Graphics, level: number): void => {
+  const w = EGG_RADIUS * 0.8;
+  const zig = [V(-w, -4), V(-w * 0.6, -12), V(-w * 0.25, 0), V(w * 0.1, -12), V(w * 0.45, 0), V(w * 0.75, -10), V(w, -2)];
+  const upto = level >= 3 ? zig.length : level === 2 ? 5 : 3;
+  g.clear();
+  g.lineStyle(4, COLORS.ink).strokePoints(zig.slice(0, upto));
+  if (level >= 3) g.lineStyle(3, COLORS.ink).strokePoints([V(w * 0.1, -12), V(w * 0.05, -26), V(w * 0.25, -32)]);
 };
