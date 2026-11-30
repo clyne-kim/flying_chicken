@@ -12,7 +12,7 @@ import {
   type PreviewPath,
 } from '../core/sim';
 import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World } from '../core/stage';
-import { length, scale, sub, vec, type Vec2 } from '../core/vector';
+import { length, sub, vec, type Vec2 } from '../core/vector';
 import { formatCountdown } from '../meta/drumsticks';
 import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
@@ -398,8 +398,8 @@ export class GameScene extends Phaser.Scene {
       this.drawAim(vec(p.x, p.y), null);
       return;
     }
-    // 당긴 방향의 반대로 발사 (GDD 7.3)
-    this.aimDir = scale(pull, -1);
+    // 당긴 방향으로 발사 (GDD 7.3)
+    this.aimDir = pull;
     this.henFace.setRotation(Math.atan2(this.aimDir.y, this.aimDir.x));
     const path = previewPath(this.world, this.stage.launch, this.aimDir, this.bounceLimit(), this.broken);
     this.drawAim(vec(p.x, p.y), path);
