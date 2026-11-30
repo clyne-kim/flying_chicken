@@ -10,7 +10,9 @@ export interface StageAnalysis {
   readonly minBounces: number | null;
   /** 실제 N으로 1발 클리어되는 각도 수 */
   readonly oneShotAngles: number;
-  /** 튕김 없이 바로 맞힐 수 있는지 */
+  /** 트램펄린을 일반 벽으로 셌을 때의 최소 튕김 (트램펄린이 해법에 필요한지 확인용) */
+  readonly minBouncesTrampolineAsWall: number | null;
+  /** 아무것에도 튕기지 않고(트램펄린 포함) 바로 맞힐 수 있는지 */
   readonly directHit: boolean;
   /** 옥수수를 모두 없앴을 때 1발 클리어되는 각도 수 (requiresCorn 검증용) */
   readonly oneShotAnglesWithoutCorn: number;
@@ -37,10 +39,28 @@ export const bouncesToClear = (stage: StageDef, angleRad: number, limit = ANALYS
   return f.status === 'cleared' ? f.bounces : null;
 };
 
+/** 트램펄린을 일반 벽으로 바꿨을 때의 최소 튕김. 트램펄린이 없으면 계산 생략 */
+const minBouncesAsWall = (stage: StageDef, stepDeg: number): number | null => {
+  if (!stage.blocks.some((b) => b.type === 'trampoline')) return null;
+  const asWall: StageDef = {
+    ...stage,
+    blocks: stage.blocks.map((b) => (b.type === 'trampoline' ? { ...b, type: 'wall' as const } : b)),
+  };
+  const world = buildWorld(asWall);
+  let best: number | null = null;
+  const samples = Math.round(360 / stepDeg);
+  for (let i = 0; i < samples; i++) {
+    const f = fly(world, (i * stepDeg * Math.PI) / 180, ANALYSIS_LIMIT);
+    if (f.status === 'cleared' && (best === null || f.bounces < best)) best = f.bounces;
+  }
+  return best;
+};
+
 export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => {
   const world = buildWorld(stage);
   const worldNoCorn = buildWorld({ ...stage, corns: [] });
   let minBounces: number | null = null;
+  let direct = false;
   let oneShotAngles = 0;
   let oneShotAnglesWithoutCorn = 0;
   const samples = Math.round(360 / stepDeg);
@@ -51,6 +71,7 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => 
     const freeWithCorn = stage.corns.length > 0 ? fly(world, rad, ANALYSIS_LIMIT) : free;
     for (const f of [free, freeWithCorn]) {
       if (f.status === 'cleared' && (minBounces === null || f.bounces < minBounces)) minBounces = f.bounces;
+      if (f.status === 'cleared' && f.bounces + f.freeBounces === 0) direct = true;
     }
     if (fly(world, rad, stage.bounceLimit).status === 'cleared') oneShotAngles += 1;
     if (stage.corns.length > 0 && fly(worldNoCorn, rad, stage.bounceLimit).status === 'cleared') {
@@ -58,7 +79,14 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => 
     }
   }
   if (stage.corns.length === 0) oneShotAnglesWithoutCorn = oneShotAngles;
-  return { minBounces, oneShotAngles, directHit: minBounces === 0, oneShotAnglesWithoutCorn, samples };
+  return {
+    minBounces,
+    minBouncesTrampolineAsWall: minBouncesAsWall(stage, stepDeg),
+    oneShotAngles,
+    directHit: direct,
+    oneShotAnglesWithoutCorn,
+    samples,
+  };
 };
 
 /**

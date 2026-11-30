@@ -40,6 +40,11 @@ export const FIXED_DT = 1 / 120;
 const SKIN = 0.01;
 /** 한 번의 이동에서 처리할 최대 충돌 수 (무한 루프 방지) */
 const MAX_HITS_PER_MOVE = 48;
+/**
+ * 트램펄린 튕김은 N을 쓰지 않는다 (GDD 4.2.2). 트램펄린끼리 무한히 오가지 않도록
+ * 한 발사에서 이 횟수를 넘긴 트램펄린 튕김은 일반 튕김처럼 N을 쓴다.
+ */
+export const MAX_FREE_BOUNCES = 12;
 
 export type FlightStatus = 'flying' | 'cleared' | 'vanished';
 export type VanishCause = 'limit' | 'straw' | 'fox';
@@ -48,8 +53,10 @@ export interface Flight {
   readonly pos: Vec2;
   readonly dir: Vec2;
   readonly speed: number;
-  /** 지금까지 튕긴 횟수 */
+  /** 지금까지 튕긴 횟수 (N을 쓴 튕김만. 트램펄린 튕김은 제외) */
   readonly bounces: number;
+  /** N을 쓰지 않은 트램펄린 튕김 횟수 */
+  readonly freeBounces: number;
   /** 이번 발사의 튕김 한도 (옥수수를 먹으면 +1) */
   readonly bounceLimit: number;
   readonly status: FlightStatus;
@@ -65,7 +72,15 @@ export interface Flight {
 }
 
 export type FlightEvent =
-  | { readonly kind: 'bounce'; readonly point: Vec2; readonly index: number; readonly surface: SurfaceKind }
+  | {
+      readonly kind: 'bounce';
+      readonly point: Vec2;
+      /** 이 튕김 뒤의 누적 튕김 수 (N을 쓴 튕김만) */
+      readonly index: number;
+      readonly surface: SurfaceKind;
+      /** N을 쓰지 않은 튕김 (트램펄린) */
+      readonly free: boolean;
+    }
   | { readonly kind: 'break'; readonly point: Vec2; readonly block: number }
   | { readonly kind: 'portal'; readonly from: Vec2; readonly to: Vec2 }
   | { readonly kind: 'corn'; readonly point: Vec2; readonly index: number }
@@ -83,6 +98,7 @@ export const createFlight = (
   dir: normalize(direction),
   speed: params.launchSpeed,
   bounces: 0,
+  freeBounces: 0,
   bounceLimit,
   status: 'flying',
   brokenBlocks,
@@ -165,7 +181,7 @@ export const moveBy = (
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return { flight, events };
 
-  let { pos, dir, bounces, bounceLimit, newlyBroken, cornsTaken } = flight;
+  let { pos, dir, bounces, freeBounces, bounceLimit, newlyBroken, cornsTaken } = flight;
   const { brokenBlocks } = flight;
   let status: FlightStatus = 'flying';
   let remaining = distance;
@@ -222,15 +238,17 @@ export const moveBy = (
       break;
     }
 
-    if (bounces >= bounceLimit) {
+    const free = contact.kind === 'trampoline' && freeBounces < MAX_FREE_BOUNCES;
+    if (!free && bounces >= bounceLimit) {
       status = 'vanished';
       events.push({ kind: 'vanished', point: pos, cause: 'limit' });
       break;
     }
 
     dir = normalize(reflect(dir, hit.normal));
-    bounces += 1;
-    events.push({ kind: 'bounce', point: pos, index: bounces, surface: contact.kind });
+    if (free) freeBounces += 1;
+    else bounces += 1;
+    events.push({ kind: 'bounce', point: pos, index: bounces, surface: contact.kind, free });
     if (contact.kind === 'fence' && !newlyBroken.includes(contact.block)) {
       newlyBroken = [...newlyBroken, contact.block];
       events.push({ kind: 'break', point: pos, block: contact.block });
@@ -239,7 +257,7 @@ export const moveBy = (
   }
 
   return {
-    flight: { ...flight, pos, dir, bounces, bounceLimit, status, newlyBroken, cornsTaken },
+    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, newlyBroken, cornsTaken },
     events,
   };
 };
@@ -260,8 +278,10 @@ export const step = (
 export interface PreviewPath {
   /** 이어진 꺾은선 구간들. 포탈을 지나면 새 구간이 시작된다 */
   readonly legs: Vec2[][];
-  /** 튕김 지점 (최대 3개) */
+  /** N을 쓰는 튕김 지점 (최대 3개) */
   readonly bounces: Vec2[];
+  /** 트램펄린 튕김 지점 (N을 쓰지 않음, 번호 없이 표시) */
+  readonly freeBounces: Vec2[];
   readonly end: 'cleared' | 'vanished' | 'tail';
   readonly endPoint: Vec2;
 }
@@ -275,7 +295,7 @@ const MAX_PREVIEW_EVENTS = 24;
 
 /**
  * 조준 점선 미리보기 경로. 실제 비행과 같은 moveBy()로 계산한다.
- * 튕김 3번까지 보여주고, 그 뒤는 짧은 꼬리만 그린다.
+ * N을 쓰는 튕김 3번까지 보여주고 (트램펄린 튕김은 세지 않음), 그 뒤는 짧은 꼬리만 그린다.
  * 그 전에 알에 닿거나 사라지면 거기서 끝난다.
  * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우)은 모두 반영된다 (GDD 4.2.1-1).
  */
@@ -289,6 +309,7 @@ export const previewPath = (
   let flight = createFlight(origin, direction, bounceLimit, DEFAULT_PARAMS, brokenBlocks);
   const legs: Vec2[][] = [[origin]];
   const bounces: Vec2[] = [];
+  const freeBounces: Vec2[] = [];
   const leg = () => legs[legs.length - 1]!;
 
   for (let n = 0; n < MAX_PREVIEW_EVENTS; n++) {
@@ -297,13 +318,13 @@ export const previewPath = (
     flight = res.flight;
     if (res.events.length === 0) {
       leg().push(flight.pos);
-      return { legs, bounces, end: 'tail', endPoint: flight.pos };
+      return { legs, bounces, freeBounces, end: 'tail', endPoint: flight.pos };
     }
     for (const ev of res.events) {
       switch (ev.kind) {
         case 'bounce':
           leg().push(ev.point);
-          bounces.push(ev.point);
+          (ev.free ? freeBounces : bounces).push(ev.point);
           break;
         case 'portal':
           leg().push(ev.from);
@@ -315,14 +336,14 @@ export const previewPath = (
         case 'cleared':
         case 'vanished':
           leg().push(ev.point);
-          return { legs, bounces, end: ev.kind, endPoint: ev.point };
+          return { legs, bounces, freeBounces, end: ev.kind, endPoint: ev.point };
         case 'break':
           break;
       }
     }
-    if (isTail) return { legs, bounces, end: 'tail', endPoint: flight.pos };
+    if (isTail) return { legs, bounces, freeBounces, end: 'tail', endPoint: flight.pos };
   }
-  return { legs, bounces, end: 'tail', endPoint: flight.pos };
+  return { legs, bounces, freeBounces, end: 'tail', endPoint: flight.pos };
 };
 
 /** 각도(라디안, 0 = 오른쪽, 양수 = 화면 아래쪽 회전)로 방향 벡터 */

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { brokenAfter, createFlight, dirFromAngle, moveBy, previewPath, step, DEFAULT_PARAMS, type FlightEvent } from '../src/core/sim';
+import {
+  brokenAfter,
+  createFlight,
+  dirFromAngle,
+  moveBy,
+  previewPath,
+  step,
+  DEFAULT_PARAMS,
+  MAX_FREE_BOUNCES,
+  type FlightEvent,
+} from '../src/core/sim';
 import { ARENA, HEN_RADIUS, PORTAL_RADIUS, buildWorld, type StageDef } from '../src/core/stage';
 import { vec, type Vec2 } from '../src/core/vector';
 import { STAGES } from '../src/stages/loadStages';
@@ -70,6 +80,49 @@ describe('gimmicks', () => {
     expect(f.speed).toBe(DEFAULT_PARAMS.launchSpeed);
   });
 
+  it('trampoline bounces do not use up N', () => {
+    // 오른쪽 벽 전체가 트램펄린: N=0이어도 트램펄린에서는 튕기고, 왼쪽 일반 벽에서 사라진다
+    const stage = stageWith({
+      bounceLimit: 0,
+      blocks: [{ x: 600, y: 190, w: 90, h: 1180, type: 'trampoline' }],
+      launch: vec(300, 800),
+    });
+    const { flight, events } = runToEnd(stage, vec(1, 0));
+    const bounces = events.filter((e) => e.kind === 'bounce');
+    expect(bounces).toHaveLength(1);
+    expect(bounces[0]).toMatchObject({ surface: 'trampoline', free: true, index: 0 });
+    expect(flight.bounces).toBe(0);
+    expect(flight.freeBounces).toBe(1);
+    expect(events.at(-1)).toMatchObject({ kind: 'vanished', cause: 'limit' });
+  });
+
+  it('trampoline ping-pong is capped so the flight always ends', () => {
+    const stage = stageWith({
+      bounceLimit: 0,
+      blocks: [
+        { x: 30, y: 190, w: 60, h: 1180, type: 'trampoline' },
+        { x: 630, y: 190, w: 60, h: 1180, type: 'trampoline' },
+      ],
+      launch: vec(360, 800),
+    });
+    const { flight } = runToEnd(stage, vec(1, 0));
+    expect(flight.status).toBe('vanished');
+    expect(flight.freeBounces).toBe(MAX_FREE_BOUNCES);
+  });
+
+  it('preview skips trampoline bounces when counting to 3', () => {
+    const stage = stageWith({
+      bounceLimit: 3,
+      blocks: [{ x: 600, y: 190, w: 90, h: 1180, type: 'trampoline' }],
+      launch: vec(300, 800),
+    });
+    const p = previewPath(buildWorld(stage), stage.launch, vec(1, 0), 3);
+    // 트램펄린 ↔ 왼쪽 벽을 오가며 N을 쓰는 튕김 3번까지 보여준다
+    expect(p.bounces).toHaveLength(3);
+    expect(p.freeBounces).toHaveLength(3);
+    expect(p.end).toBe('tail');
+  });
+
   it('straw wall makes the hen vanish without bouncing', () => {
     const stage = stageWith({ blocks: [{ x: 600, y: 190, w: 90, h: 1180, type: 'straw' }], launch: vec(100, 800) });
     const { flight, events } = runToEnd(stage, vec(1, 0));
@@ -128,7 +181,7 @@ describe('preview matches the real flight (all stages)', () => {
         const dir = dirFromAngle((deg * Math.PI) / 180);
         const preview = previewPath(world, stage.launch, dir, stage.bounceLimit);
         const { events } = runToEnd(stage, dir);
-        const realBounces = events.filter((e) => e.kind === 'bounce').map((e) => e.point);
+        const realBounces = events.flatMap((e) => (e.kind === 'bounce' && !e.free ? [e.point] : []));
         preview.bounces.forEach((p, i) => {
           expect(p.x).toBeCloseTo(realBounces[i]!.x, 6);
           expect(p.y).toBeCloseTo(realBounces[i]!.y, 6);

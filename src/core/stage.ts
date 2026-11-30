@@ -14,7 +14,7 @@ export const FOX_RADIUS = 36;
 /**
  * 벽 종류 (GDD 4.2.2)
  * - wall: 일반 벽
- * - trampoline: 튕길 때 속도 회복
+ * - trampoline: 튕겨도 N을 쓰지 않음 (속도 회복 연출)
  * - straw: 닿으면 엄마닭이 사라짐 (튕기지 않음)
  * - fence: 1회 튕긴 뒤 부서짐. 스테이지를 다시 시작할 때까지 부서진 상태 유지
  */

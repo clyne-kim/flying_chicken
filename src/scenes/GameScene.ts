@@ -34,7 +34,7 @@ const SEGMENT_ALPHA = [1, 0.72, 0.48, 0.3];
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
 const GIMMICK_INFO: Record<GimmickId, string> = {
-  trampoline: 'NEW · Trampoline: bounce to regain full speed',
+  trampoline: 'NEW · Trampoline: free bounce — it doesn\'t use up your bounces',
   straw: 'NEW · Straw wall: touching it ends the flight',
   fence: 'NEW · Fence: breaks after one bounce (until restart)',
   portal: 'NEW · Nest portal: fly in, pop out the twin nest',
@@ -444,6 +444,12 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(COLORS.aimPath).fillCircle(p.x, p.y, 20);
       g.lineStyle(4, COLORS.ink).strokeCircle(p.x, p.y, 20);
       this.bounceLabels[i]?.setPosition(p.x, p.y).setVisible(true);
+    });
+
+    // 트램펄린 튕김: 번호 없이 스프링 색 링 (N을 쓰지 않음)
+    path.freeBounces.forEach((p) => {
+      g.fillStyle(COLORS.trampoline, 0.35).fillCircle(p.x, p.y, 16);
+      g.lineStyle(4, COLORS.trampoline).strokeCircle(p.x, p.y, 16);
     });
 
     const end = path.endPoint;
