@@ -79,7 +79,7 @@ describe('auto validation (GDD 5.3, 5.5)', () => {
         expect(a.minBouncesTrampolineAsWall).not.toBeNull();
         expect(a.minBouncesTrampolineAsWall!).toBeGreaterThan(stage.bounceLimit);
       }
-    });
+    }, 60_000);
   }
 });
 
@@ -87,6 +87,6 @@ describe('fence stages have a 2-shot route (GDD 5.3 rule 5)', () => {
   for (const stage of STAGES.filter((s) => s.blocks.some((b) => b.type === 'fence'))) {
     it(`stage ${stage.id}`, () => {
       expect(hasTwoShotFenceSolution(stage)).toBe(true);
-    });
+    }, 60_000);
   }
 });

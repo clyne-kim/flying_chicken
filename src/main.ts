@@ -7,6 +7,7 @@ import { StageSelectScene } from './scenes/StageSelectScene';
 import { TitleScene } from './scenes/TitleScene';
 import { restartActiveScenes } from './scenes/restart';
 import { audio } from './audio/audio';
+import { initNative } from './native';
 import { locale, readLangPref, resolveLocale } from './i18n';
 import { loadFontsFor } from './i18n/fonts';
 import { initTheme, palette } from './theme';
@@ -44,6 +45,7 @@ void loadFontsFor(locale()).then(() => {
 
   // OS 설정(또는 저장된 테마)이 바뀌면 실행 중인 장면을 다시 그린다
   initTheme(restartActiveScenes(game));
+  initNative(game);
 
   // 언어가 "자동"일 때 기기 언어가 바뀌면 다시 그린다
   window.addEventListener('languagechange', () => {

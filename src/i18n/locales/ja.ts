@@ -20,6 +20,7 @@ export const ja: Messages = {
   'game.empty.sub': "ママは食べないと飛べないよ。",
   'game.empty.ad': "広告を見る · +3",
   'game.empty.wait': "または {time} 後に1つ回復",
+  'game.empty.adFailed': '広告を読み込めませんでした。少し待ってからもう一度。',
   'game.newGimmick': "新しいギミック",
   'game.gotIt': "OK！",
   'game.paused': "一時停止",

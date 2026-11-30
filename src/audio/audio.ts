@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { store } from '../meta/store';
 import { startMusic, type MusicHandle } from './music';
 import { SFX, type SfxName, type SfxOpts, type Synth } from './sfx';
@@ -15,6 +17,8 @@ class AudioManager {
   private musicBus: GainNode | null = null;
   private music: MusicHandle | null = null;
   private installed = false;
+  /** 소리를 멈춘 이유들 (화면 숨김 · 앱 백그라운드 · 광고). 하나라도 있으면 멈춘다 */
+  private pauseReasons = new Set<string>();
 
   /** 첫 사용자 입력에서 소리를 켜도록 등록한다 (main에서 한 번) */
   installUnlock(): void {
@@ -28,11 +32,7 @@ class AudioManager {
     };
     const EVENTS = ['pointerup', 'touchend', 'click', 'keydown'] as const;
     for (const ev of EVENTS) window.addEventListener(ev, unlock, true);
-    document.addEventListener('visibilitychange', () => {
-      if (!this.ctx) return;
-      if (document.hidden) void this.ctx.suspend();
-      else void this.ctx.resume();
-    });
+    document.addEventListener('visibilitychange', () => this.setPaused(document.hidden, 'hidden'));
   }
 
   /** 소리를 낼 수 있는 상태인지 (잠금 해제 + 실행 중) */
@@ -87,15 +87,30 @@ class AudioManager {
     }
   }
 
+  /** 소리 멈춤 · 재개. 이유별로 관리해, 모든 이유가 풀려야 다시 재생한다 */
+  setPaused(paused: boolean, reason = 'app'): void {
+    if (paused) this.pauseReasons.add(reason);
+    else this.pauseReasons.delete(reason);
+    if (!this.ctx) return;
+    if (this.pauseReasons.size > 0) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
   /** 효과음 재생. 잠금 해제 전이거나 효과음이 꺼져 있으면 아무것도 하지 않는다 */
   play(name: SfxName, opts: SfxOpts = {}): void {
     if (!this.ready || !this.ctx || !this.sfxBus || !store.settings.sound) return;
     (SFX[name] as Synth)(this.ctx, this.sfxBus, opts);
   }
 
-  /** 짧은 진동 (지원하는 기기만. 앱 빌드에서는 M5에서 네이티브 진동으로 교체) */
+  /** 짧은 진동. 앱은 네이티브 햅틱, 웹은 navigator.vibrate (Android 브라우저만) */
   vibrate(ms: number | number[]): void {
     if (!store.settings.vibration) return;
+    if (Capacitor.isNativePlatform()) {
+      const first = Array.isArray(ms) ? Math.max(...ms) : ms;
+      const style = first <= 12 ? ImpactStyle.Light : first <= 22 ? ImpactStyle.Medium : ImpactStyle.Heavy;
+      void Haptics.impact({ style }).catch(() => undefined);
+      return;
+    }
     try {
       navigator.vibrate?.(ms);
     } catch {

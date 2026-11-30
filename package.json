@@ -16,12 +16,23 @@
     "test:watch": "vitest",
     "level:lab": "vitest run tests/levelLab.test.ts",
     "validate:stages": "vitest run tests/stages.test.ts",
-    "level:search": "vitest run tests/levelSearch.test.ts"
+    "level:search": "vitest run tests/levelSearch.test.ts",
+    "app:build": "tsc --noEmit && VITE_PLATFORM=app vite build && cap sync",
+    "app:ios": "npm run app:build && cap run ios",
+    "app:android": "npm run app:build && cap run android"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/status-bar": "^8.0.4",
     "phaser": "^4.2.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24.19.4",
     "eslint": "^10.16.0",

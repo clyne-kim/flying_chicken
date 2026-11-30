@@ -15,6 +15,7 @@ import {
 } from '../i18n';
 import { loadFontsFor, loadNativeNameFonts } from '../i18n/fonts';
 import { store } from '../meta/store';
+import { onBack } from '../native';
 import { palette, readThemePref, setThemePref, type ThemePref } from '../theme';
 import { button, drawCard, icons, label, scrim } from '../ui/widgets';
 
@@ -57,6 +58,8 @@ export class SettingsScene extends Phaser.Scene {
       });
     }
 
+    const goBack = () => this.scene.start(this.back.returnTo, this.back.returnData ?? {});
+    onBack(this, () => (this.langLayer ? this.closeLanguages() : goBack()));
     button(this, {
       x: 70,
       y: 96,
@@ -64,7 +67,7 @@ export class SettingsScene extends Phaser.Scene {
       h: 84,
       icon: icons.back,
       ariaLabel: tr('common.back'),
-      onTap: () => this.scene.start(this.back.returnTo, this.back.returnData ?? {}),
+      onTap: goBack,
     });
     label(this, cx, 96, tr('common.settings'), { size: 48, maxWidth: 440 });
 

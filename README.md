@@ -24,6 +24,24 @@ npm run lint       # 린트
 npm run typecheck  # 타입 검사
 ```
 
+## 모바일 앱 (Capacitor, M5)
+- 앱 ID `com.cydev.flyingchicken`, 이름 Flying Chicken. 네이티브 프로젝트는 `ios/`, `android/` (Capacitor 8)
+- 앱은 항상 닭다리 제한이 있는 앱 모드로 동작합니다 (웹 빌드와 같은 코드)
+
+| 명령 | 내용 |
+|---|---|
+| `npm run app:build` | 앱 모드로 웹 빌드 + `cap sync` (iOS · Android 프로젝트에 복사) |
+| `npm run app:ios` | 빌드 후 iOS 시뮬레이터 · 연결된 iPhone에서 실행 (`cap run ios`) |
+| `npm run app:android` | 빌드 후 Android 에뮬레이터 · 연결된 기기에서 실행 (`cap run android`) |
+| `npx cap open ios` / `npx cap open android` | Xcode / Android Studio로 열기 |
+
+- **실제 iPhone에 설치**: Xcode에서 `ios/App/App.xcodeproj` → App 타깃 → Signing & Capabilities에서 Team을 고른 뒤 기기를 선택해 실행
+- **실제 Android 기기에 설치**: 개발자 옵션 → USB 디버깅을 켜고 연결한 뒤 `npm run app:android`
+- **광고 (AdMob 보상형)**: 지금은 Google 공식 **테스트** ID를 씁니다
+  - 앱 ID: `ios/App/App/Info.plist`의 `GADApplicationIdentifier`, `android/app/src/main/AndroidManifest.xml`의 `com.google.android.gms.ads.APPLICATION_ID`
+  - 광고 단위 ID: 빌드 환경변수 `VITE_ADMOB_REWARDED_IOS`, `VITE_ADMOB_REWARDED_ANDROID` (없으면 테스트 광고)
+  - 출시 전(M6)에 실제 ID로 바꿉니다
+
 ## M1 튜닝 (URL 파라미터)
 플레이하며 감속과 튕김 횟수를 조정하기 위한 파라미터입니다. 예: `?speed=2400&decay=0.4&min=600&n=3`
 
@@ -67,7 +85,9 @@ src/
   i18n/            # 다국어: t() · 언어 감지 · 언어별 글꼴, locales/ 에 7개 언어 문자열
   audio/           # WebAudio 합성 효과음 · 배경 음악, 모바일 오디오 잠금 해제
   platform.ts      # 웹 / 앱 구분 (웹은 닭다리 제한 없음)
-  ads.ts           # 보상형 광고 자리표시자 (M5에서 AdMob)
+  ads.ts           # 보상형 광고: 앱은 AdMob, 웹은 자리표시자
+  adIds.ts         # AdMob 광고 단위 ID (환경변수, 없으면 테스트 ID)
+  native.ts        # 앱 전용: 상태바, 백그라운드 소리 정지, Android 뒤로 가기
   tuning.ts        # URL 튜닝 파라미터
 tests/             # Vitest 단위 테스트
 ```

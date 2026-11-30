@@ -20,6 +20,7 @@ export const zhHans: Messages = {
   'game.empty.sub': "鸡妈妈要吃点东西才能飞。",
   'game.empty.ad': "看广告 · +3",
   'game.empty.wait': "或等待 · {time} 后恢复 1 个",
+  'game.empty.adFailed': '广告加载失败，请稍后再试。',
   'game.newGimmick': "新机关",
   'game.gotIt': "知道了！",
   'game.paused': "已暂停",
