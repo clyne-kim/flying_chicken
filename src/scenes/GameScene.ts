@@ -5,6 +5,8 @@ import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
   FIXED_DT,
   createFlight,
+  previewBouncesFor,
+  previewDropAt,
   previewPath,
   starBounces,
   step,
@@ -15,7 +17,7 @@ import {
 import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
 import { formatCountdown } from '../meta/drumsticks';
-import { starsForBounces, type Stars } from '../meta/progress';
+import { isCleared, starsForBounces, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
@@ -148,12 +150,19 @@ export class GameScene extends Phaser.Scene {
 
     this.resetHen();
     const g = this.stage.newGimmick;
+    const drop = previewDropAt(this.stage.id);
     if (g && !store.progress.seenIntros.includes(g)) this.showIntro(g);
+    else if (drop !== null && !isCleared(store.progress, this.stage.id)) this.showPreviewDrop(drop);
     else this.showGoal();
   }
 
   private bounceLimit(): number {
     return this.tuning.bounceOverride ?? this.stage.bounceLimit;
+  }
+
+  /** 점선 미리보기 튕김 수 (GDD 5.2: 스테이지 구간별로 3 → 2 → 1) */
+  private previewBounces(): number {
+    return this.tuning.previewOverride ?? previewBouncesFor(this.stage.id);
   }
 
   private restartStage(): void {
@@ -253,11 +262,12 @@ export class GameScene extends Phaser.Scene {
     if (this.tuning.active) {
       const p = this.tuning.params;
       const n = this.tuning.bounceOverride;
+      const pv = this.tuning.previewOverride;
       label(
         this,
         GAME_WIDTH / 2,
         GAME_HEIGHT - 26,
-        `speed ${p.launchSpeed} · decay ${p.decay} · min ${p.minSpeed}${n === null ? '' : ` · n ${n}`}`,
+        `speed ${p.launchSpeed} · decay ${p.decay} · min ${p.minSpeed}${n === null ? '' : ` · n ${n}`}${pv === null ? '' : ` · preview ${pv}`}`,
         { size: 18, bold: false, color: t.css.muted },
       );
     }
@@ -419,6 +429,65 @@ export class GameScene extends Phaser.Scene {
     this.introLayer = this.add.container(0, 0, parts).setDepth(20);
   }
 
+  /**
+   * 점선 미리보기가 줄어드는 스테이지(11, 21)에 처음 들어오면 안내 카드 (GDD 5.2).
+   * 클리어하기 전까지는 들어올 때마다 보여준다.
+   */
+  private showPreviewDrop(bounces: number): void {
+    this.phase = 'intro';
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const parts: Phaser.GameObjects.GameObject[] = [scrim(this, GAME_WIDTH, GAME_HEIGHT)];
+    const card = this.add.graphics();
+    drawCard(card, cx, cy, 600, 560);
+    parts.push(card);
+    parts.push(label(this, cx, cy - 214, tr('game.previewDrop.tag'), { size: 24, color: palette().css.muted, maxWidth: 540 }));
+
+    // 그림: 지그재그 점선 + 보이는 튕김 번호 (그 뒤는 흐린 꼬리)
+    const art = this.add.graphics();
+    const ay = cy - 110;
+    const xs = [cx - 210, cx - 105, cx, cx + 105, cx + 210];
+    const pts = xs.map((x, i) => vec(x, ay + (i % 2 === 0 ? 40 : -40)));
+    for (let s = 0; s < pts.length - 1; s++) {
+      const a = pts[s]!;
+      const b = pts[s + 1]!;
+      const alpha = s < bounces ? 1 : 0.15;
+      const count = Math.floor(length(sub(b, a)) / DOT_SPACING);
+      for (let i = 0; i <= count; i++) {
+        const k = i / count;
+        art.fillStyle(COLORS.aimPath, s === bounces ? alpha * 2 * (1 - k) : alpha);
+        art.fillCircle(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 6);
+      }
+    }
+    parts.push(art);
+    for (let i = 0; i < bounces; i++) {
+      const p = pts[i + 1]!;
+      art.fillStyle(COLORS.aimPath).fillCircle(p.x, p.y, 20);
+      art.lineStyle(4, COLORS.ink).strokeCircle(p.x, p.y, 20);
+      parts.push(label(this, p.x, p.y, String(i + 1), { size: 22, color: CSS.ink }));
+    }
+
+    parts.push(label(this, cx, cy + 10, tr('game.previewDrop.title'), { size: 44, maxWidth: 540 }));
+    parts.push(fitWidth(label(this, cx, cy + 104, tn('game.previewDrop.text', bounces), { size: 26, bold: false }).setLineSpacing(8), 540));
+    const ok = button(this, {
+      x: cx,
+      y: cy + 214,
+      w: 300,
+      h: 84,
+      text: tr('game.gotIt'),
+      primary: true,
+      onTap: () => {
+        this.introLayer?.destroy();
+        this.introLayer = null;
+        this.phase = 'ready';
+        this.updateEmptyCard();
+        this.showGoal();
+      },
+    });
+    parts.push(ok.root);
+    this.introLayer = this.add.container(0, 0, parts).setDepth(20);
+  }
+
   private showPause(): void {
     if (this.pauseLayer || this.phase === 'hatching') return;
     this.paused = true;
@@ -494,7 +563,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.aimDir = toFinger;
     this.henFace.setRotation(Math.atan2(toFinger.y, toFinger.x));
-    const path = previewPath(this.world, this.stage.launch, toFinger, this.bounceLimit());
+    const path = previewPath(this.world, this.stage.launch, toFinger, this.bounceLimit(), this.previewBounces());
     this.drawAim(finger, path);
   }
 
