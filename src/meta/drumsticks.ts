@@ -2,15 +2,16 @@
  * 닭다리 재화 (GDD 6.1). 시간은 모두 ms 타임스탬프로 받는다 (테스트에서 시계를 주입하기 위함).
  *
  * - 발사 1회에 1개 소모
- * - 5분마다 1개 충전, 5개 이상이면 충전이 멈춤
- * - 최초 클리어 보상 +1 (5개를 넘을 수 있음)
- * - 0개일 때만 광고 시청 → 3개
+ * - 3분마다 1개 충전, 10개 이상이면 충전이 멈춤
+ * - 최초 지급 10개
+ * - 최초 클리어 보상 +1 (10개를 넘을 수 있음)
+ * - 0개일 때만 광고 시청 → 10개
  */
 export const DRUMSTICK = {
-  max: 5,
-  intervalMs: 5 * 60_000,
-  start: 3,
-  adReward: 3,
+  max: 10,
+  intervalMs: 3 * 60_000,
+  start: 10,
+  adReward: 10,
   clearReward: 1,
 } as const;
 
@@ -57,7 +58,7 @@ export const grant = (s: DrumstickState, amount: number, now: number): Drumstick
 
 export const canWatchAd = (s: DrumstickState, now: number): boolean => settle(s, now).count === 0;
 
-/** 광고 시청 보상. 0개일 때만 가능, 시청 후 3개 */
+/** 광고 시청 보상. 0개일 때만 가능, 시청 후 10개 */
 export const rewardAd = (s: DrumstickState, now: number): DrumstickState | null =>
   canWatchAd(s, now) ? grant(settle(s, now), DRUMSTICK.adReward, now) : null;
 

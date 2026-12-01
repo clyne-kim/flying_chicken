@@ -17,7 +17,7 @@ export const zhHans: Messages = {
   'game.bounces': "弹跳",
   'game.empty.title': "鸡腿用完了！",
   'game.empty.sub': "鸡妈妈要吃点东西才能飞。",
-  'game.empty.ad': "看广告 · +3",
+  'game.empty.ad': "看广告 · +10",
   'game.empty.wait': "或等待 · {time} 后恢复 1 个",
   'game.empty.adFailed': '广告加载失败，请稍后再试。',
   'game.newGimmick': "新机关",

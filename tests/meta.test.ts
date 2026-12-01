@@ -26,52 +26,52 @@ const MIN = 60_000;
 const I = DRUMSTICK.intervalMs;
 
 describe('drumsticks (GDD 6.1)', () => {
-  it('starts with 3', () => {
-    expect(initialDrumsticks(0).count).toBe(3);
+  it('starts with 10', () => {
+    expect(initialDrumsticks(0).count).toBe(10);
   });
 
-  it('recharges 1 every 5 minutes up to 5', () => {
-    const s = initialDrumsticks(0);
-    expect(settle(s, 5 * MIN - 1).count).toBe(3);
-    expect(settle(s, 5 * MIN).count).toBe(4);
-    expect(settle(s, 10 * MIN).count).toBe(5);
-    expect(settle(s, 60 * MIN).count).toBe(5);
+  it('recharges 1 every 3 minutes up to 10', () => {
+    const s = { count: 7, timerStart: 0 };
+    expect(settle(s, 3 * MIN - 1).count).toBe(7);
+    expect(settle(s, 3 * MIN).count).toBe(8);
+    expect(settle(s, 9 * MIN).count).toBe(10);
+    expect(settle(s, 60 * MIN).count).toBe(10);
   });
 
   it('keeps the partial interval when recharging', () => {
-    const s = settle(initialDrumsticks(0), 7 * MIN);
-    expect(s.count).toBe(4);
-    expect(msToNext(s, 7 * MIN)).toBe(3 * MIN);
+    const s = settle({ count: 7, timerStart: 0 }, 4 * MIN);
+    expect(s.count).toBe(8);
+    expect(msToNext(s, 4 * MIN)).toBe(2 * MIN);
   });
 
   it('stops the timer at the cap and restarts it on the first launch', () => {
-    const full = settle(initialDrumsticks(0), 30 * MIN);
+    const full = initialDrumsticks(0);
     expect(msToNext(full, 30 * MIN)).toBeNull();
     const after = consume(full, 40 * MIN)!;
-    expect(after.count).toBe(4);
+    expect(after.count).toBe(9);
     expect(msToNext(after, 40 * MIN)).toBe(I);
   });
 
   it('cannot launch at 0', () => {
     let s = initialDrumsticks(0);
-    for (let i = 0; i < 3; i++) s = consume(s, 0)!;
+    for (let i = 0; i < 10; i++) s = consume(s, 0)!;
     expect(s.count).toBe(0);
     expect(consume(s, 0)).toBeNull();
   });
 
   it('clear reward can go over the cap', () => {
-    const full = settle(initialDrumsticks(0), 30 * MIN);
-    expect(grant(full, 1, 30 * MIN).count).toBe(6);
+    const full = initialDrumsticks(0);
+    expect(grant(full, 1, 30 * MIN).count).toBe(11);
     // 상한 이상이면 충전하지 않는다
-    expect(settle(grant(full, 1, 30 * MIN), 90 * MIN).count).toBe(6);
+    expect(settle(grant(full, 1, 30 * MIN), 90 * MIN).count).toBe(11);
   });
 
-  it('ad is only available at 0 and gives 3', () => {
+  it('ad is only available at 0 and gives 10', () => {
     let s = initialDrumsticks(0);
     expect(canWatchAd(s, 0)).toBe(false);
     expect(rewardAd(s, 0)).toBeNull();
-    for (let i = 0; i < 3; i++) s = consume(s, 0)!;
-    expect(rewardAd(s, 1000)!.count).toBe(3);
+    for (let i = 0; i < 10; i++) s = consume(s, 0)!;
+    expect(rewardAd(s, 1000)!.count).toBe(10);
   });
 
   it('survives the device clock going backwards', () => {
@@ -145,7 +145,7 @@ describe('save', () => {
     const d = loadSave(s, 5);
     expect(d.progress.best).toEqual({ 1: 3 });
     expect(d.progress.seenIntros).toEqual(['fox']);
-    expect(d.drumsticks.count).toBe(3);
+    expect(d.drumsticks.count).toBe(10);
   });
 
   it('drops stars, progress and drumsticks from the old (shot-based stars) format but keeps settings', () => {

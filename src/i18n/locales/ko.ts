@@ -17,7 +17,7 @@ export const ko: Messages = {
   'game.bounces': "튕김",
   'game.empty.title': "닭다리가 없어요!",
   'game.empty.sub': "엄마닭이 날려면 간식이 필요해요.",
-  'game.empty.ad': "광고 보기 · +3",
+  'game.empty.ad': "광고 보기 · +10",
   'game.empty.wait': "또는 {time} 후 1개 충전",
   'game.empty.adFailed': '광고를 불러오지 못했어요. 잠시 후 다시 해 주세요.',
   'game.newGimmick': "새 기믹",
