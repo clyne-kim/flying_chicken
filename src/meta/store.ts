@@ -1,6 +1,7 @@
 import type { GimmickId } from '../core/stage';
 import { USES_DRUMSTICKS } from '../platform';
 import { DRUMSTICK, consume, grant, msToNext, rewardAd, settle } from './drumsticks';
+import { msToNextPathItem, rewardPathItemAd, settlePathItems, usePathItem } from './pathItem';
 import { markIntroSeen, recordClear, type ClearResult, type Progress, type Stars } from './progress';
 import { loadSave, resetSave, writeSave, type KeyValueStore, type SaveData, type Settings } from './save';
 
@@ -73,6 +74,34 @@ export const store = {
     const next = rewardAd(data.drumsticks, now);
     if (!next) return false;
     commit({ ...data, drumsticks: next });
+    return true;
+  },
+
+  /** 경로보기 아이템 수 (충전 반영, GDD 4.3.1) */
+  pathItems(now = Date.now()): number {
+    return settlePathItems(data.pathItems, now).count;
+  },
+
+  /** 다음 경로보기 충전까지 남은 ms. 상한이면 null */
+  msToNextPathItem(now = Date.now()): number | null {
+    return msToNextPathItem(data.pathItems, now);
+  },
+
+  /** 경로보기 1개 사용. 웹 버전은 아이템이 없으므로 false */
+  usePathItem(now = Date.now()): boolean {
+    if (!USES_DRUMSTICKS) return false;
+    const next = usePathItem(data.pathItems, now);
+    if (!next) return false;
+    commit({ ...data, pathItems: next });
+    return true;
+  },
+
+  /** 경로보기 광고 보상 (0개일 때만) */
+  rewardPathItemAd(now = Date.now()): boolean {
+    if (!USES_DRUMSTICKS) return false;
+    const next = rewardPathItemAd(data.pathItems, now);
+    if (!next) return false;
+    commit({ ...data, pathItems: next });
     return true;
   },
 

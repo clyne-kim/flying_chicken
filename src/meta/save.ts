@@ -1,5 +1,7 @@
 import type { GimmickId } from '../core/stage';
 import { DRUMSTICK, initialDrumsticks, type DrumstickState } from './drumsticks';
+import { initialPathItems, type PathItemState } from './pathItem';
+import { isRechargeState } from './recharge';
 import { emptyProgress, type Progress, type Stars } from './progress';
 
 /** 로컬 저장 데이터 (GDD 9: 진행 상황 로컬 저장). 테마는 theme.ts가 따로 저장한다 */
@@ -20,6 +22,8 @@ export const SAVE_VERSION = 2;
 export interface SaveData {
   readonly v: typeof SAVE_VERSION;
   readonly drumsticks: DrumstickState;
+  /** 경로보기 아이템 (GDD 4.3.1). 버전 2 도중에 추가: 없으면 가득 찬 상태로 시작 */
+  readonly pathItems: PathItemState;
   readonly progress: Progress;
   readonly settings: Settings;
 }
@@ -35,6 +39,7 @@ export interface KeyValueStore {
 export const defaultSave = (now: number): SaveData => ({
   v: SAVE_VERSION,
   drumsticks: initialDrumsticks(now),
+  pathItems: initialPathItems(now),
   progress: emptyProgress(),
   settings: { sound: true, music: true, vibration: true },
 });
@@ -70,6 +75,10 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
       ? { count: Math.floor(ds.count), timerStart: ds.timerStart }
       : base.drumsticks;
 
+  const pathItems: PathItemState = isRechargeState(d.pathItems)
+    ? { count: Math.floor(d.pathItems.count), timerStart: d.pathItems.timerStart }
+    : base.pathItems;
+
   const pr = d.progress as Record<string, unknown> | undefined;
   const best: Record<number, Stars> = {};
   if (pr && typeof pr.best === 'object' && pr.best !== null) {
@@ -82,7 +91,7 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
     ? (pr.seenIntros as unknown[]).filter((g): g is GimmickId => typeof g === 'string' && GIMMICKS.includes(g))
     : [];
 
-  return { v: SAVE_VERSION, drumsticks, progress: { best, seenIntros }, settings };
+  return { v: SAVE_VERSION, drumsticks, pathItems, progress: { best, seenIntros }, settings };
 };
 
 export const loadSave = (store: KeyValueStore | null, now: number): SaveData => {
@@ -101,7 +110,7 @@ export const writeSave = (store: KeyValueStore | null, data: SaveData): void => 
   }
 };
 
-/** 진행 초기화 (설정 화면). 닭다리도 처음 상태로 */
+/** 진행 초기화 (설정 화면). 닭다리 · 경로보기도 처음 상태로 */
 export const resetSave = (data: SaveData, now: number): SaveData => ({
   ...defaultSave(now),
   settings: data.settings,

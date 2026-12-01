@@ -17,6 +17,7 @@ import {
 import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
 import { formatCountdown } from '../meta/drumsticks';
+import { PATH_ITEM, pathItemUseful, previewWithItem, shouldSuggestPathItem } from '../meta/pathItem';
 import { isCleared, starsForBounces, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
@@ -52,6 +53,10 @@ type Phase = 'intro' | 'ready' | 'aiming' | 'flying' | 'hatching';
 
 export interface GameData {
   readonly stageId: number;
+  /** 경로보기 아이템을 이번 판에 쓰고 있는지 (다시하기 · 설정 왕복에도 유지, GDD 4.3.1) */
+  readonly pathItem?: boolean;
+  /** 연속 실패 수 (경로보기 제안용) */
+  readonly failStreak?: number;
 }
 
 /** 인게임: 조준 · 점선 미리보기 · 비행 · 기믹 · 닭다리 소모 · 클리어 연출 */
@@ -68,6 +73,18 @@ export class GameScene extends Phaser.Scene {
   private broken: number[] = [];
 
   private aimDir: Vec2 | null = null;
+
+  /** 경로보기 아이템 사용 중 (이 스테이지 한 판 동안, GDD 4.3.1) */
+  private pathActive = false;
+  /** 이 판의 연속 실패 수. 제안을 보여주면 0으로 돌아간다 */
+  private failStreak = 0;
+  private pathBtn: Phaser.GameObjects.Container | null = null;
+  private pathBtnKey = '';
+  private pathCard: Phaser.GameObjects.Container | null = null;
+  private pathCardTimer: Phaser.GameObjects.Text | null = null;
+  /** 카드를 만들 때의 보유 수 (광고 카드가 떠 있는 동안 충전되면 다시 그림) */
+  private pathCardCount = 0;
+  private pathCardRebuild: (() => void) | null = null;
 
   private stageLayer!: Phaser.GameObjects.Graphics;
   /** 울타리만 따로 그린다 (부서지고 복원될 때 이 층만 다시 그림) */
@@ -102,6 +119,8 @@ export class GameScene extends Phaser.Scene {
   init(data: Partial<GameData>): void {
     const id = data.stageId ?? 1;
     this.stage = STAGES.find((s) => s.id === id) ?? STAGES[0]!;
+    this.pathActive = data.pathItem === true;
+    this.failStreak = data.failStreak ?? 0;
   }
 
   create(): void {
@@ -118,6 +137,11 @@ export class GameScene extends Phaser.Scene {
     this.chip = null;
     this.emptyCard = null;
     this.emptyTimer = null;
+    this.pathBtn = null;
+    this.pathBtnKey = '';
+    this.pathCard = null;
+    this.pathCardTimer = null;
+    this.pathCardRebuild = null;
     this.pauseLayer = null;
     this.introLayer = null;
     this.hatchSkip = null;
@@ -176,13 +200,36 @@ export class GameScene extends Phaser.Scene {
     return this.tuning.bounceOverride ?? this.stage.bounceLimit;
   }
 
-  /** 점선 미리보기 튕김 수 (GDD 5.2: 스테이지 구간별로 3 → 2 → 1) */
-  private previewBounces(): number {
+  /** 기본 점선 미리보기 튕김 수 (GDD 5.2: 스테이지 구간별로 3 → 2 → 1) */
+  private basePreview(): number {
     return this.tuning.previewOverride ?? previewBouncesFor(this.stage.id);
   }
 
+  /** 지금 점선 미리보기 튕김 수 (경로보기 아이템을 쓰면 3, GDD 4.3.1) */
+  private previewBounces(): number {
+    return previewWithItem(this.basePreview(), this.pathActive);
+  }
+
+  /** 경로보기를 쓸 수 있는 판인지: 앱이고, 기본 미리보기가 3보다 짧을 때만 (1~10스테이지는 효과가 없어 숨김) */
+  private pathUsable(): boolean {
+    return USES_DRUMSTICKS && pathItemUseful(this.basePreview());
+  }
+
+  /** 다시 시작해도 이어지는 이번 판 상태 */
+  private carry(): GameData {
+    return { stageId: this.stage.id, pathItem: this.pathActive, failStreak: this.failStreak };
+  }
+
+  /**
+   * 테마 · 언어가 바뀌면 restartActiveScenes가 처음 시작할 때의 data로 장면을 다시 시작한다.
+   * 이미 쓴 경로보기가 사라지지 않게, 판 상태가 바뀔 때마다 그 data도 맞춰 둔다
+   */
+  private syncCarry(): void {
+    this.sys.settings.data = this.carry();
+  }
+
   private restartStage(): void {
-    this.scene.restart({ stageId: this.stage.id } satisfies GameData);
+    this.scene.restart(this.carry());
   }
 
   private resetHen(): void {
@@ -277,6 +324,12 @@ export class GameScene extends Phaser.Scene {
     this.tierGfx = this.add.graphics();
     this.shownTier = null;
     label(this, GAME_WIDTH / 2, ARENA.y + ARENA.h + 92, tr('game.bounces'), { size: 22, maxWidth: 400 });
+
+    if (this.pathUsable()) {
+      this.pathBtn = this.add.container(70, ARENA.y + ARENA.h + 60).setDepth(7);
+      this.pinEdge(this.pathBtn, 'left', 70);
+      this.refreshPathButton();
+    }
 
     if (this.tuning.active) {
       const p = this.tuning.params;
@@ -392,13 +445,190 @@ export class GameScene extends Phaser.Scene {
     if (this.emptyTimer) fitWidth(this.emptyTimer.setText(ms === null ? '' : tr('game.empty.wait', { time: formatCountdown(ms) })), 560);
   }
 
+  // ---------------------------------------------------------------- path view item (GDD 4.3.1)
+
+  /** 왼쪽 아래 경로보기 버튼: 보유 수 배지, 사용 중이면 주황 */
+  private refreshPathButton(): void {
+    const root = this.pathBtn;
+    if (!root) return;
+    const n = store.pathItems();
+    const key = `${this.pathActive}|${n}`;
+    if (key === this.pathBtnKey) return;
+    this.pathBtnKey = key;
+    root.removeAll(true);
+    const t = palette();
+    const btn = button(this, {
+      x: 0,
+      y: 0,
+      w: 84,
+      h: 84,
+      primary: this.pathActive,
+      icon: icons.path,
+      ariaLabel: tr('path.name'),
+      onTap: () => {
+        if (this.pathActive) this.toast(tr('path.on'), ARENA.y + 160);
+        else if (this.phase === 'ready') this.showPathCard(false);
+      },
+    });
+    root.add(btn.root);
+    // 배지: 사용 중이면 체크, 아니면 보유 수
+    const badge = this.add.graphics();
+    const bx = 34;
+    const by = -34;
+    badge.fillStyle(this.pathActive ? COLORS.gold : n === 0 ? t.off : COLORS.accent).fillCircle(bx, by, 18);
+    badge.lineStyle(4, t.edge).strokeCircle(bx, by, 18);
+    root.add(badge);
+    if (this.pathActive) {
+      badge.lineStyle(5, COLORS.ink).beginPath();
+      badge.moveTo(bx - 8, by).lineTo(bx - 2, by + 7).lineTo(bx + 9, by - 7).strokePath();
+    } else {
+      root.add(label(this, bx, by, String(n), { size: 22, color: CSS.ink }));
+    }
+  }
+
+  /** 연속으로 실패하면 경로보기를 제안한다. 닫을 수 있고, 연속 실패 한 구간에 한 번만 (기획 원칙 2) */
+  private maybeSuggestPath(): void {
+    if (this.pathActive || !this.pathUsable() || this.phase !== 'ready') return;
+    if (!shouldSuggestPathItem(this.failStreak)) return;
+    // 닭다리 0개면 닭다리 광고 카드가 떠 있으므로 제안하지 않는다 (다음 실패 때 다시 확인)
+    if (!store.canLaunch()) return;
+    this.failStreak = 0;
+    this.showPathCard(true);
+  }
+
+  /**
+   * 경로보기 사용 카드. 보유하고 있으면 [사용하기], 없으면 [광고 보고 사용] + 충전 타이머.
+   * suggest: 연속 실패로 띄운 제안이면 제목을 바꾼다
+   */
+  private showPathCard(suggest: boolean): void {
+    if (this.pathCard || this.pathActive) return;
+    this.cancelAim();
+    this.paused = true;
+    const close = () => {
+      this.pathCard?.destroy();
+      this.pathCard = null;
+      this.pathCardTimer = null;
+      this.pathCardRebuild = null;
+      this.pauseClose = null;
+      this.paused = false;
+    };
+    this.pauseClose = close;
+    this.buildPathCard(suggest, close);
+  }
+
+  private buildPathCard(suggest: boolean, close: () => void): void {
+    this.pathCard?.destroy();
+    const t = palette();
+    const n = store.pathItems();
+    this.pathCardCount = n;
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const parts: Phaser.GameObjects.GameObject[] = [scrim(this)];
+    const card = this.add.graphics();
+    drawCard(card, cx, cy, 600, 680);
+    parts.push(card);
+
+    // 그림: 지그재그 점선과 튕김 번호 1~3
+    const art = this.add.graphics();
+    const ay = cy - 230;
+    const xs = [cx - 180, cx - 60, cx + 60, cx + 180];
+    const pts = xs.map((x, i) => vec(x, ay + (i % 2 === 0 ? 34 : -34)));
+    for (let s = 0; s < pts.length - 1; s++) {
+      const a = pts[s]!;
+      const b = pts[s + 1]!;
+      const count = Math.floor(length(sub(b, a)) / DOT_SPACING);
+      for (let i = 0; i <= count; i++) {
+        const k = i / count;
+        art.fillStyle(COLORS.aimPath, SEGMENT_ALPHA[s]!).fillCircle(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 6);
+      }
+    }
+    parts.push(art);
+    for (let i = 0; i < PATH_ITEM.preview; i++) {
+      const p = pts[i + 1]!;
+      art.fillStyle(COLORS.aimPath).fillCircle(p.x, p.y, 20);
+      art.lineStyle(4, COLORS.ink).strokeCircle(p.x, p.y, 20);
+      parts.push(label(this, p.x, p.y, String(i + 1), { size: 22, color: CSS.ink }));
+    }
+
+    parts.push(fitWidth(label(this, cx, cy - 120, tr(suggest ? 'path.suggest' : 'path.title'), { size: 38 }).setLineSpacing(6), 540));
+    parts.push(fitWidth(label(this, cx, cy - 30, tr('path.text', { n: PATH_ITEM.preview }), { size: 26, bold: false }).setLineSpacing(8), 540));
+    parts.push(label(this, cx, cy + 54, tr('path.left', { n, max: PATH_ITEM.max }), { size: 24, color: t.css.muted, maxWidth: 540 }));
+
+    const activate = () => {
+      close();
+      this.pathActive = true;
+      this.failStreak = 0;
+      this.syncCarry();
+      this.refreshPathButton();
+      this.toast(tr('path.on'), ARENA.y + 160);
+    };
+    const later = button(this, { x: cx, y: cy + 270, w: 300, h: 72, text: tr('path.later'), size: 28, onTap: close });
+    if (n > 0) {
+      const use = button(this, {
+        x: cx,
+        y: cy + 150,
+        w: 440,
+        h: 88,
+        text: tr('path.use'),
+        primary: true,
+        size: 34,
+        onTap: () => {
+          if (store.usePathItem()) activate();
+        },
+      });
+      parts.push(use.root);
+      this.pathCardTimer = null;
+    } else {
+      preloadRewardedAd();
+      const ad = button(this, {
+        x: cx,
+        y: cy + 150,
+        w: 440,
+        h: 88,
+        text: tr('path.ad'),
+        primary: true,
+        size: 32,
+        onTap: () => {
+          ad.setEnabled(false);
+          later.setEnabled(false);
+          void showRewardedAd().then((res) => {
+            ad.setEnabled(true);
+            later.setEnabled(true);
+            if (res === 'rewarded' && store.rewardPathItemAd() && store.usePathItem()) activate();
+            else if (res === 'failed') this.toast(tr('game.empty.adFailed'));
+          });
+        },
+      });
+      parts.push(ad.root);
+      this.pathCardTimer = label(this, cx, cy + 214, '', { size: 22, color: t.css.muted });
+      parts.push(this.pathCardTimer);
+    }
+    parts.push(later.root);
+    this.pathCard = this.add.container(0, 0, parts).setDepth(25);
+    this.refreshPathTimer();
+    // 다시 그릴 때 쓰도록 기억
+    this.pathCardRebuild = () => this.buildPathCard(suggest, close);
+  }
+
+  private refreshPathTimer(): void {
+    if (!this.pathCardTimer) return;
+    const ms = store.msToNextPathItem();
+    fitWidth(this.pathCardTimer.setText(ms === null ? '' : tr('path.wait', { time: formatCountdown(ms) })), 540);
+  }
+
+  /** 카드가 떠 있는 동안: 타이머 갱신, 0개에서 충전되면 [사용하기] 카드로 다시 그림 */
+  private refreshPathCard(): void {
+    this.refreshPathTimer();
+    if (store.pathItems() !== this.pathCardCount) this.pathCardRebuild?.();
+  }
+
   // ---------------------------------------------------------------- overlays
 
   /** 화면 위쪽에 잠깐 떴다 사라지는 안내 */
-  private toast(text: string): void {
-    const t = label(this, GAME_WIDTH / 2, ARENA.y + 70, text, { size: 26, maxWidth: 620 }).setDepth(40);
+  private toast(text: string, y = ARENA.y + 70): void {
+    const t = label(this, GAME_WIDTH / 2, y, text, { size: 26, maxWidth: 620 }).setDepth(40);
     const g = this.add.graphics().setDepth(39);
-    drawCard(g, GAME_WIDTH / 2, ARENA.y + 70, t.displayWidth + 60, 70, palette().surface, 35, 4);
+    drawCard(g, GAME_WIDTH / 2, y, t.displayWidth + 60, 70, palette().surface, 35, 4);
     this.tweens.add({ targets: [t, g], alpha: 0, delay: 2200, duration: 400, onComplete: () => { t.destroy(); g.destroy(); } });
   }
 
@@ -456,15 +686,18 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'intro';
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
+    // 경로보기 소개 줄이 들어가면 위쪽 내용을 올린다
+    const hint = this.pathUsable();
+    const up = hint ? 40 : 0;
     const parts: Phaser.GameObjects.GameObject[] = [scrim(this)];
     const card = this.add.graphics();
-    drawCard(card, cx, cy, 600, 560);
+    drawCard(card, cx, cy, 600, this.pathUsable() ? 640 : 560);
     parts.push(card);
-    parts.push(label(this, cx, cy - 214, tr('game.previewDrop.tag'), { size: 24, color: palette().css.muted, maxWidth: 540 }));
+    parts.push(label(this, cx, cy - 214 - up, tr('game.previewDrop.tag'), { size: 24, color: palette().css.muted, maxWidth: 540 }));
 
     // 그림: 지그재그 점선 + 보이는 튕김 번호 (그 뒤는 흐린 꼬리)
     const art = this.add.graphics();
-    const ay = cy - 110;
+    const ay = cy - 110 - up;
     const xs = [cx - 210, cx - 105, cx, cx + 105, cx + 210];
     const pts = xs.map((x, i) => vec(x, ay + (i % 2 === 0 ? 40 : -40)));
     for (let s = 0; s < pts.length - 1; s++) {
@@ -486,11 +719,15 @@ export class GameScene extends Phaser.Scene {
       parts.push(label(this, p.x, p.y, String(i + 1), { size: 22, color: CSS.ink }));
     }
 
-    parts.push(label(this, cx, cy + 10, tr('game.previewDrop.title'), { size: 44, maxWidth: 540 }));
-    parts.push(fitWidth(label(this, cx, cy + 104, tn('game.previewDrop.text', bounces), { size: 26, bold: false }).setLineSpacing(8), 540));
+    parts.push(label(this, cx, cy + 10 - up, tr('game.previewDrop.title'), { size: 44, maxWidth: 540 }));
+    parts.push(fitWidth(label(this, cx, cy + 104 - up, tn('game.previewDrop.text', bounces), { size: 26, bold: false }).setLineSpacing(8), 540));
+    // 경로보기 버튼 소개 (GDD 4.3.1): 막히면 쓸 수 있다는 것을 처음 짧아질 때 알려 준다
+    if (hint) {
+      parts.push(fitWidth(label(this, cx, cy + 172, tr('game.previewDrop.pathHint'), { size: 24, color: palette().css.muted }).setLineSpacing(6), 540));
+    }
     const ok = button(this, {
       x: cx,
-      y: cy + 214,
+      y: hint ? cy + 262 : cy + 214,
       w: 300,
       h: 84,
       text: tr('game.gotIt'),
@@ -536,7 +773,7 @@ export class GameScene extends Phaser.Scene {
         w: 440,
         h: 84,
         text: tr('common.settings'),
-        onTap: () => this.scene.start('Settings', { returnTo: 'Game', returnData: { stageId: this.stage.id } }),
+        onTap: () => this.scene.start('Settings', { returnTo: 'Game', returnData: this.carry() }),
       }).root,
     ];
     this.pauseLayer = this.add.container(0, 0, items).setDepth(30);
@@ -675,6 +912,8 @@ export class GameScene extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number): void {
     this.chip?.refresh();
+    if (this.pathBtn) this.refreshPathButton();
+    if (this.pathCard) this.refreshPathCard();
     if (this.emptyCard) {
       this.refreshEmptyTimer();
       if (store.canLaunch()) this.updateEmptyCard(); // 시간 충전으로 다시 발사 가능
@@ -812,7 +1051,12 @@ export class GameScene extends Phaser.Scene {
       alpha: 0,
       scale: 0.4,
       duration: 260,
-      onComplete: () => this.resetHen(),
+      onComplete: () => {
+        this.resetHen();
+        this.failStreak += 1;
+        this.maybeSuggestPath();
+        this.syncCarry();
+      },
     });
   }
 
