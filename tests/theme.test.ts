@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PALETTES, resolveTheme } from '../src/theme';
+import { AREA_TINTS, PALETTES, areaOf, resolveTheme } from '../src/theme';
 
 describe('theme', () => {
   it('follows the OS setting by default (system)', () => {
@@ -28,4 +28,22 @@ describe('theme', () => {
       expect(contrast(p.css.muted, p.css.background)).toBeGreaterThanOrEqual(4.5);
     });
   }
+
+  // 구역별 색감 (GDD 8.4): HUD 글자가 물든 바탕 · 하늘 위에서도 읽혀야 한다.
+  // 하늘은 바탕으로 옅어지는 그러데이션이지만, 가장 진한 끝(하늘색 그대로)으로 보수적으로 잰다
+  const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+  for (const p of Object.values(PALETTES)) {
+    for (const [area, tint] of Object.entries(AREA_TINTS[p.name])) {
+      it(`${p.name} ${area}: text is readable on the area background and sky`, () => {
+        for (const bg of [tint.background, tint.sky]) {
+          expect(contrast(p.css.text, hex(bg))).toBeGreaterThanOrEqual(4.5);
+          expect(contrast(p.css.muted, hex(bg))).toBeGreaterThanOrEqual(4.5);
+        }
+      });
+    }
+  }
+
+  it('areas change every 10 stages', () => {
+    expect([1, 10, 11, 20, 21, 30].map(areaOf)).toEqual(['farm', 'farm', 'barn', 'barn', 'sunset', 'sunset']);
+  });
 });

@@ -164,3 +164,39 @@ export const setThemePref = (pref: ThemePref, onChange: (p: Palette) => void): v
   applyDocument(next);
   onChange(next);
 };
+
+/** 스테이지 구역 (GDD 8.4): 1~10 농장 마당 · 11~20 헛간 · 21~30 노을 언덕 */
+export type Area = 'farm' | 'barn' | 'sunset';
+
+export const areaOf = (stageId: number): Area => (stageId <= 10 ? 'farm' : stageId <= 20 ? 'barn' : 'sunset');
+
+/**
+ * 구역별 색감 (GDD 8.4). 기본 팔레트의 바탕 · 플레이 영역 바닥을 구역 분위기로 살짝 물들인다.
+ * sky · ground는 플레이 영역 바깥 장식 (위쪽 하늘 / 아래쪽 땅)에 쓰는 색.
+ * 글자는 기본 팔레트의 css.text · css.muted 그대로 쓰므로 모든 색이 4.5:1 대비를 지켜야 한다 (theme.test.ts).
+ */
+export interface AreaTint {
+  readonly background: number;
+  readonly playfield: number;
+  /** 위쪽 하늘 (플레이 영역 위) */
+  readonly sky: number;
+  /** 아래쪽 땅 (플레이 영역 아래) */
+  readonly ground: number;
+  /** 바깥 장식 (구름 · 판자 줄 · 언덕 등) */
+  readonly accent: number;
+}
+
+export const AREA_TINTS: Record<ThemeName, Record<Area, AreaTint>> = {
+  light: {
+    farm: { background: 0xf6f5dc, playfield: 0xfdfcef, sky: 0xdcefff, ground: 0xc6e39d, accent: 0xffffff },
+    barn: { background: 0xf8e7cc, playfield: 0xfff8ec, sky: 0xf6e4c6, ground: 0xf0dca6, accent: 0xe6cfa8 },
+    sunset: { background: 0xffeadb, playfield: 0xfff7f0, sky: 0xffe2c8, ground: 0xd8e8be, accent: 0xd8cba6 },
+  },
+  dark: {
+    farm: { background: 0x1a1c16, playfield: 0x262920, sky: 0x1b2433, ground: 0x2b3f26, accent: 0xe9e2c8 },
+    barn: { background: 0x221a14, playfield: 0x2e241c, sky: 0x2a2018, ground: 0x3a3020, accent: 0x33281f },
+    sunset: { background: 0x231819, playfield: 0x302220, sky: 0x3d2232, ground: 0x2a2a22, accent: 0x34332a },
+  },
+};
+
+export const areaTint = (area: Area, p: Palette = palette()): AreaTint => AREA_TINTS[p.name][area];

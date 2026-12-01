@@ -5,7 +5,7 @@ import { STAGES } from '../stages/loadStages';
 import { audio } from '../audio/audio';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
-import { palette } from '../theme';
+import { areaOf, areaTint, palette } from '../theme';
 import { createChick, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, drawDrumstick, drawStar, label, fitWidth } from '../ui/widgets';
@@ -40,7 +40,8 @@ export class ResultScene extends Phaser.Scene {
     const r = this.result;
     const cx = GAME_WIDTH / 2;
     redrawOnResize(this);
-    this.cameras.main.setBackgroundColor(t.background);
+    // 게임 화면에서 넘어올 때 바탕색이 튀지 않게 같은 구역 색 (GDD 8.4)
+    this.cameras.main.setBackgroundColor(areaTint(areaOf(r.stageId), t).background);
     const isLast = r.stageId >= STAGES.length;
 
     // STAGE n 배지
