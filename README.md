@@ -7,6 +7,7 @@
 
 ## 문서
 - [기획서 (GDD)](docs/GDD.md)
+- [기획 원칙](docs/PRINCIPLES.md)
 
 ## 기술 스택
 Phaser 4 · TypeScript · Vite · Vitest · ESLint (모바일 배포는 Capacitor 예정)

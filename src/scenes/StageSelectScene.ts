@@ -172,7 +172,8 @@ export class StageSelectScene extends Phaser.Scene {
     const mid = cam.scrollY + GAME_HEIGHT / 2;
     const idx = Math.round((this.worldH - BOTTOM_PAD - mid) / SPACING);
     const area = tr(AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!);
-    if (this.areaText.text !== area) fitWidth(this.areaText.setText(area), 380);
+    // 닭다리 칩(앱)이 있으면 칩과 겹치지 않게 더 좁힌다
+    if (this.areaText.text !== area) fitWidth(this.areaText.setText(area), this.chip ? 240 : 380);
   }
 
   private drawNode(
