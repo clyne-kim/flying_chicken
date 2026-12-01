@@ -24,9 +24,9 @@ import { USES_DRUMSTICKS } from '../platform';
 import { STAGES } from '../stages/loadStages';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
-import { palette } from '../theme';
+import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
-import { areaOf, drawBackdrop } from '../ui/backdrop';
+import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
 import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack } from '../ui/figures';
 import { button, drawCard, drawDrumstick, drawStar, drumstickChip, fitWidth, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
 import { fitCamera, type View } from '../ui/viewport';
@@ -157,8 +157,15 @@ export class GameScene extends Phaser.Scene {
     this.edgeItems = [];
 
     // 진행 중인 판이 날아가지 않게, 창 크기가 바뀌면 다시 시작하지 않고 카메라와 가장자리 HUD만 옮긴다
-    const v = fitCamera(this, (nv) => this.placeEdges(nv));
-    this.cameras.main.setBackgroundColor(palette().background);
+    // 바깥 장식도 넓어진 화면에 맞춰 다시 그린다 (GDD 8.4)
+    const area = areaOf(this.stage.id);
+    const surround = this.add.graphics();
+    const v = fitCamera(this, (nv) => {
+      drawSurround(surround, area, this.stage.id, nv);
+      this.placeEdges(nv);
+    });
+    drawSurround(surround, area, this.stage.id, v);
+    this.cameras.main.setBackgroundColor(areaTint(area).background);
     this.tuning = readTuning();
     this.world = buildWorld(this.stage);
     this.stageLayer = this.add.graphics();
@@ -259,8 +266,9 @@ export class GameScene extends Phaser.Scene {
     this.gimmickObjects = [];
     this.cornObjects = [];
 
-    g.fillStyle(t.playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
-    drawBackdrop(g, areaOf(this.stage.id), this.stage.id);
+    const area = areaOf(this.stage.id);
+    g.fillStyle(areaTint(area, t).playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
+    drawBackdrop(g, area, this.stage.id);
     g.lineStyle(12, t.wall).strokeRect(ARENA.x - 6, ARENA.y - 6, ARENA.w + 12, ARENA.h + 12);
     this.stage.blocks.forEach((b) => {
       if (b.type !== 'fence') drawBlock(g, b);
