@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, CSS } from '../config';
+import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { audio } from '../audio/audio';
 import { DRUMSTICK, formatCountdown } from '../meta/drumsticks';
 import { store } from '../meta/store';
@@ -241,10 +241,16 @@ export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): Drumst
   };
 };
 
-/** 화면 전체를 덮는 반투명 막 (아래 장면 입력 차단) */
-export const scrim = (scene: Phaser.Scene, w: number, h: number, alpha = 0.82): Phaser.GameObjects.Rectangle =>
+/** 막의 한 변: 어떤 화면 비율에서도 보이는 영역을 다 덮는 크기 */
+const SCRIM_SIZE = 8000;
+
+/**
+ * 화면 전체를 덮는 반투명 막 (아래 장면 입력 차단).
+ * 보이는 영역보다 넉넉하게 덮어서, 떠 있는 동안 창 크기가 바뀌어도 가장자리가 비지 않게 한다
+ */
+export const scrim = (scene: Phaser.Scene, alpha = 0.82): Phaser.GameObjects.Rectangle =>
   scene.add
-    .rectangle(w / 2, h / 2, w, h, palette().background, alpha)
+    .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, SCRIM_SIZE, SCRIM_SIZE, palette().background, alpha)
     .setInteractive()
     .on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => e.stopPropagation());
 

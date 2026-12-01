@@ -71,7 +71,7 @@ npm run typecheck  # 타입 검사
 ## 구조
 ```
 src/
-  main.ts          # Phaser 게임 설정 (720×1560 세로, FIT 스케일)
+  main.ts          # Phaser 게임 설정 (720×1560 세로 설계 영역, EXPAND 스케일: 남는 화면은 늘려서 채움)
   config.ts        # 해상도, 테마와 무관한 색 (캐릭터 · 기믹, GDD 8.3)
   theme.ts         # 라이트/다크 팔레트, OS 설정 따라가기 (GDD 8.3.1)
   core/            # Phaser에 의존하지 않는 순수 로직 (테스트 대상)

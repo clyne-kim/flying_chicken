@@ -7,6 +7,7 @@ import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
 import { palette } from '../theme';
 import { createChick, createHen } from '../ui/figures';
+import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, drawDrumstick, drawStar, label, fitWidth } from '../ui/widgets';
 
 export interface ResultData {
@@ -38,6 +39,7 @@ export class ResultScene extends Phaser.Scene {
     const t = palette();
     const r = this.result;
     const cx = GAME_WIDTH / 2;
+    redrawOnResize(this);
     this.cameras.main.setBackgroundColor(t.background);
     const isLast = r.stageId >= STAGES.length;
 
