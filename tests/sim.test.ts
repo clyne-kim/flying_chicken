@@ -251,6 +251,25 @@ describe('preview matches the real flight (all stages)', () => {
   }
 });
 
+describe('full path preview (path view item, GDD 4.3.1)', () => {
+  const angles = [200, 215, 230, 245, 255, 265, 275, 285, 295, 310, 325, 340];
+
+  for (const stage of STAGES) {
+    it(`stage ${stage.id}: draws every bounce up to the real end`, () => {
+      const world = buildWorld(stage);
+      for (const deg of angles) {
+        const dir = dirFromAngle((deg * Math.PI) / 180);
+        const preview = previewPath(world, stage.launch, dir, stage.bounceLimit, Number.POSITIVE_INFINITY);
+        const { events } = runToEnd(stage, dir);
+        const last = events.at(-1)!;
+        expect(preview.end, `${deg}°`).toBe(last.kind);
+        const realBounces = events.filter((e) => e.kind === 'bounce' && !e.free).length;
+        expect(preview.bounces.length, `${deg}°`).toBe(realBounces);
+      }
+    });
+  }
+});
+
 describe('bounce event normal', () => {
   it('reports the wall normal for effects', () => {
     const stage = stageWith({ launch: vec(360, 800) });
