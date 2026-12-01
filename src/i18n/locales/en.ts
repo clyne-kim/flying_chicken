@@ -23,7 +23,7 @@ export const en = {
   'game.bounces': 'BOUNCES',
   'game.empty.title': 'Out of drumsticks!',
   'game.empty.sub': 'Mom needs a snack to fly.',
-  'game.empty.ad': 'Watch ad · +3',
+  'game.empty.ad': 'Watch ad · +10',
   'game.empty.wait': 'or wait · next one in {time}',
   'game.empty.adFailed': "Couldn't load an ad. Try again soon.",
   'game.newGimmick': 'NEW GIMMICK',

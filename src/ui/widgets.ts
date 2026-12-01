@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, CSS } from '../config';
 import { audio } from '../audio/audio';
-import { formatCountdown } from '../meta/drumsticks';
+import { DRUMSTICK, formatCountdown } from '../meta/drumsticks';
 import { store } from '../meta/store';
 import { fontFamily, t as tr } from '../i18n';
 import { palette } from '../theme';
@@ -198,7 +198,7 @@ export interface DrumstickChip {
   bump(): void;
 }
 
-/** 상단 닭다리 칩: 🍗 3/5 + 아래에 다음 충전 타이머 */
+/** 상단 닭다리 칩: 🍗 9/10 + 아래에 다음 충전 타이머 */
 export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): DrumstickChip => {
   const t = palette();
   const g = scene.add.graphics();
@@ -216,11 +216,14 @@ export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): Drumst
     if (key === last) return;
     last = key;
     const zero = n === 0;
+    count.setText(`${n}/${DRUMSTICK.max}`).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
+    // 오른쪽 끝(70)은 고정하고, 숫자가 길면 (10/10) 왼쪽으로 넓힌다
+    const left = Math.min(-66, 70 - (80 + count.width + 12));
+    count.setX(left + 80);
     g.clear();
-    g.fillStyle(zero ? t.warningFill : t.surface).fillRoundedRect(-66, -30, 136, 60, 30);
-    g.lineStyle(5, zero ? t.warning : t.edge).strokeRoundedRect(-66, -30, 136, 60, 30);
-    drawDrumstick(g, -34, 0, 44, zero);
-    count.setText(`${n}/5`).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
+    g.fillStyle(zero ? t.warningFill : t.surface).fillRoundedRect(left, -30, 70 - left, 60, 30);
+    g.lineStyle(5, zero ? t.warning : t.edge).strokeRoundedRect(left, -30, 70 - left, 60, 30);
+    drawDrumstick(g, left + 32, 0, 44, zero);
     timer.setText(ms === null ? '' : tr('chip.next', { time: formatCountdown(ms) }));
   };
   refresh();

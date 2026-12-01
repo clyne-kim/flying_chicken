@@ -17,7 +17,7 @@ export const es: Messages = {
   'game.bounces': "REBOTES",
   'game.empty.title': "¡Sin muslitos!",
   'game.empty.sub': "Mamá gallina necesita un bocado para volar.",
-  'game.empty.ad': "Ver anuncio · +3",
+  'game.empty.ad': "Ver anuncio · +10",
   'game.empty.wait': "o espera · el siguiente en {time}",
   'game.empty.adFailed': 'No se pudo cargar el anuncio. Inténtalo pronto.',
   'game.newGimmick': "NUEVO OBSTÁCULO",
