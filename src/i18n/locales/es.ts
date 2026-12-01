@@ -12,7 +12,6 @@ export const es: Messages = {
   'select.area.barn': "El granero",
   'select.area.sunset': "Colina del atardecer",
   'select.play': "JUGAR",
-  'select.new': "NUEVO",
   'game.stage': "Nivel {n}",
   'game.shots': "Tiros {n}",
   'game.bounces': "REBOTES",

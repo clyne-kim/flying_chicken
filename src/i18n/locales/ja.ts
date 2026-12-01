@@ -12,7 +12,6 @@ export const ja: Messages = {
   'select.area.barn': "納屋",
   'select.area.sunset': "夕焼けの丘",
   'select.play': "プレイ",
-  'select.new': "NEW",
   'game.stage': "ステージ {n}",
   'game.shots': "発射 {n}回",
   'game.bounces': "バウンド",

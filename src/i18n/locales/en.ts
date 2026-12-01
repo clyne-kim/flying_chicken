@@ -17,7 +17,6 @@ export const en = {
   'select.area.barn': 'Barn',
   'select.area.sunset': 'Sunset Hill',
   'select.play': 'PLAY',
-  'select.new': 'NEW',
 
   'game.stage': 'Stage {n}',
   'game.shots': 'Shots {n}',

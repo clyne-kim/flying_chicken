@@ -4,11 +4,13 @@ import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { currentStageId, isUnlocked, totalStars, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
+import type { GimmickId } from '../core/stage';
 import { STAGES } from '../stages/loadStages';
 import { t as tr } from '../i18n';
 import { onBack } from '../native';
 import { palette } from '../theme';
-import { font, button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth } from '../ui/widgets';
+import { createGimmickIcon } from '../ui/figures';
+import { button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth } from '../ui/widgets';
 
 /** 위로 올라가는 세로 경로 맵 (GDD 7.1, 8.4, 8.5) */
 const TOP_BAR = 190;
@@ -92,7 +94,7 @@ export class StageSelectScene extends Phaser.Scene {
       const p = nodePos(s.id, this.worldH);
       const stars = progress.best[s.id];
       const unlocked = isUnlocked(progress, s.id);
-      this.drawNode(s.id, p.x, p.y, stars, unlocked && s.id === current && stars === undefined, s.newGimmick !== null);
+      this.drawNode(s.id, p.x, p.y, stars, unlocked && s.id === current && stars === undefined, s.newGimmick, unlocked);
       if (unlocked) nodes.push({ id: s.id, ...p });
     }
 
@@ -179,7 +181,8 @@ export class StageSelectScene extends Phaser.Scene {
     y: number,
     stars: Stars | undefined,
     current: boolean,
-    isNew: boolean,
+    gimmick: GimmickId | null,
+    unlocked: boolean,
   ): void {
     const t = palette();
     const g = this.add.graphics();
@@ -220,18 +223,29 @@ export class StageSelectScene extends Phaser.Scene {
       g.lineStyle(6, lc).beginPath().arc(x, y - 6, 13, Math.PI, 0).strokePath();
       g.fillStyle(lc).fillRoundedRect(x - 19, y - 6, 38, 28, 6);
     }
-    if (isNew) {
-      const tag = this.add
-        .text(x + NODE_R - 6, y - NODE_R + 2, tr('select.new'), {
-          fontFamily: font(),
-          fontSize: '20px',
-          fontStyle: 'bold',
-          color: '#FFF4E0',
-          backgroundColor: '#6B4423',
-          padding: { x: 8, y: 3 },
-        })
-        .setOrigin(0.5);
-      tag.setDepth(2);
+    if (gimmick) this.drawGimmickBadge(x + NODE_R - 2, y - NODE_R + 2, gimmick, stars !== undefined, unlocked);
+  }
+
+  /**
+   * 새 기믹 표시: 처음 등장하는 기믹 그림을 노드 오른쪽 위에 붙인다.
+   * 아직 안 깼으면 통통 튀며 반짝이고, 깬 뒤에는 작게 멈춰 있다. 잠긴 스테이지는 흐리게
+   */
+  private drawGimmickBadge(x: number, y: number, gimmick: GimmickId, cleared: boolean, unlocked: boolean): void {
+    const fresh = !cleared;
+    const r = fresh ? 30 : 24;
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    if (fresh && unlocked) {
+      const glow = this.add.circle(0, 0, r + 10, COLORS.gold, 0.45);
+      this.tweens.add({ targets: glow, alpha: 0.1, scale: 1.25, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      parts.push(glow);
+    }
+    parts.push(this.add.circle(0, 3, r, COLORS.ink));
+    parts.push(this.add.circle(0, 0, r, 0xfff4e0).setStrokeStyle(4, COLORS.ink));
+    parts.push(createGimmickIcon(this, 0, 0, gimmick, r * 1.45));
+    const badge = this.add.container(x, y, parts).setDepth(2);
+    if (!unlocked) badge.setAlpha(0.5);
+    else if (fresh) {
+      this.tweens.add({ targets: badge, y: y - 7, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     }
   }
 }

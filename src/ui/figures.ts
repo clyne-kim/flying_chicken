@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, CSS } from '../config';
-import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type Curve } from '../core/stage';
+import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
 import { palette } from '../theme';
 import { font } from './widgets';
 
@@ -159,4 +159,34 @@ export const drawEggCrack = (g: Phaser.GameObjects.Graphics, level: number): voi
   g.clear();
   g.lineStyle(4, COLORS.ink).strokePoints(zig.slice(0, upto));
   if (level >= 3) g.lineStyle(3, COLORS.ink).strokePoints([V(w * 0.1, -12), V(w * 0.05, -26), V(w * 0.25, -32)]);
+};
+
+/**
+ * 기믹 아이콘 (스테이지 선택 화면의 새 기믹 표시). 인게임 그림을 줄여 쓰고,
+ * 지름 size 안에 들어가게 맞춘다
+ */
+export const createGimmickIcon = (scene: Phaser.Scene, x: number, y: number, g: GimmickId, size: number): Phaser.GameObjects.Container => {
+  let fig: Phaser.GameObjects.GameObject;
+  let extent: number;
+  switch (g) {
+    case 'fox':
+      fig = createFox(scene, 0, FOX_RADIUS * 0.25);
+      extent = FOX_RADIUS * 2.6;
+      break;
+    case 'corn':
+      fig = createCorn(scene, 0, 0, false);
+      extent = CORN_RADIUS * 2.4;
+      break;
+    case 'portal':
+      fig = createPortal(scene, 0, 0, '');
+      extent = PORTAL_RADIUS * 2.4;
+      break;
+    default: {
+      const gr = scene.add.graphics();
+      drawBlock(gr, { x: -26, y: -16, w: 52, h: 32, type: g });
+      fig = gr;
+      extent = 56;
+    }
+  }
+  return scene.add.container(x, y, [fig]).setScale(size / extent);
 };
