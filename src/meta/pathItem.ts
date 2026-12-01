@@ -1,7 +1,8 @@
 import { consumeWith, grantWith, msToNextWith, settleWith, type RechargeState } from './recharge';
 
 /**
- * 경로보기 아이템 (GDD 4.3.1). 쓰면 그 스테이지 한 판 동안 점선이 튕김 3번까지 보인다.
+ * 경로보기 아이템 (GDD 4.3.1). 쓰면 그 스테이지 한 판 동안 점선이 경로 끝까지 보인다
+ * (알에 닿거나 엄마닭이 사라지는 곳까지).
  *
  * - 보유 상한 3개, 1시간마다 1개 충전 (닭다리와 별도 타이머)
  * - 최초 지급 3개 (가득)
@@ -13,8 +14,8 @@ export const PATH_ITEM = {
   intervalMs: 60 * 60_000,
   start: 3,
   adReward: 1,
-  /** 아이템을 쓰면 보이는 점선 튕김 수 (미리보기 렌더는 3까지만 지원) */
-  preview: 3,
+  /** 기본 미리보기가 이 값 이상인 구간(1~10스테이지)에서는 버튼을 숨긴다 (튜토리얼 구간, ★3 해법이 이미 다 보임) */
+  hideFromPreview: 3,
   /** 연속 실패 몇 번째에 제안할지 */
   suggestAfterFails: 3,
 } as const;
@@ -34,12 +35,12 @@ export const usePathItem = (s: PathItemState, now: number): PathItemState | null
 export const rewardPathItemAd = (s: PathItemState, now: number): PathItemState | null =>
   settlePathItems(s, now).count === 0 ? grantWith(PATH_ITEM, s, PATH_ITEM.adReward, now) : null;
 
-/** 아이템이 쓸모 있는 스테이지인지: 기본 미리보기가 이미 3번이면 효과가 없다 */
-export const pathItemUseful = (basePreview: number): boolean => basePreview < PATH_ITEM.preview;
+/** 아이템 버튼을 보여줄 스테이지인지: 기본 미리보기가 3번보다 짧은 구간(11~)만 */
+export const pathItemUseful = (basePreview: number): boolean => basePreview < PATH_ITEM.hideFromPreview;
 
-/** 아이템 적용 후의 점선 튕김 수 */
+/** 아이템 적용 후의 점선 튕김 수. 쓰면 Infinity = 경로 끝까지 */
 export const previewWithItem = (basePreview: number, active: boolean): number =>
-  active ? Math.max(basePreview, PATH_ITEM.preview) : basePreview;
+  active ? Number.POSITIVE_INFINITY : basePreview;
 
 /** 연속 실패 수가 제안할 때가 되었는지 */
 export const shouldSuggestPathItem = (failStreak: number): boolean => failStreak >= PATH_ITEM.suggestAfterFails;

@@ -350,11 +350,13 @@ export const previewDropAt = (stageId: number): number | null => {
 /** 마지막으로 보여준 튕김 뒤에 흐리게 이어지는 꼬리 길이 */
 export const PREVIEW_TAIL = 160;
 const FAR = 100_000;
-const MAX_PREVIEW_EVENTS = 24;
+/** 경로보기 아이템으로 끝까지 그릴 때도 충분하게: 튕김 7 + 옥수수 + 트램펄린 12 + 포탈 · 울타리 */
+const MAX_PREVIEW_EVENTS = 48;
 
 /**
  * 조준 점선 미리보기 경로. 실제 비행과 같은 moveBy()로 계산한다.
  * N을 쓰는 튕김 previewBounces번까지 보여주고 (트램펄린 튕김은 세지 않음), 그 뒤는 짧은 꼬리만 그린다.
+ * previewBounces가 Infinity면 알에 닿거나 사라질 때까지 끝까지 그린다 (경로보기 아이템, GDD 4.3.1).
  * 그 전에 알에 닿거나 사라지면 거기서 끝난다.
  * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우)은 모두 반영된다 (GDD 4.2.1-1).
  */

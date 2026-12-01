@@ -39,6 +39,9 @@ import type { ResultData } from './ResultScene';
 const CANCEL_RADIUS = 80;
 const DOT_SPACING = 28;
 const SEGMENT_ALPHA = [1, 0.72, 0.48, 0.3];
+/** 경로보기 아이템으로 끝까지 그릴 때: 천천히 흐려지고 이 값 아래로는 내려가지 않는다 */
+const FULL_PATH_FADE = 0.08;
+const FULL_PATH_MIN_ALPHA = 0.5;
 
 /** 새 기믹 소개 팝업 문구 (GDD 7.1) */
 const gimmickInfo = (g: GimmickId) => ({
@@ -163,11 +166,6 @@ export class GameScene extends Phaser.Scene {
     this.drawStage();
     this.egg = createEgg(this, this.stage.egg.x, this.stage.egg.y);
     this.previewGfx = this.add.graphics().setDepth(5);
-    for (let i = 0; i < 3; i++) {
-      this.bounceLabels.push(
-        label(this, 0, 0, String(i + 1), { size: 22, color: CSS.ink }).setDepth(6).setVisible(false),
-      );
-    }
     const hen = createHen(this);
     this.hen = hen.root.setDepth(4);
     this.henFace = hen.face;
@@ -528,10 +526,10 @@ export class GameScene extends Phaser.Scene {
     drawCard(card, cx, cy, 600, 680);
     parts.push(card);
 
-    // 그림: 지그재그 점선과 튕김 번호 1~3
+    // 그림: 끝까지 이어지는 지그재그 점선, 모든 튕김 번호, 끝에 알 도착 표시
     const art = this.add.graphics();
     const ay = cy - 230;
-    const xs = [cx - 180, cx - 60, cx + 60, cx + 180];
+    const xs = [cx - 220, cx - 110, cx, cx + 110, cx + 220];
     const pts = xs.map((x, i) => vec(x, ay + (i % 2 === 0 ? 34 : -34)));
     for (let s = 0; s < pts.length - 1; s++) {
       const a = pts[s]!;
@@ -539,19 +537,21 @@ export class GameScene extends Phaser.Scene {
       const count = Math.floor(length(sub(b, a)) / DOT_SPACING);
       for (let i = 0; i <= count; i++) {
         const k = i / count;
-        art.fillStyle(COLORS.aimPath, SEGMENT_ALPHA[s]!).fillCircle(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 6);
+        art.fillStyle(COLORS.aimPath, Math.max(FULL_PATH_MIN_ALPHA, 1 - s * FULL_PATH_FADE)).fillCircle(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, 6);
       }
     }
     parts.push(art);
-    for (let i = 0; i < PATH_ITEM.preview; i++) {
-      const p = pts[i + 1]!;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p = pts[i]!;
       art.fillStyle(COLORS.aimPath).fillCircle(p.x, p.y, 20);
       art.lineStyle(4, COLORS.ink).strokeCircle(p.x, p.y, 20);
-      parts.push(label(this, p.x, p.y, String(i + 1), { size: 22, color: CSS.ink }));
+      parts.push(label(this, p.x, p.y, String(i), { size: 22, color: CSS.ink }));
     }
+    const end = pts.at(-1)!;
+    art.lineStyle(6, COLORS.gold).strokeCircle(end.x, end.y, 22);
 
     parts.push(fitWidth(label(this, cx, cy - 120, tr(suggest ? 'path.suggest' : 'path.title'), { size: 38 }).setLineSpacing(6), 540));
-    parts.push(fitWidth(label(this, cx, cy - 30, tr('path.text', { n: PATH_ITEM.preview }), { size: 26, bold: false }).setLineSpacing(8), 540));
+    parts.push(fitWidth(label(this, cx, cy - 30, tr('path.text'), { size: 26, bold: false }).setLineSpacing(8), 540));
     parts.push(label(this, cx, cy + 54, tr('path.left', { n, max: PATH_ITEM.max }), { size: 24, color: t.css.muted, maxWidth: 540 }));
 
     const activate = () => {
@@ -846,6 +846,14 @@ export class GameScene extends Phaser.Scene {
     this.updateHud(this.bounceLimit());
   }
 
+  private bounceLabel(i: number): Phaser.GameObjects.Text {
+    while (this.bounceLabels.length <= i) {
+      const n = this.bounceLabels.length + 1;
+      this.bounceLabels.push(label(this, 0, 0, String(n), { size: 22, color: CSS.ink }).setDepth(6).setVisible(false));
+    }
+    return this.bounceLabels[i]!;
+  }
+
   private drawAim(finger: Vec2, path: PreviewPath | null): void {
     const g = this.previewGfx;
     const t = palette();
@@ -875,7 +883,9 @@ export class GameScene extends Phaser.Scene {
         const a = leg[s]!;
         const b = leg[s + 1]!;
         const isTail = path.end === 'tail' && legIndex === path.legs.length - 1 && s === leg.length - 2;
-        const baseAlpha = SEGMENT_ALPHA[Math.min(bouncesSoFar, SEGMENT_ALPHA.length - 1)]!;
+        const baseAlpha = this.pathActive
+          ? Math.max(FULL_PATH_MIN_ALPHA, 1 - bouncesSoFar * FULL_PATH_FADE)
+          : SEGMENT_ALPHA[Math.min(bouncesSoFar, SEGMENT_ALPHA.length - 1)]!;
         const count = Math.floor(length(sub(b, a)) / DOT_SPACING);
         for (let i = 0; i <= count; i++) {
           const k = count === 0 ? 0 : i / count;
@@ -886,10 +896,11 @@ export class GameScene extends Phaser.Scene {
       }
     });
 
-    path.bounces.slice(0, 3).forEach((p, i) => {
+    // 튕김 번호 (경로보기 아이템을 쓰면 끝까지라 최대 N + 옥수수 개수만큼, 필요할 때 만든다)
+    path.bounces.forEach((p, i) => {
       g.fillStyle(COLORS.aimPath).fillCircle(p.x, p.y, 20);
       g.lineStyle(4, COLORS.ink).strokeCircle(p.x, p.y, 20);
-      this.bounceLabels[i]?.setPosition(p.x, p.y).setVisible(true);
+      this.bounceLabel(i).setPosition(p.x, p.y).setVisible(true);
     });
 
     // 트램펄린 튕김: 번호 없이 스프링 색 링 (N을 쓰지 않음)

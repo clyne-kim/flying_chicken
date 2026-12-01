@@ -43,14 +43,14 @@ describe('path view item (GDD 4.3.1)', () => {
     expect(msToNextPathItem(after, 10 * 60_000)).toBe(50 * 60_000);
   });
 
-  it('is only useful where the base preview is shorter than 3', () => {
+  it('shows the button only where the base preview is shorter than 3, and reveals the whole path', () => {
     expect(pathItemUseful(3)).toBe(false);
     expect(pathItemUseful(2)).toBe(true);
     expect(pathItemUseful(1)).toBe(true);
-    expect(previewWithItem(1, true)).toBe(3);
-    expect(previewWithItem(2, true)).toBe(3);
+    expect(previewWithItem(1, true)).toBe(Number.POSITIVE_INFINITY);
+    expect(previewWithItem(2, true)).toBe(Number.POSITIVE_INFINITY);
     expect(previewWithItem(1, false)).toBe(1);
-    expect(previewWithItem(3, true)).toBe(PATH_ITEM.preview);
+    expect(PATH_ITEM.hideFromPreview).toBe(3);
   });
 
   it('suggests after 3 consecutive fails', () => {
