@@ -1,3 +1,5 @@
+import { consumeWith, grantWith, msToNextWith, settleWith, type RechargeState } from './recharge';
+
 /**
  * 닭다리 재화 (GDD 6.1). 시간은 모두 ms 타임스탬프로 받는다 (테스트에서 시계를 주입하기 위함).
  *
@@ -15,46 +17,21 @@ export const DRUMSTICK = {
   clearReward: 1,
 } as const;
 
-export interface DrumstickState {
-  readonly count: number;
-  /** 지금 진행 중인 충전 구간이 시작된 시각. 상한 이상이면 의미 없음 */
-  readonly timerStart: number;
-}
+export type DrumstickState = RechargeState;
 
 export const initialDrumsticks = (now: number): DrumstickState => ({ count: DRUMSTICK.start, timerStart: now });
 
 /** 지난 시간만큼 충전을 반영한다 */
-export const settle = (s: DrumstickState, now: number): DrumstickState => {
-  if (s.count >= DRUMSTICK.max) return s.timerStart === now ? s : { count: s.count, timerStart: now };
-  // 기기 시계가 뒤로 간 경우: 그 시점부터 다시 센다
-  if (now < s.timerStart) return { count: s.count, timerStart: now };
-  const gained = Math.floor((now - s.timerStart) / DRUMSTICK.intervalMs);
-  if (gained === 0) return s;
-  const count = Math.min(DRUMSTICK.max, s.count + gained);
-  return { count, timerStart: count >= DRUMSTICK.max ? now : s.timerStart + gained * DRUMSTICK.intervalMs };
-};
+export const settle = (s: DrumstickState, now: number): DrumstickState => settleWith(DRUMSTICK, s, now);
 
 /** 다음 1개 충전까지 남은 ms. 상한 이상이면 null */
-export const msToNext = (s: DrumstickState, now: number): number | null => {
-  const t = settle(s, now);
-  if (t.count >= DRUMSTICK.max) return null;
-  return DRUMSTICK.intervalMs - (now - t.timerStart);
-};
+export const msToNext = (s: DrumstickState, now: number): number | null => msToNextWith(DRUMSTICK, s, now);
 
 /** 발사 1회. 닭다리가 없으면 null */
-export const consume = (s: DrumstickState, now: number): DrumstickState | null => {
-  const t = settle(s, now);
-  if (t.count <= 0) return null;
-  // 상한에서 줄어드는 순간부터 충전 타이머가 돈다
-  return { count: t.count - 1, timerStart: t.count >= DRUMSTICK.max ? now : t.timerStart };
-};
+export const consume = (s: DrumstickState, now: number): DrumstickState | null => consumeWith(DRUMSTICK, s, now);
 
 /** 보상 지급 (최초 클리어 등). 상한을 넘을 수 있다 */
-export const grant = (s: DrumstickState, amount: number, now: number): DrumstickState => {
-  const t = settle(s, now);
-  const count = t.count + amount;
-  return { count, timerStart: count >= DRUMSTICK.max ? now : t.timerStart };
-};
+export const grant = (s: DrumstickState, amount: number, now: number): DrumstickState => grantWith(DRUMSTICK, s, amount, now);
 
 export const canWatchAd = (s: DrumstickState, now: number): boolean => settle(s, now).count === 0;
 

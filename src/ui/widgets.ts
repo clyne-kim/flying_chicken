@@ -268,7 +268,7 @@ export const scrim = (scene: Phaser.Scene, alpha = 0.82): Phaser.GameObjects.Rec
     .setInteractive()
     .on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => e.stopPropagation());
 
-/** 아이콘: 일시정지, 뒤로, 톱니, 다시하기, 재생 */
+/** 아이콘: 일시정지, 뒤로, 톱니, 다시하기, 재생, 경로보기 */
 export const icons = {
   pause: (g: Phaser.GameObjects.Graphics, c: number) => {
     g.fillStyle(c).fillRoundedRect(-11, -14, 8, 28, 3).fillRoundedRect(3, -14, 8, 28, 3);
@@ -291,5 +291,21 @@ export const icons = {
   },
   play: (g: Phaser.GameObjects.Graphics, c: number) => {
     g.fillStyle(c).fillTriangle(-8, -13, -8, 13, 13, 0);
+  },
+  /** 경로보기: 튕기는 점선 */
+  path: (g: Phaser.GameObjects.Graphics, c: number) => {
+    const pts = [
+      [-22, 12],
+      [-8, -12],
+      [6, 12],
+      [20, -12],
+    ] as const;
+    g.fillStyle(c);
+    for (let s = 0; s < pts.length - 1; s++) {
+      const [ax, ay] = pts[s]!;
+      const [bx, by] = pts[s + 1]!;
+      for (let i = 0; i < 4; i++) g.fillCircle(ax + ((bx - ax) * i) / 4, ay + ((by - ay) * i) / 4, 3.5);
+    }
+    g.fillCircle(20, -12, 6);
   },
 };
