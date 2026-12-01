@@ -12,7 +12,6 @@ export const ko: Messages = {
   'select.area.barn': "헛간",
   'select.area.sunset': "노을 언덕",
   'select.play': "플레이",
-  'select.new': "새",
   'game.stage': "스테이지 {n}",
   'game.shots': "발사 {n}회",
   'game.bounces': "튕김",

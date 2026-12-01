@@ -12,7 +12,6 @@ export const ptBR: Messages = {
   'select.area.barn': "Celeiro",
   'select.area.sunset': "Colina do pôr do sol",
   'select.play': "JOGAR",
-  'select.new': "NOVO",
   'game.stage': "Fase {n}",
   'game.shots': "Tiros {n}",
   'game.bounces': "QUICADAS",

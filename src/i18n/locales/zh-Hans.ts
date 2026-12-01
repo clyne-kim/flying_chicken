@@ -12,7 +12,6 @@ export const zhHans: Messages = {
   'select.area.barn': "谷仓",
   'select.area.sunset': "夕阳山丘",
   'select.play': "开始",
-  'select.new': "新",
   'game.stage': "第 {n} 关",
   'game.shots': "发射 {n} 次",
   'game.bounces': "弹跳",
