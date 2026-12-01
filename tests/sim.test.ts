@@ -3,6 +3,8 @@ import {
   createFlight,
   dirFromAngle,
   moveBy,
+  previewBouncesFor,
+  previewDropAt,
   previewPath,
   step,
   DEFAULT_PARAMS,
@@ -108,6 +110,28 @@ describe('gimmicks', () => {
     const { flight } = runToEnd(stage, vec(1, 0));
     expect(flight.status).toBe('vanished');
     expect(flight.freeBounces).toBe(MAX_FREE_BOUNCES);
+  });
+
+  it('preview stops after the given number of bounces (GDD 5.2)', () => {
+    const stage = stageWith({
+      bounceLimit: 3,
+      blocks: [{ x: 600, y: 190, w: 90, h: 1180, type: 'trampoline' }],
+      launch: vec(300, 800),
+    });
+    for (const n of [1, 2, 3]) {
+      const p = previewPath(buildWorld(stage), stage.launch, vec(1, 0), 3, n);
+      expect(p.bounces).toHaveLength(n);
+      expect(p.end).toBe('tail');
+    }
+  });
+
+  it('preview bounces shrink by stage band: 1~10 → 3, 11~20 → 2, 21~ → 1', () => {
+    expect([1, 10, 11, 20, 21, 30, 99].map(previewBouncesFor)).toEqual([3, 3, 2, 2, 1, 1, 1]);
+    expect(previewDropAt(1)).toBeNull();
+    expect(previewDropAt(10)).toBeNull();
+    expect(previewDropAt(11)).toBe(2);
+    expect(previewDropAt(21)).toBe(1);
+    expect(previewDropAt(22)).toBeNull();
   });
 
   it('preview skips trampoline bounces when counting to 3', () => {

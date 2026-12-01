@@ -315,7 +315,7 @@ export const step = (
 export interface PreviewPath {
   /** 이어진 꺾은선 구간들. 포탈을 지나면 새 구간이 시작된다 */
   readonly legs: Vec2[][];
-  /** N을 쓰는 튕김 지점 (최대 3개) */
+  /** N을 쓰는 튕김 지점 (최대 previewBounces개) */
   readonly bounces: Vec2[];
   /** 트램펄린 튕김 지점 (N을 쓰지 않음, 번호 없이 표시) */
   readonly freeBounces: Vec2[];
@@ -323,8 +323,30 @@ export interface PreviewPath {
   readonly endPoint: Vec2;
 }
 
-/** 미리보기에서 보여줄 튕김 수 (GDD 3.1) */
+/** 미리보기에서 보여줄 튕김 수의 최댓값 (GDD 3.1, 7.3) */
 export const PREVIEW_BOUNCES = 3;
+
+/**
+ * 스테이지 구간별 점선 미리보기 튕김 수 (GDD 5.2).
+ * 1~10: 3번, 11~20: 2번, 21~: 1번. 뒤로 갈수록 경로를 직접 예측하게 한다.
+ */
+export const PREVIEW_STEPS: readonly { readonly fromStage: number; readonly bounces: number }[] = [
+  { fromStage: 1, bounces: 3 },
+  { fromStage: 11, bounces: 2 },
+  { fromStage: 21, bounces: 1 },
+];
+
+export const previewBouncesFor = (stageId: number): number => {
+  let n = PREVIEW_STEPS[0]!.bounces;
+  for (const s of PREVIEW_STEPS) if (stageId >= s.fromStage) n = s.bounces;
+  return n;
+};
+
+/** 미리보기 튕김 수가 줄어드는 첫 스테이지면 줄어든 값, 아니면 null (안내 카드용) */
+export const previewDropAt = (stageId: number): number | null => {
+  const i = PREVIEW_STEPS.findIndex((s) => s.fromStage === stageId);
+  return i > 0 ? PREVIEW_STEPS[i]!.bounces : null;
+};
 /** 마지막으로 보여준 튕김 뒤에 흐리게 이어지는 꼬리 길이 */
 export const PREVIEW_TAIL = 160;
 const FAR = 100_000;
@@ -332,7 +354,7 @@ const MAX_PREVIEW_EVENTS = 24;
 
 /**
  * 조준 점선 미리보기 경로. 실제 비행과 같은 moveBy()로 계산한다.
- * N을 쓰는 튕김 3번까지 보여주고 (트램펄린 튕김은 세지 않음), 그 뒤는 짧은 꼬리만 그린다.
+ * N을 쓰는 튕김 previewBounces번까지 보여주고 (트램펄린 튕김은 세지 않음), 그 뒤는 짧은 꼬리만 그린다.
  * 그 전에 알에 닿거나 사라지면 거기서 끝난다.
  * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우)은 모두 반영된다 (GDD 4.2.1-1).
  */
@@ -341,6 +363,7 @@ export const previewPath = (
   origin: Vec2,
   direction: Vec2,
   bounceLimit: number,
+  previewBounces: number = PREVIEW_BOUNCES,
 ): PreviewPath => {
   let flight = createFlight(origin, direction, bounceLimit, DEFAULT_PARAMS);
   const legs: Vec2[][] = [[origin]];
@@ -349,7 +372,7 @@ export const previewPath = (
   const leg = () => legs[legs.length - 1]!;
 
   for (let n = 0; n < MAX_PREVIEW_EVENTS; n++) {
-    const isTail = bounces.length >= PREVIEW_BOUNCES;
+    const isTail = bounces.length >= previewBounces;
     const res = moveBy(flight, world, isTail ? PREVIEW_TAIL : FAR, true);
     flight = res.flight;
     if (res.events.length === 0) {
