@@ -151,6 +151,20 @@ export const button = (scene: Phaser.Scene, o: ButtonOpts): Button => {
   };
 };
 
+/**
+ * 컨테이너와 그 안의 모든 자식을 화면에 고정한다 (카메라 스크롤 무시).
+ * Container.setScrollFactor(x, y, true)는 Phaser 내부 SetAll이 hasOwnProperty로 거르기 때문에
+ * 기본값(프로토타입)인 자식에는 적용되지 않는다. 입력 판정은 자식 자신의 scrollFactor를 쓰므로 직접 넣어 준다
+ */
+export const pinToScreen = <T extends Phaser.GameObjects.Container>(root: T): T => {
+  const pin = (o: Phaser.GameObjects.GameObject) => {
+    (o as unknown as Phaser.GameObjects.Components.ScrollFactor).setScrollFactor?.(0);
+    if (o instanceof Phaser.GameObjects.Container) o.list.forEach(pin);
+  };
+  pin(root);
+  return root;
+};
+
 /** 5각 별. fill이 null이면 꺼진 별 */
 export const drawStar = (g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, on: boolean): void => {
   const pts: Phaser.Math.Vector2[] = [];

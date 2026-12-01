@@ -11,7 +11,7 @@ import { onBack } from '../native';
 import { palette } from '../theme';
 import { createGimmickIcon } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
-import { button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth } from '../ui/widgets';
+import { button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth, pinToScreen } from '../ui/widgets';
 
 /** 위로 올라가는 세로 경로 맵 (GDD 7.1, 8.4, 8.5) */
 const TOP_BAR = 190;
@@ -110,10 +110,10 @@ export class StageSelectScene extends Phaser.Scene {
     const sw = v.width;
     bar.fillStyle(t.background).fillRect(0, 0, sw, TOP_BAR);
     bar.fillStyle(t.wall).fillRect(0, TOP_BAR - 8, sw, 8);
-    button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.back, ariaLabel: tr('common.back'), onTap: () => this.scene.start('Title') })
-      // 자식(터치 영역)까지 고정해야 스크롤된 상태에서도 눌린다
-      .root.setScrollFactor(0, 0, true)
-      .setDepth(11);
+    // 자식(터치 영역)까지 고정해야 스크롤된 상태에서도 눌린다
+    pinToScreen(
+      button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.back, ariaLabel: tr('common.back'), onTap: () => this.scene.start('Title') }).root,
+    ).setDepth(11);
     this.areaText = label(this, sw / 2, 78, '', { size: 36 }).setScrollFactor(0).setDepth(11);
     const starLine = this.add.graphics().setScrollFactor(0).setDepth(11);
     const st = label(this, sw / 2 + 18, 130, `${totalStars(progress)} / ${count * 3}`, { size: 26, color: t.css.muted })
@@ -122,7 +122,7 @@ export class StageSelectScene extends Phaser.Scene {
     drawStar(starLine, sw / 2 - st.width / 2 - 8, 130, 15, true);
     if (USES_DRUMSTICKS) {
       this.chip = drumstickChip(this, sw - 104, 84);
-      this.chip.root.setScrollFactor(0, 0, true).setDepth(11);
+      pinToScreen(this.chip.root).setDepth(11);
     } else {
       this.chip = null;
     }
