@@ -4,6 +4,7 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { LATIN_FONT, t } from '../i18n';
 import { palette } from '../theme';
 import { createEgg, createHen } from '../ui/figures';
+import { redrawOnResize } from '../ui/viewport';
 import { button, icons, label } from '../ui/widgets';
 
 /** 타이틀 (GDD 7.1): 아무 곳이나 탭하면 시작. 닭다리 보유량은 표시하지 않는다 */
@@ -15,16 +16,21 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     audio.setTrack('menu');
     const th = palette();
+    const v = redrawOnResize(this);
     const cx = GAME_WIDTH / 2;
     this.cameras.main.setBackgroundColor(th.background);
 
-    // 풀밭과 울타리
+    // 풀밭과 울타리: 화면이 넓거나 길면 가장자리까지 이어 그린다
     const g = this.add.graphics();
     g.fillStyle(th.grassPatch).fillCircle(80, 980, 150).fillCircle(660, 700, 130);
-    g.fillStyle(th.grass).fillRect(0, GAME_HEIGHT - 300, GAME_WIDTH, 300);
+    if (v.left < -120) g.fillCircle(v.left + 60, 560, 120);
+    if (v.right > GAME_WIDTH + 120) g.fillCircle(v.right - 50, 1080, 140);
+    g.fillStyle(th.grass).fillRect(v.left, GAME_HEIGHT - 300, v.width, v.bottom - (GAME_HEIGHT - 300));
     g.fillStyle(th.wall);
-    for (let x = 30; x < GAME_WIDTH; x += 110) g.fillRoundedRect(x, GAME_HEIGHT - 370, 22, 110, 8);
-    g.fillRect(0, GAME_HEIGHT - 345, GAME_WIDTH, 16).fillRect(0, GAME_HEIGHT - 300, GAME_WIDTH, 16);
+    // 기둥 간격은 설계 영역 기준(x=30에서 110씩)을 양쪽으로 넓힌다
+    const first = 30 - Math.ceil((30 - v.left) / 110) * 110;
+    for (let x = first; x < v.right; x += 110) g.fillRoundedRect(x, GAME_HEIGHT - 370, 22, 110, 8);
+    g.fillRect(v.left, GAME_HEIGHT - 345, v.width, 16).fillRect(v.left, GAME_HEIGHT - 300, v.width, 16);
 
     // 제목
     // 로고는 모든 언어에서 영어 그대로 (브랜드)
@@ -47,7 +53,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 800, yoyo: true, repeat: -1 });
 
     button(this, {
-      x: GAME_WIDTH - 70,
+      x: v.right - 70,
       y: 96,
       w: 84,
       h: 84,

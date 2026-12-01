@@ -24,8 +24,9 @@ void loadFontsFor(locale()).then(() => {
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
     backgroundColor: palette().background,
+    // 720×1560은 늘 다 보이는 설계 영역. 화면이 더 넓거나 길면 남는 쪽으로 늘린다 (ui/viewport.ts)
     scale: {
-      mode: Phaser.Scale.FIT,
+      mode: Phaser.Scale.EXPAND,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
     input: {

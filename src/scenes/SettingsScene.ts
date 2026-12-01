@@ -17,6 +17,7 @@ import { loadFontsFor, loadNativeNameFonts } from '../i18n/fonts';
 import { store } from '../meta/store';
 import { onBack } from '../native';
 import { palette, readThemePref, setThemePref, type ThemePref } from '../theme';
+import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, icons, label, scrim } from '../ui/widgets';
 
 export interface SettingsData {
@@ -47,6 +48,7 @@ export class SettingsScene extends Phaser.Scene {
 
   create(): void {
     const t = palette();
+    const v = redrawOnResize(this);
     const cx = GAME_WIDTH / 2;
     this.cameras.main.setBackgroundColor(t.background);
 
@@ -61,7 +63,7 @@ export class SettingsScene extends Phaser.Scene {
     const goBack = () => this.scene.start(this.back.returnTo, this.back.returnData ?? {});
     onBack(this, () => (this.langLayer ? this.closeLanguages() : goBack()));
     button(this, {
-      x: 70,
+      x: v.left + 70,
       y: 96,
       w: 84,
       h: 84,
@@ -178,7 +180,7 @@ export class SettingsScene extends Phaser.Scene {
     const current = readLangPref();
     const device = NATIVE_NAMES[detectLocale(navigator.languages ?? [navigator.language])];
     const parts: Phaser.GameObjects.GameObject[] = [
-      scrim(this, GAME_WIDTH, GAME_HEIGHT).on('pointerup', () => this.closeLanguages()),
+      scrim(this).on('pointerup', () => this.closeLanguages()),
       card,
       label(this, cx, top + 70, tr('settings.language'), { size: 40, maxWidth: 520 }),
     ];

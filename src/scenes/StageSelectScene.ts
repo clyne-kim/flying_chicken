@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { COLORS, CSS, GAME_WIDTH } from '../config';
 import { currentStageId, isUnlocked, totalStars, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_DRUMSTICKS } from '../platform';
@@ -10,6 +10,7 @@ import { t as tr } from '../i18n';
 import { onBack } from '../native';
 import { palette } from '../theme';
 import { createGimmickIcon } from '../ui/figures';
+import { redrawOnResize } from '../ui/viewport';
 import { button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth } from '../ui/widgets';
 
 /** 위로 올라가는 세로 경로 맵 (GDD 7.1, 8.4, 8.5) */
@@ -56,15 +57,20 @@ export class StageSelectScene extends Phaser.Scene {
     onBack(this, () => this.scene.start('Title'));
     const current = currentStageId(progress, count);
     this.worldH = TOP_BAR + BOTTOM_PAD + (count - 1) * SPACING + 260;
+    // 가로는 설계 영역 가운데에 고정, 세로는 아래에서 직접 스크롤한다 (카메라 bounds는 쓰지 않음: 넓은 화면에서 왼쪽으로 붙어 버림)
+    const v = redrawOnResize(this);
     const cam = this.cameras.main;
     cam.setBackgroundColor(t.background);
-    cam.setBounds(0, 0, GAME_WIDTH, this.worldH);
+    const maxScroll = Math.max(0, this.worldH - v.height);
+    const clampScroll = (y: number) => Phaser.Math.Clamp(y, 0, maxScroll);
 
-    // 풀 무더기 · 흙길
+    // 풀 무더기 · 흙길. 화면이 넓으면 바깥쪽에도 풀을 깐다
     const bg = this.add.graphics();
+    const wide = v.left < -100;
     for (let i = 0; i < count; i += 2) {
       const p = nodePos(i + 1, this.worldH);
       bg.fillStyle(t.grassPatch).fillCircle(p.x > 360 ? 90 : 640, p.y - 60, 110);
+      if (wide) bg.fillCircle(p.x > 360 ? v.right - 70 : v.left + 70, p.y + 40, 100);
     }
     const pts = STAGES.map((s) => {
       const p = nodePos(s.id, this.worldH);
@@ -100,19 +106,21 @@ export class StageSelectScene extends Phaser.Scene {
 
     // 상단 바 (고정)
     const bar = this.add.graphics().setScrollFactor(0).setDepth(10);
-    bar.fillStyle(t.background).fillRect(0, 0, GAME_WIDTH, TOP_BAR);
-    bar.fillStyle(t.wall).fillRect(0, TOP_BAR - 8, GAME_WIDTH, 8);
+    // 상단 바는 스크롤과 무관하게 화면 좌표로 그린다 (0 ~ 화면 폭)
+    const sw = v.width;
+    bar.fillStyle(t.background).fillRect(0, 0, sw, TOP_BAR);
+    bar.fillStyle(t.wall).fillRect(0, TOP_BAR - 8, sw, 8);
     button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.back, ariaLabel: tr('common.back'), onTap: () => this.scene.start('Title') })
       .root.setScrollFactor(0)
       .setDepth(11);
-    this.areaText = label(this, GAME_WIDTH / 2, 78, '', { size: 36 }).setScrollFactor(0).setDepth(11);
+    this.areaText = label(this, sw / 2, 78, '', { size: 36 }).setScrollFactor(0).setDepth(11);
     const starLine = this.add.graphics().setScrollFactor(0).setDepth(11);
-    const st = label(this, GAME_WIDTH / 2 + 18, 130, `${totalStars(progress)} / ${count * 3}`, { size: 26, color: t.css.muted })
+    const st = label(this, sw / 2 + 18, 130, `${totalStars(progress)} / ${count * 3}`, { size: 26, color: t.css.muted })
       .setScrollFactor(0)
       .setDepth(11);
-    drawStar(starLine, GAME_WIDTH / 2 - st.width / 2 - 8, 130, 15, true);
+    drawStar(starLine, sw / 2 - st.width / 2 - 8, 130, 15, true);
     if (USES_DRUMSTICKS) {
-      this.chip = drumstickChip(this, GAME_WIDTH - 104, 84);
+      this.chip = drumstickChip(this, sw - 104, 84);
       this.chip.root.setScrollFactor(0).setDepth(11);
     } else {
       this.chip = null;
@@ -120,7 +128,7 @@ export class StageSelectScene extends Phaser.Scene {
 
     // 처음 위치: 지정한 스테이지(없으면 현재 스테이지)를 화면 가운데에
     const focus = nodePos(Math.min(this.focusId ?? current, count), this.worldH);
-    cam.scrollY = Phaser.Math.Clamp(focus.y - GAME_HEIGHT / 2 - 60, 0, this.worldH - GAME_HEIGHT);
+    cam.scrollY = clampScroll(focus.y - v.height / 2 - 60);
 
     // 드래그 스크롤 + 탭
     let downY = 0;
@@ -142,24 +150,24 @@ export class StageSelectScene extends Phaser.Scene {
       moved = Math.max(moved, Math.abs(p.y - downY));
       velocity = lastY - p.y;
       lastY = p.y;
-      cam.scrollY = Phaser.Math.Clamp(downScroll - (p.y - downY), 0, this.worldH - GAME_HEIGHT);
+      cam.scrollY = clampScroll(downScroll - (p.y - downY));
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (!dragging) return;
       dragging = false;
       if (moved > TAP_SLOP) return;
       if (p.y < TOP_BAR) return;
-      const wx = p.x;
+      const wx = p.x + cam.scrollX;
       const wy = p.y + cam.scrollY;
       const hit = nodes.find((n) => Phaser.Math.Distance.Between(wx, wy, n.x, n.y) <= NODE_R + 16);
       if (hit) this.scene.start('Game', { stageId: hit.id });
     });
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-      cam.scrollY = Phaser.Math.Clamp(cam.scrollY + dy, 0, this.worldH - GAME_HEIGHT);
+      cam.scrollY = clampScroll(cam.scrollY + dy);
     });
     this.events.on('update', () => {
       if (!dragging && Math.abs(velocity) > 0.5) {
-        cam.scrollY = Phaser.Math.Clamp(cam.scrollY + velocity, 0, this.worldH - GAME_HEIGHT);
+        cam.scrollY = clampScroll(cam.scrollY + velocity);
         velocity *= 0.92;
       }
     });
@@ -169,7 +177,7 @@ export class StageSelectScene extends Phaser.Scene {
     this.chip?.refresh();
     // 화면 가운데 스테이지가 속한 구역 이름
     const cam = this.cameras.main;
-    const mid = cam.scrollY + GAME_HEIGHT / 2;
+    const mid = cam.scrollY + cam.height / 2;
     const idx = Math.round((this.worldH - BOTTOM_PAD - mid) / SPACING);
     const area = tr(AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!);
     // 닭다리 칩(앱)이 있으면 칩과 겹치지 않게 더 좁힌다

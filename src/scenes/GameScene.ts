@@ -28,6 +28,7 @@ import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop } from '../ui/backdrop';
 import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack } from '../ui/figures';
 import { button, drawCard, drawDrumstick, drawStar, drumstickChip, fitWidth, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
+import { fitCamera, type View } from '../ui/viewport';
 import type { ResultData } from './ResultScene';
 
 /**
@@ -91,6 +92,8 @@ export class GameScene extends Phaser.Scene {
   private hatchSkip: (() => void) | null = null;
   /** 일시정지 창 닫기 (열려 있을 때만) */
   private pauseClose: (() => void) | null = null;
+  /** 화면 좌우 가장자리에 붙는 HUD (창 크기가 바뀌면 다시 붙인다) */
+  private edgeItems: { obj: Phaser.GameObjects.Container; side: 'left' | 'right'; inset: number }[] = [];
 
   constructor() {
     super('Game');
@@ -124,7 +127,10 @@ export class GameScene extends Phaser.Scene {
     this.aimDir = null;
     this.shots = 0;
     this.broken = [];
+    this.edgeItems = [];
 
+    // 진행 중인 판이 날아가지 않게, 창 크기가 바뀌면 다시 시작하지 않고 카메라와 가장자리 HUD만 옮긴다
+    const v = fitCamera(this, (nv) => this.placeEdges(nv));
     this.cameras.main.setBackgroundColor(palette().background);
     this.tuning = readTuning();
     this.world = buildWorld(this.stage);
@@ -142,6 +148,7 @@ export class GameScene extends Phaser.Scene {
     this.hen = hen.root.setDepth(4);
     this.henFace = hen.face;
     this.createHud();
+    this.placeEdges(v);
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
@@ -154,6 +161,15 @@ export class GameScene extends Phaser.Scene {
     if (g && !store.progress.seenIntros.includes(g)) this.showIntro(g);
     else if (drop !== null && !isCleared(store.progress, this.stage.id)) this.showPreviewDrop(drop);
     else this.showGoal();
+  }
+
+  /** HUD를 화면 가장자리에서 inset만큼 안쪽에 둔다 */
+  private pinEdge(obj: Phaser.GameObjects.Container, side: 'left' | 'right', inset: number): void {
+    this.edgeItems.push({ obj, side, inset });
+  }
+
+  private placeEdges(v: View): void {
+    for (const { obj, side, inset } of this.edgeItems) obj.setX(side === 'left' ? v.left + inset : v.right - inset);
   }
 
   private bounceLimit(): number {
@@ -231,7 +247,8 @@ export class GameScene extends Phaser.Scene {
 
   private createHud(): void {
     const t = palette();
-    button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.pause, ariaLabel: tr('common.pause'), onTap: () => this.showPause() });
+    const pause = button(this, { x: 70, y: 96, w: 84, h: 84, icon: icons.pause, ariaLabel: tr('common.pause'), onTap: () => this.showPause() });
+    this.pinEdge(pause.root, 'left', 70);
 
     const pill = this.add.graphics();
     const stageLabel = label(this, GAME_WIDTH / 2, 84, tr('game.stage', { n: this.stage.id }), { size: 34, color: '#FFF4E0', maxWidth: 300 });
@@ -242,8 +259,9 @@ export class GameScene extends Phaser.Scene {
 
     if (USES_DRUMSTICKS) {
       this.chip = drumstickChip(this, GAME_WIDTH - 104, 84);
+      this.pinEdge(this.chip.root, 'right', 104);
     } else {
-      button(this, {
+      const retry = button(this, {
         x: GAME_WIDTH - 70,
         y: 96,
         w: 84,
@@ -252,6 +270,7 @@ export class GameScene extends Phaser.Scene {
         ariaLabel: tr('common.retry'),
         onTap: () => this.restartStage(),
       });
+      this.pinEdge(retry.root, 'right', 70);
     }
 
     this.dotsGfx = this.add.graphics();
@@ -388,7 +407,7 @@ export class GameScene extends Phaser.Scene {
     const info = gimmickInfo(g);
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
-    const parts: Phaser.GameObjects.GameObject[] = [scrim(this, GAME_WIDTH, GAME_HEIGHT)];
+    const parts: Phaser.GameObjects.GameObject[] = [scrim(this)];
     const card = this.add.graphics();
     drawCard(card, cx, cy, 600, 560);
     parts.push(card);
@@ -437,7 +456,7 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'intro';
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
-    const parts: Phaser.GameObjects.GameObject[] = [scrim(this, GAME_WIDTH, GAME_HEIGHT)];
+    const parts: Phaser.GameObjects.GameObject[] = [scrim(this)];
     const card = this.add.graphics();
     drawCard(card, cx, cy, 600, 560);
     parts.push(card);
@@ -504,7 +523,7 @@ export class GameScene extends Phaser.Scene {
     };
     this.pauseClose = close;
     const items: Phaser.GameObjects.GameObject[] = [
-      scrim(this, GAME_WIDTH, GAME_HEIGHT),
+      scrim(this),
       card,
       label(this, cx, cy - 236, tr('game.paused'), { size: 48, maxWidth: 500 }),
       button(this, { x: cx, y: cy - 120, w: 440, h: 92, text: tr('game.resume'), primary: true, size: 34, onTap: close }).root,
@@ -540,17 +559,18 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (this.phase !== 'ready') return;
-    if (p.y < ARENA.y - 20) return; // 상단 HUD 영역은 조준 시작 안 함
+    // 카메라가 설계 영역 가운데로 옮겨져 있으므로 화면 좌표(p.x)가 아니라 월드 좌표로 본다
+    if (p.worldY < ARENA.y - 20) return; // 상단 HUD 영역은 조준 시작 안 함
     if (!store.canLaunch()) return; // 닭다리 0개: 광고 카드가 떠 있음
     this.phase = 'aiming';
     this.aimDir = null;
     audio.play('aim');
-    this.aimAt(vec(p.x, p.y)); // 누르는 순간부터 조준 (닭 → 손가락 방향)
+    this.aimAt(vec(p.worldX, p.worldY)); // 누르는 순간부터 조준 (닭 → 손가락 방향)
   }
 
   private onPointerMove(p: Phaser.Input.Pointer): void {
     if (this.phase !== 'aiming' || this.paused) return;
-    this.aimAt(vec(p.x, p.y));
+    this.aimAt(vec(p.worldX, p.worldY));
   }
 
   /** 닭(고정 시작점)에서 손가락 쪽으로 발사 방향을 정한다 (GDD 7.3) */
