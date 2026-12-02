@@ -31,7 +31,7 @@ export interface FlightParams {
 export const DEFAULT_PARAMS: FlightParams = {
   launchSpeed: 2200,
   decay: 0.55,
-  minSpeed: 520,
+  minSpeed: 1000,
 };
 
 /** 고정 시간 간격 (s) */
