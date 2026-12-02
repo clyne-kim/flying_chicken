@@ -22,6 +22,8 @@ export interface StageAnalysis {
   readonly star3AnglesWithoutCorn: number;
   /** 트램펄린을 일반 벽으로 셌을 때의 최소 별점 튕김 수 (트램펄린이 ★3에 필요한지 확인용) */
   readonly minBouncesTrampolineAsWall: number | null;
+  /** 울타리를 부서지지 않는 일반 벽으로 셌을 때의 최소 별점 튕김 수 (울타리를 부숴야 ★3인지 확인용, GDD 5.3 규칙 5) */
+  readonly minBouncesFenceAsWall: number | null;
   /** 아무것에도 튕기지 않고(트램펄린 포함) 바로 맞힐 수 있는지 */
   readonly directHit: boolean;
   readonly samples: number;
@@ -51,12 +53,12 @@ const clearScore = (f: Flight): number | null => (f.status === 'cleared' ? starB
 export const bouncesToClear = (stage: StageDef, angleRad: number, limit = ANALYSIS_LIMIT): number | null =>
   clearScore(fly(buildWorld(stage), angleRad, limit));
 
-/** 트램펄린을 일반 벽으로 바꿨을 때의 최소 별점 튕김 수. 트램펄린이 없으면 계산 생략 */
-const minBouncesAsWall = (stage: StageDef, stepDeg: number): number | null => {
-  if (!stage.blocks.some((b) => b.type === 'trampoline')) return null;
+/** 해당 종류의 블록을 일반 벽으로 바꿨을 때의 최소 별점 튕김 수. 그런 블록이 없으면 계산 생략 */
+const minBouncesAsWall = (stage: StageDef, kind: 'trampoline' | 'fence', stepDeg: number): number | null => {
+  if (!stage.blocks.some((b) => b.type === kind)) return null;
   const asWall: StageDef = {
     ...stage,
-    blocks: stage.blocks.map((b) => (b.type === 'trampoline' ? { ...b, type: 'wall' as const } : b)),
+    blocks: stage.blocks.map((b) => (b.type === kind ? { ...b, type: 'wall' as const } : b)),
   };
   const world = buildWorld(asWall);
   let best: number | null = null;
@@ -135,7 +137,8 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => 
     clearAngles: countInRuns(clear, need),
     star3Angles: countInRuns(star3, need),
     star3AnglesWithoutCorn: countInRuns(star3NoCorn, need),
-    minBouncesTrampolineAsWall: minBouncesAsWall(stage, stepDeg),
+    minBouncesTrampolineAsWall: minBouncesAsWall(stage, 'trampoline', stepDeg),
+    minBouncesFenceAsWall: minBouncesAsWall(stage, 'fence', stepDeg),
     directHit: direct,
     samples,
   };
