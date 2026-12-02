@@ -165,10 +165,17 @@ export const setThemePref = (pref: ThemePref, onChange: (p: Palette) => void): v
   onChange(next);
 };
 
-/** 스테이지 구역 (GDD 8.4): 1~10 농장 마당 · 11~20 헛간 · 21~30 노을 언덕 */
-export type Area = 'farm' | 'barn' | 'sunset';
+/**
+ * 스테이지 구역 (GDD 8.4). 1농장: 1~10 농장 마당 · 11~20 헛간 · 21~30 노을 언덕.
+ * 2농장 (5.6): 31~40 눈 마당 · 41~50 통나무 오두막 · 51~60 오로라 밤
+ */
+export type Area = 'farm' | 'barn' | 'sunset' | 'snow' | 'cabin' | 'aurora';
 
-export const areaOf = (stageId: number): Area => (stageId <= 10 ? 'farm' : stageId <= 20 ? 'barn' : 'sunset');
+export const AREA_ORDER: readonly Area[] = ['farm', 'barn', 'sunset', 'snow', 'cabin', 'aurora'];
+
+/** 구역은 10스테이지마다 바뀐다. 마지막 구역 뒤의 번호는 마지막 구역으로 본다 */
+export const areaOf = (stageId: number): Area =>
+  AREA_ORDER[Math.min(AREA_ORDER.length - 1, Math.max(0, Math.ceil(stageId / 10) - 1))]!;
 
 /**
  * 구역별 색감 (GDD 8.4). 기본 팔레트의 바탕 · 플레이 영역 바닥을 구역 분위기로 살짝 물들인다.
@@ -191,11 +198,18 @@ export const AREA_TINTS: Record<ThemeName, Record<Area, AreaTint>> = {
     farm: { background: 0xf6f5dc, playfield: 0xfdfcef, sky: 0xdcefff, ground: 0xc6e39d, accent: 0xffffff },
     barn: { background: 0xf8e7cc, playfield: 0xfff8ec, sky: 0xf6e4c6, ground: 0xf0dca6, accent: 0xe6cfa8 },
     sunset: { background: 0xffeadb, playfield: 0xfff7f0, sky: 0xffe2c8, ground: 0xd8e8be, accent: 0xd8cba6 },
+    // 2농장: 회백 · 라벤더 (트램펄린 파랑과 겹치지 않게 채도를 낮춘다)
+    snow: { background: 0xeceef5, playfield: 0xf8f9fe, sky: 0xe6e9f3, ground: 0xe6eaf4, accent: 0xffffff },
+    cabin: { background: 0xf8e9d8, playfield: 0xfdf3e7, sky: 0xf6e7d2, ground: 0xd9b48c, accent: 0xcfa87c },
+    aurora: { background: 0xece9f7, playfield: 0xf6f3fc, sky: 0xe6e5f5, ground: 0xdad9ec, accent: 0xc2c3e2 },
   },
   dark: {
     farm: { background: 0x1a1c16, playfield: 0x262920, sky: 0x1b2433, ground: 0x2b3f26, accent: 0xe9e2c8 },
     barn: { background: 0x221a14, playfield: 0x2e241c, sky: 0x2a2018, ground: 0x3a3020, accent: 0x33281f },
     sunset: { background: 0x231819, playfield: 0x302220, sky: 0x3d2232, ground: 0x2a2a22, accent: 0x34332a },
+    snow: { background: 0x171a22, playfield: 0x232733, sky: 0x1c2236, ground: 0x303747, accent: 0xdfe6f5 },
+    cabin: { background: 0x241812, playfield: 0x33231a, sky: 0x3a2418, ground: 0x4a3220, accent: 0x3f2b1e },
+    aurora: { background: 0x10122a, playfield: 0x1c1f3a, sky: 0x16204a, ground: 0x2d3556, accent: 0xcfd8f0 },
   },
 };
 

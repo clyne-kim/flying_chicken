@@ -23,7 +23,14 @@ const NODE_R = 52;
 const TAP_SLOP = 14;
 
 /** 10스테이지 단위 구역 (GDD 8.4) */
-const AREAS = ['select.area.farm', 'select.area.barn', 'select.area.sunset'] as const;
+const AREAS = [
+  'select.area.farm',
+  'select.area.barn',
+  'select.area.sunset',
+  'select.area.snow',
+  'select.area.cabin',
+  'select.area.aurora',
+] as const;
 
 export interface StageSelectData {
   /** 처음에 화면 가운데로 보여줄 스테이지 */
