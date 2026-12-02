@@ -61,6 +61,8 @@ export interface GameData {
   readonly pathItem?: boolean;
   /** 연속 실패 수 (경로보기 제안용) */
   readonly failStreak?: number;
+  /** 이 스테이지에서 경로보기 제안을 이미 띄웠는지 (한 스테이지에 한 번만) */
+  readonly pathSuggested?: boolean;
 }
 
 /** 인게임: 조준 · 점선 미리보기 · 비행 · 기믹 · 황금모이 소모 · 클리어 연출 */
@@ -82,6 +84,7 @@ export class GameScene extends Phaser.Scene {
   private pathActive = false;
   /** 이 판의 연속 실패 수. 제안을 보여주면 0으로 돌아간다 */
   private failStreak = 0;
+  private pathSuggested = false;
   private pathBtn: Phaser.GameObjects.Container | null = null;
   private pathBtnKey = '';
   private pathCard: Phaser.GameObjects.Container | null = null;
@@ -125,6 +128,7 @@ export class GameScene extends Phaser.Scene {
     this.stage = STAGES.find((s) => s.id === id) ?? STAGES[0]!;
     this.pathActive = data.pathItem === true;
     this.failStreak = data.failStreak ?? 0;
+    this.pathSuggested = data.pathSuggested === true;
   }
 
   create(): void {
@@ -225,7 +229,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 다시 시작해도 이어지는 이번 판 상태 */
   private carry(): GameData {
-    return { stageId: this.stage.id, pathItem: this.pathActive, failStreak: this.failStreak };
+    return { stageId: this.stage.id, pathItem: this.pathActive, failStreak: this.failStreak, pathSuggested: this.pathSuggested };
   }
 
   /**
@@ -495,13 +499,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 연속으로 실패하면 경로보기를 제안한다. 닫을 수 있고, 연속 실패 한 구간에 한 번만 (기획 원칙 2) */
+  /** 연속으로 실패하면 경로보기를 제안한다. 닫을 수 있고, 한 스테이지에 한 번만 (기획 원칙 2) */
   private maybeSuggestPath(): void {
-    if (this.pathActive || !this.pathUsable() || this.phase !== 'ready') return;
+    if (this.pathSuggested || this.pathActive || !this.pathUsable() || this.phase !== 'ready') return;
     if (!shouldSuggestPathItem(this.failStreak)) return;
     // 황금모이 0개면 황금모이 광고 카드가 떠 있으므로 제안하지 않는다 (다음 실패 때 다시 확인)
     if (!store.canLaunch()) return;
     this.failStreak = 0;
+    this.pathSuggested = true;
     this.showPathCard(true);
   }
 

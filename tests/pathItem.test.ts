@@ -53,9 +53,9 @@ describe('path view item (GDD 4.3.1)', () => {
     expect(PATH_ITEM.hideFromPreview).toBe(3);
   });
 
-  it('suggests after 3 consecutive fails', () => {
-    expect(shouldSuggestPathItem(2)).toBe(false);
-    expect(shouldSuggestPathItem(3)).toBe(true);
+  it('suggests after 5 consecutive fails', () => {
+    expect(shouldSuggestPathItem(4)).toBe(false);
+    expect(shouldSuggestPathItem(5)).toBe(true);
   });
 
   it('save: missing or broken path items fall back to full, valid ones are kept', () => {

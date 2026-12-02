@@ -17,7 +17,7 @@ export const PATH_ITEM = {
   /** 기본 미리보기가 이 값 이상인 구간(1~10스테이지)에서는 버튼을 숨긴다 (튜토리얼 구간, ★3 해법이 이미 다 보임) */
   hideFromPreview: 3,
   /** 연속 실패 몇 번째에 제안할지 */
-  suggestAfterFails: 3,
+  suggestAfterFails: 5,
 } as const;
 
 export type PathItemState = RechargeState;
