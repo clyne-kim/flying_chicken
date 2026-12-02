@@ -132,6 +132,8 @@ it.skipIf(!input)(
         if (a.minBounces !== t.B || a.directHit || a.star3Angles === 0) continue;
         if (a.clearAngles <= a.star3Angles) continue;
         if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
+        // 울타리 스테이지: 울타리를 부숴야만 ★3 (GDD 5.3 규칙 5)
+        if (a.minBouncesFenceAsWall !== null && a.minBouncesFenceAsWall <= t.B) continue;
         found.push({ raw: r, star3: a.star3Angles, clear: a.clearAngles });
       }
       found.sort((x, y) => Math.abs(x.star3 - t.want) - Math.abs(y.star3 - t.want));
