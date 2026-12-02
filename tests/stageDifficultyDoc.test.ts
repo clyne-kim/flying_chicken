@@ -43,6 +43,14 @@ const levelOf = (star3: number, clear: number): { level: Level; why: string[] } 
   return { level: 'ok', why: [] };
 };
 
+/**
+ * 어려운 판 (GDD 5.3 규칙 9): ★3 폭이 약 1.5° 미만이거나, 폭 기준이 목표 미달(△) · 하한 미달(✖)인 판.
+ * 어려운 판 다음 두 판은 어려운 판이 아니어야 한다 (연속 난이도 방지).
+ */
+const HARD_STAR3 = 15;
+const isHard = (star3: number, level: Level): boolean => level !== 'ok' || star3 < HARD_STAR3;
+const COOL_DOWN = 2;
+
 const LEVEL_MARK: Record<Level, string> = { ok: '✔', target: '△', floor: '✖' };
 
 const GIMMICK_NAMES: Record<GimmickId, string> = {
@@ -89,6 +97,7 @@ it.skipIf(!enabled)(
     const rows: string[] = [];
     const checks: { id: number; reasons: string[] }[] = [];
     // 1농장(1~30) 중 기준에 못 미치는 스테이지 (자동 검증은 31부터라 이 목록으로 따로 챙긴다)
+    const hardById = new Map<number, boolean>();
     const farm1Floor: number[] = [];
     const farm1Target: number[] = [];
     for (const s of STAGES) {
@@ -96,6 +105,7 @@ it.skipIf(!enabled)(
       const { level, why } = levelOf(a.star3Angles, a.clearAngles);
       if (s.id <= 30 && level === 'floor') farm1Floor.push(s.id);
       if (s.id <= 30 && level === 'target') farm1Target.push(s.id);
+      hardById.set(s.id, isHard(a.star3Angles, level));
       const reasons: string[] = [];
       if (level === 'floor') reasons.push(`하한 미달 (${why.join(', ')})`);
       const note = PLAY_CHECK_NOTES[s.id];
@@ -108,6 +118,15 @@ it.skipIf(!enabled)(
       rows.push(
         `| ${s.id} | ${gimmickNames(s)} | ${s.bounceLimit} | ${s.designMinBounces} | ${s.bounceLimit - s.designMinBounces} | ${fmt(deg(a.star3Angles))} | ${fmt(deg(a.clearAngles))} | ${ratio} | ${LEVEL_MARK[level]} | ${reasons.length ? '확인' : ''} |`,
       );
+    }
+
+    // 어려운 판 뒤 COOL_DOWN판 안에 또 어려운 판이 있는 경우 (규칙 9). 앞에서부터 보며 연속된 어려운 판을 한 묶음으로 센다
+    const streaks: string[] = [];
+    const ids = STAGES.map((st) => st.id);
+    for (const id of ids) {
+      if (!hardById.get(id)) continue;
+      const next = ids.filter((x) => x > id && x <= id + COOL_DOWN && hardById.get(x));
+      if (next.length) streaks.push(`${id} → ${next.join(' · ')}`);
     }
 
     const lines = [
@@ -132,6 +151,12 @@ it.skipIf(!enabled)(
       '- [ ] **어려운 판 50번**: 구역(10스테이지)마다 하나는 ★3 약 1°로 좁힌다 (60번은 약 1.5°로 완료). 클리어 약 4° 이상까지 허용 (GDD 5.3 규칙 8).',
       `- [ ] **직접 플레이 확인**: ${UNPLAYED.from}~${UNPLAYED.to}번. 아래 "확인" 목록의 스테이지부터.`,
       `- [ ] **1농장 일부 폭 조정 여부**: 하한 미달(${farm1Floor.join(' · ') || '없음'})과 목표 미달(${farm1Target.join(' · ') || '없음'})을 플레이 피드백을 보고 조정할지 정한다.`,
+      '',
+      '## 어려운 판 간격 점검 (GDD 5.3 규칙 9)',
+      '',
+      `어려운 판 = ★3 ${fmt(deg(HARD_STAR3))} 미만이거나 기준 △ · ✖. 어려운 판 다음 ${COOL_DOWN}판은 어려운 판이 아니어야 한다. 가이드라 어겨도 허용하지만, 새로 만들 때는 지킨다.`,
+      '',
+      ...(streaks.length ? streaks.map((x) => `- ${x}`) : ['- 위반 없음']),
       '',
       '## 플레이로 확인하면 좋은 스테이지',
       '',
