@@ -23,6 +23,11 @@ const NODE_R = 52;
 /** 드래그로 보는 동안 이 거리 이상 움직이면 탭이 아니다 */
 const TAP_SLOP = 14;
 
+/** 배경을 굽는 세로 조각 높이 (텍스처 한도 안쪽) */
+const BAKE_CHUNK = 1024;
+/** 노드 · 표지판이 화면 밖으로 이만큼 나가면 숨긴다 (별 · 글자 · 후광이 노드 중심에서 벗어난 만큼 여유) */
+const CULL_MARGIN = 220;
+
 /** 10스테이지 단위 구역 (GDD 8.4) */
 const AREAS = [
   'select.area.farm',
@@ -54,6 +59,8 @@ export class StageSelectScene extends Phaser.Scene {
   private chip: GoldenFeedChip | null = null;
   private areaText!: Phaser.GameObjects.Text;
   private worldH = 0;
+  /** 화면 밖이면 숨기는 묶음 (노드 · 표지판). y는 월드 좌표 */
+  private cullables: { root: Phaser.GameObjects.Container; y: number }[] = [];
 
   constructor() {
     super('StageSelect');
@@ -111,12 +118,15 @@ export class StageSelectScene extends Phaser.Scene {
     };
     drawRoad(0, Math.min(swap, road.length - 1), t.road, t.roadDash);
     if (hasFarm2) drawRoad(swap, road.length - 1, f2.road, f2.dash);
+    // 배경 · 길은 움직이지 않으니 한 번만 텍스처로 구워 둔다. Graphics는 매 프레임 경로를 다시 계산해서 스크롤이 버벅인다
+    this.bake(bg, v.left, v.width);
 
     // 2농장 입구 표지판: 산 능선 위에 농장 이름 (30스테이지를 깨기 전에는 잠금 안내)
     if (hasFarm2) {
       const farmUnlocked = isUnlocked(progress, FARM_SIZE + 1);
       const by = boundaryY - 8;
       const bx = 190;
+      const groupStart = this.children.length;
       const title = label(this, bx, by - 22, tr('farm.2.label'), { size: 22, color: '#FFF4E0', maxWidth: 300 });
       const name = label(this, bx, by + 14, farmUnlocked ? tr('select.farm2.gate') : tr('select.farm2.locked'), { size: farmUnlocked ? 28 : 22, color: '#FFF4E0', maxWidth: 290 });
       const bw = Math.max(title.displayWidth, name.displayWidth) + 48;
@@ -126,6 +136,7 @@ export class StageSelectScene extends Phaser.Scene {
       if (!farmUnlocked) sg.setAlpha(0.85);
       title.setDepth(1);
       name.setDepth(1);
+      this.groupSince(groupStart, by);
     }
 
     // 구역 표지판
@@ -135,10 +146,12 @@ export class StageSelectScene extends Phaser.Scene {
       // 2농장 첫 구역은 입구 표지판이 대신한다
       if (first === FARM_SIZE + 1) continue;
       const p = nodePos(first, this.worldH);
+      const groupStart = this.children.length;
       const sign = label(this, GAME_WIDTH / 2, p.y + 165, tr(AREAS[a]!), { size: 24, color: '#FFF4E0', maxWidth: 560 });
       const sg = this.add.graphics();
       sg.fillStyle(0x6b4423).fillRoundedRect(GAME_WIDTH / 2 - sign.displayWidth / 2 - 20, p.y + 165 - 22, sign.displayWidth + 40, 44, 22);
       sign.setDepth(1);
+      this.groupSince(groupStart, p.y + 165);
     }
 
     // 스테이지 노드
@@ -147,7 +160,9 @@ export class StageSelectScene extends Phaser.Scene {
       const p = nodePos(s.id, this.worldH);
       const stars = progress.best[s.id];
       const unlocked = isUnlocked(progress, s.id);
+      const groupStart = this.children.length;
       this.drawNode(s.id, p.x, p.y, stars, unlocked && s.id === current && stars === undefined, s.newGimmick, unlocked);
+      this.groupSince(groupStart, p.y);
       if (unlocked) nodes.push({ id: s.id, ...p });
     }
 
@@ -177,6 +192,7 @@ export class StageSelectScene extends Phaser.Scene {
     // 처음 위치: 지정한 스테이지(없으면 현재 스테이지)를 화면 가운데에
     const focus = nodePos(Math.min(this.focusId ?? current, count), this.worldH);
     cam.scrollY = clampScroll(focus.y - v.height / 2 - 60);
+    this.cull();
 
     // 드래그 스크롤 + 탭
     let downY = 0;
@@ -199,6 +215,7 @@ export class StageSelectScene extends Phaser.Scene {
       velocity = lastY - p.y;
       lastY = p.y;
       cam.scrollY = clampScroll(downScroll - (p.y - downY));
+      this.cull();
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (!dragging) return;
@@ -212,11 +229,13 @@ export class StageSelectScene extends Phaser.Scene {
     });
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       cam.scrollY = clampScroll(cam.scrollY + dy);
+      this.cull();
     });
     this.events.on('update', () => {
       if (!dragging && Math.abs(velocity) > 0.5) {
         cam.scrollY = clampScroll(cam.scrollY + velocity);
         velocity *= 0.92;
+        this.cull();
       }
     });
   }
@@ -230,6 +249,34 @@ export class StageSelectScene extends Phaser.Scene {
     const area = tr(AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!);
     // 황금모이 칩(앱)이 있으면 칩과 겹치지 않게 더 좁힌다
     if (this.areaText.text !== area) fitWidth(this.areaText.setText(area), this.chip ? 240 : 380);
+  }
+
+  /** 정적 배경(Graphics)을 세로 조각 텍스처로 굽고 원본은 버린다. 한 조각이 너무 크면 모바일 텍스처 한도를 넘는다 */
+  private bake(src: Phaser.GameObjects.Graphics, x0: number, width: number): void {
+    for (let y0 = 0; y0 < this.worldH; y0 += BAKE_CHUNK) {
+      const h = Math.min(BAKE_CHUNK, this.worldH - y0);
+      const rt = this.add.renderTexture(x0, y0, width, h).setOrigin(0, 0);
+      rt.draw(src, -x0, -y0);
+      rt.render();
+    }
+    src.destroy();
+  }
+
+  /** startIndex 이후에 만들어진 오브젝트를 하나로 묶어 화면 밖일 때 통째로 숨길 수 있게 한다 */
+  private groupSince(startIndex: number, y: number): void {
+    const made = this.children.list.slice(startIndex) as Phaser.GameObjects.GameObject[];
+    // 묶으면 depth가 무시되므로 depth 순서로 미리 정렬 (표지판 글자가 판 위에 오도록)
+    made.sort((a, b) => ((a as { depth?: number }).depth ?? 0) - ((b as { depth?: number }).depth ?? 0));
+    const root = this.add.container(0, 0, made);
+    this.cullables.push({ root, y });
+  }
+
+  /** 보이는 범위(위아래 여유 포함) 밖의 묶음은 그리지 않는다 */
+  private cull(): void {
+    const cam = this.cameras.main;
+    const top = cam.scrollY - CULL_MARGIN;
+    const bottom = cam.scrollY + cam.height + CULL_MARGIN;
+    for (const c of this.cullables) c.root.setVisible(c.y >= top && c.y <= bottom);
   }
 
   private drawNode(
