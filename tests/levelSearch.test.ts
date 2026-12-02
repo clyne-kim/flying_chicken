@@ -23,6 +23,11 @@ interface Template {
   requiresCorn?: boolean;
   want: number;
   tries?: number;
+  /** 이 틀만 하한을 더 높인다 (0.25° 간격 칸 수). 쉬운 판을 찾을 때 */
+  /** true면 울타리 규칙(규칙 5)을 확인하지 않는다. 재배치 대기 목록에 남겨 둘 쉬운 판용 */
+  skipFenceRule?: boolean;
+  minClear?: number;
+  minStar3?: number;
   newGimmick?: string | null;
   note?: string;
   base: Omit<RawStage, 'id' | 'bounceLimit' | 'designMinBounces'>;
@@ -135,10 +140,10 @@ it.skipIf(!input)(
         if (a.minBounces !== t.B || a.directHit || a.star3Angles === 0) continue;
         if (a.clearAngles <= a.star3Angles) continue;
         // 난이도 폭 하한 (GDD 5.3 규칙 8, 엄격한 규칙이 아닌 안전선): 클리어 약 4° 이상 · ★3 폭의 1.5배 이상, ★3 약 0.75° 이상
-        if (a.clearAngles < MIN_CLEAR_SAMPLES || a.clearAngles < 1.5 * a.star3Angles || a.star3Angles < MIN_STAR3_SAMPLES) continue;
+        if (a.clearAngles < (t.minClear ?? MIN_CLEAR_SAMPLES) || a.clearAngles < 1.5 * a.star3Angles || a.star3Angles < (t.minStar3 ?? MIN_STAR3_SAMPLES)) continue;
         if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
         // 울타리 스테이지: 울타리를 부숴야만 ★3 (GDD 5.3 규칙 5)
-        if (a.minBouncesFenceAsWall !== null && a.minBouncesFenceAsWall <= t.B) continue;
+        if (!t.skipFenceRule && a.minBouncesFenceAsWall !== null && a.minBouncesFenceAsWall <= t.B) continue;
         found.push({ raw: r, star3: a.star3Angles, clear: a.clearAngles });
       }
       found.sort((x, y) => Math.abs(x.star3 - t.want) - Math.abs(y.star3 - t.want));
