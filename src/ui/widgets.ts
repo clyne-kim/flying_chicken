@@ -177,32 +177,39 @@ export const drawStar = (g: Phaser.GameObjects.Graphics, x: number, y: number, r
   g.lineStyle(Math.max(2, r * 0.1), COLORS.ink).strokePoints(pts, true);
 };
 
-/** 황금모이 아이콘 (GDD 6.1): 황금 낟알이 담긴 모이주머니. empty면 회색의 빈 주머니 */
+/** 황금모이 아이콘 (GDD 6.1): 반짝이는 황금 이삭. empty면 회색의 빈 이삭 */
 export const drawGoldenFeed = (g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, empty = false): void => {
   const s = size / 24;
   const ink = empty ? Phaser.Display.Color.HexStringToColor(palette().css.muted).color : COLORS.ink;
-  const P = (px: number, py: number) => V(x + (px - 12) * s, y + (py - 12) * s);
-  // 주머니 몸통 (아래가 불룩한 모양)
-  const body = [P(8, 9), P(16, 9), P(19.5, 14), P(19.5, 18), P(17, 21), P(7, 21), P(4.5, 18), P(4.5, 14)];
-  g.fillStyle(empty ? palette().off : 0xe8b04a).fillPoints(body, true);
-  g.lineStyle(1.8 * s, ink).strokePoints(body, true);
-  // 주머니 입구 (끈으로 묶은 부분)
-  const neck = [P(8, 9), P(9, 6.2), P(15, 6.2), P(16, 9)];
-  g.fillStyle(empty ? palette().off : 0xd9922b).fillPoints(neck, true);
-  g.lineStyle(1.8 * s, ink).strokePoints(neck, true);
-  g.lineStyle(1.8 * s, ink).lineBetween(x + (8 - 12) * s, y + (9 - 12) * s, x + (16 - 12) * s, y + (9 - 12) * s);
-  // 황금 낟알 (입구 위로 삐져나옴)
-  if (!empty) {
-    for (const [cx, cy] of [
-      [9.8, 4.2],
-      [12, 3.2],
-      [14.2, 4.2],
-    ] as const) {
-      g.fillStyle(COLORS.gold).fillEllipse(x + (cx - 12) * s, y + (cy - 12) * s, 3 * s, 4.2 * s);
-      g.lineStyle(1.2 * s, ink).strokeEllipse(x + (cx - 12) * s, y + (cy - 12) * s, 3 * s, 4.2 * s);
+  const fill = empty ? palette().off : COLORS.gold;
+  // 24칸 격자 좌표 → 화면 좌표
+  const X = (px: number) => x + (px - 12) * s;
+  const Y = (py: number) => y + (py - 12) * s;
+  // 줄기
+  g.lineStyle(1.5 * s, ink).lineBetween(X(12), Y(22), X(12), Y(8));
+  // 낟알 (기울어진 타원)
+  const grain = (cx: number, cy: number, rot: number) => {
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const ex = Math.cos(a) * 2;
+      const ey = Math.sin(a) * 3.4;
+      pts.push(V(X(cx + ex * Math.cos(rot) - ey * Math.sin(rot)), Y(cy + ex * Math.sin(rot) + ey * Math.cos(rot))));
     }
-    // 반짝임
-    g.fillStyle(0xffffff).fillCircle(x + (9.4 - 12) * s, y + (14 - 12) * s, 1.2 * s);
+    g.fillStyle(fill).fillPoints(pts, true);
+    g.lineStyle(1.5 * s, ink).strokePoints(pts, true);
+  };
+  for (const gy of [16, 12, 8.5]) {
+    grain(8.8, gy, -0.7);
+    grain(15.2, gy, 0.7);
+  }
+  grain(12, 4.2, 0);
+  // 반짝임 (4갈래 별)
+  if (!empty) {
+    const [sx, sy, r] = [19, 5, 2.4];
+    const spark = [V(X(sx), Y(sy - r)), V(X(sx + r * 0.3), Y(sy - r * 0.3)), V(X(sx + r), Y(sy)), V(X(sx + r * 0.3), Y(sy + r * 0.3)), V(X(sx), Y(sy + r)), V(X(sx - r * 0.3), Y(sy + r * 0.3)), V(X(sx - r), Y(sy)), V(X(sx - r * 0.3), Y(sy - r * 0.3))];
+    g.fillStyle(0xffffff).fillPoints(spark, true);
+    g.lineStyle(1.3 * s, ink).strokePoints(spark, true);
   }
 };
 
