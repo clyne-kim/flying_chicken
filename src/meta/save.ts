@@ -1,5 +1,5 @@
 import type { GimmickId } from '../core/stage';
-import { DRUMSTICK, initialDrumsticks, type DrumstickState } from './drumsticks';
+import { GOLDEN_FEED, initialGoldenFeed, type GoldenFeedState } from './goldenFeed';
 import { initialPathItems, type PathItemState } from './pathItem';
 import { isRechargeState } from './recharge';
 import { emptyProgress, type Progress, type Stars } from './progress';
@@ -15,13 +15,13 @@ export interface Settings {
 
 /**
  * 저장 형식 버전. 2: 별점 기준을 발사 횟수 → 튕김 수로 바꾸면서 올림 (GDD 11).
- * 버전이 다른 저장은 별 · 진행 · 닭다리를 버리고 설정만 이어 쓴다.
+ * 버전이 다른 저장은 별 · 진행 · 황금모이를 버리고 설정만 이어 쓴다.
  */
 export const SAVE_VERSION = 2;
 
 export interface SaveData {
   readonly v: typeof SAVE_VERSION;
-  readonly drumsticks: DrumstickState;
+  readonly goldenFeed: GoldenFeedState;
   /** 경로보기 아이템 (GDD 4.3.1). 버전 2 도중에 추가: 없으면 가득 찬 상태로 시작 */
   readonly pathItems: PathItemState;
   readonly progress: Progress;
@@ -38,7 +38,7 @@ export interface KeyValueStore {
 
 export const defaultSave = (now: number): SaveData => ({
   v: SAVE_VERSION,
-  drumsticks: initialDrumsticks(now),
+  goldenFeed: initialGoldenFeed(now),
   pathItems: initialPathItems(now),
   progress: emptyProgress(),
   settings: { sound: true, music: true, vibration: true },
@@ -69,11 +69,12 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
   // 예전 형식 (별점 기준이 달랐음): 설정만 남기고 처음부터
   if (d.v !== SAVE_VERSION) return { ...base, settings };
 
-  const ds = d.drumsticks as Record<string, unknown> | undefined;
-  const drumsticks: DrumstickState =
+  // 예전 저장은 `drumsticks` 키를 썼다 (닭다리 → 황금모이 이름 변경). 둘 다 읽는다
+  const ds = (d.goldenFeed ?? d.drumsticks) as Record<string, unknown> | undefined;
+  const goldenFeed: GoldenFeedState =
     ds && isNum(ds.count) && isNum(ds.timerStart) && ds.count >= 0
       ? { count: Math.floor(ds.count), timerStart: ds.timerStart }
-      : base.drumsticks;
+      : base.goldenFeed;
 
   const pathItems: PathItemState = isRechargeState(d.pathItems)
     ? { count: Math.floor(d.pathItems.count), timerStart: d.pathItems.timerStart }
@@ -91,7 +92,7 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
     ? (pr.seenIntros as unknown[]).filter((g): g is GimmickId => typeof g === 'string' && GIMMICKS.includes(g))
     : [];
 
-  return { v: SAVE_VERSION, drumsticks, pathItems, progress: { best, seenIntros }, settings };
+  return { v: SAVE_VERSION, goldenFeed, pathItems, progress: { best, seenIntros }, settings };
 };
 
 export const loadSave = (store: KeyValueStore | null, now: number): SaveData => {
@@ -110,9 +111,9 @@ export const writeSave = (store: KeyValueStore | null, data: SaveData): void => 
   }
 };
 
-/** 진행 초기화 (설정 화면). 닭다리 · 경로보기도 처음 상태로 */
+/** 진행 초기화 (설정 화면). 황금모이 · 경로보기도 처음 상태로 */
 export const resetSave = (data: SaveData, now: number): SaveData => ({
   ...defaultSave(now),
   settings: data.settings,
-  drumsticks: { count: DRUMSTICK.start, timerStart: now },
+  goldenFeed: { count: GOLDEN_FEED.start, timerStart: now },
 });

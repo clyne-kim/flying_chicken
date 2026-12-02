@@ -24,7 +24,7 @@ export const en = {
   'game.stage': 'Stage {n}',
   'game.shots': 'Shots {n}',
   'game.bounces': 'BOUNCES',
-  'game.empty.title': 'Out of drumsticks!',
+  'game.empty.title': 'Out of golden feed!',
   'game.empty.sub': 'Mom needs a snack to fly.',
   'game.empty.ad': 'Watch ad · +10',
   'game.empty.wait': 'or wait · next one in {time}',
@@ -88,7 +88,7 @@ export const en = {
   'settings.reset': 'Reset progress',
   'settings.reset.confirm': 'Tap again to reset',
   'settings.reset.done': 'Progress reset',
-  'settings.reset.note': 'Clears stars, stages and drumsticks.',
+  'settings.reset.note': 'Clears stars, stages and golden feed.',
 } as const;
 
 export type MessageKey = keyof typeof en;

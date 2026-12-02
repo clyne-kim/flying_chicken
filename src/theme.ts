@@ -28,9 +28,9 @@ export interface Palette {
   readonly off: number;
   /** 조준 당김 표시 */
   readonly muted: number;
-  /** 실패 표시 (X) · 닭다리 0개 */
+  /** 실패 표시 (X) · 황금모이 0개 */
   readonly warning: number;
-  /** 닭다리 0개 칩 바탕 */
+  /** 황금모이 0개 칩 바탕 */
   readonly warningFill: number;
   /** 풀밭 (바닥 띠) · 풀 무더기 */
   readonly grass: number;

@@ -18,7 +18,7 @@ export const es: Messages = {
   'game.stage': "Nivel {n}",
   'game.shots': "Tiros {n}",
   'game.bounces': "REBOTES",
-  'game.empty.title': "¡Sin muslitos!",
+  'game.empty.title': "¡Sin grano dorado!",
   'game.empty.sub': "Mamá gallina necesita un bocado para volar.",
   'game.empty.ad': "Ver anuncio · +10",
   'game.empty.wait': "o espera · el siguiente en {time}",
@@ -79,5 +79,5 @@ export const es: Messages = {
   'settings.reset': "Borrar progreso",
   'settings.reset.confirm': "Toca otra vez para borrar",
   'settings.reset.done': "Progreso borrado",
-  'settings.reset.note': "Borra estrellas, niveles y muslitos.",
+  'settings.reset.note': "Borra estrellas, niveles y grano dorado.",
 };
