@@ -45,5 +45,8 @@ describe('theme', () => {
 
   it('areas change every 10 stages', () => {
     expect([1, 10, 11, 20, 21, 30].map(areaOf)).toEqual(['farm', 'farm', 'barn', 'barn', 'sunset', 'sunset']);
+    expect([31, 40, 41, 50, 51, 60].map(areaOf)).toEqual(['snow', 'snow', 'cabin', 'cabin', 'aurora', 'aurora']);
+    // 마지막 구역을 넘어가면 마지막 구역을 유지한다
+    expect(areaOf(61)).toBe('aurora');
   });
 });

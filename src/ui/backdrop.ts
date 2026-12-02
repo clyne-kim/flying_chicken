@@ -5,7 +5,8 @@ import { areaTint, palette, type Area } from '../theme';
 import type { View } from './viewport';
 
 /**
- * 스테이지 배경 (GDD 8.4): 10스테이지마다 농장 마당 · 헛간 · 노을 언덕.
+ * 스테이지 배경 (GDD 8.4): 10스테이지마다 구역이 바뀐다.
+ * 1농장: 농장 마당 · 헛간 · 노을 언덕. 2농장: 눈 마당 · 통나무 오두막 · 오로라 밤.
  * - drawBackdrop: 플레이 영역 바닥에 아주 옅게 깔아 벽 · 기믹(색 + 무늬로 구분)과 헷갈리지 않게 한다.
  * - drawSurround: 플레이 영역 바깥 (위 하늘 · 아래 땅 · 화면이 넓거나 길어 남는 곳)을 구역 분위기로 꾸민다.
  * 같은 스테이지는 항상 같은 모양 (스테이지 번호로 정한 의사 난수).
@@ -53,6 +54,61 @@ export const drawBackdrop = (g: Phaser.GameObjects.Graphics, area: Area, stageId
     return;
   }
 
+  if (area === 'snow') {
+    // 눈 결정 (여섯 갈래 선: 원 모양은 둥근 기둥과 헷갈리므로 쓰지 않는다)
+    const flake = dark ? 0x3d4660 : 0xdde2f0;
+    g.lineStyle(3, flake, dark ? 0.8 : 0.9);
+    for (let i = 0; i < 16; i++) {
+      const px = x + 40 + r() * (w - 80);
+      const py = y + 40 + r() * (h - 80);
+      const s = 9 + r() * 7;
+      for (let k = 0; k < 3; k++) {
+        const a = (k * Math.PI) / 3 + 0.2;
+        g.lineBetween(px - Math.cos(a) * s, py - Math.sin(a) * s, px + Math.cos(a) * s, py + Math.sin(a) * s);
+      }
+    }
+    return;
+  }
+
+  if (area === 'cabin') {
+    // 가로 통나무 줄: 한 줄씩 번갈아 살짝 진하게 + 짧은 나뭇결 (세로 줄은 울타리 판자와 헷갈리므로 쓰지 않는다)
+    const band = 96;
+    const shade = dark ? 0x3d2b1f : 0xf3e1c8;
+    const seam = dark ? 0x2a1d15 : 0xe7cfaa;
+    for (let row = 0; y + row * band < y + h; row++) {
+      const top = y + row * band;
+      if (row % 2 === 1) g.fillStyle(shade, dark ? 0.6 : 0.7).fillRect(x, top, w, Math.min(band, y + h - top));
+      g.lineStyle(3, seam, 1);
+      if (row > 0) g.lineBetween(x, top, x + w, top);
+      g.lineStyle(2, seam, 0.7);
+      for (let i = 0; i < 3; i++) {
+        const gx = x + 30 + r() * (w - 150);
+        const gy = top + 18 + r() * (band - 36);
+        g.lineBetween(gx, gy, gx + 40 + r() * 50, gy + (r() - 0.5) * 6);
+      }
+    }
+    return;
+  }
+
+  if (area === 'aurora') {
+    // 옅은 오로라 띠 (초록 · 보라): 위에서 아래로 번지다 사라진다
+    const green = dark ? 0x4fd6a0 : 0xa8e6cc;
+    const violet = dark ? 0x9a6ae0 : 0xcdb8f0;
+    g.fillGradientStyle(green, green, green, green, dark ? 0.2 : 0.3, dark ? 0.2 : 0.3, 0, 0);
+    g.fillRect(x, y + 20, w, 300);
+    g.fillGradientStyle(violet, violet, violet, violet, 0, 0, dark ? 0.16 : 0.26, dark ? 0.16 : 0.26);
+    g.fillRect(x, y + 240, w, 260);
+    g.lineStyle(3, dark ? 0x7fe9c0 : 0xffffff, dark ? 0.22 : 0.5);
+    for (let k = 0; k < 2; k++) {
+      const base = y + 120 + k * 150 + r() * 30;
+      const ph = r() * 6;
+      g.beginPath().moveTo(x, base);
+      for (let px = x; px <= x + w; px += 24) g.lineTo(px, base + Math.sin(px / 90 + ph) * 22);
+      g.strokePath();
+    }
+    return;
+  }
+
   // 노을 언덕: 위쪽은 노을빛, 아래쪽에 먼 언덕 (해는 그리지 않는다: 둥근 기둥과 헷갈림)
   const sky = dark ? 0x4a2e33 : 0xffdcb4;
   const band = h * 0.45;
@@ -89,6 +145,33 @@ const cells = (from: number, to: number, step: number): number[] => {
   return out;
 };
 
+/** 밤하늘 별 (하늘 영역 안에서만) */
+const drawStars = (g: Phaser.GameObjects.Graphics, v: View, stageId: number, color: number, alpha = 1): void => {
+  for (const k of cells(v.left, v.right, 90)) {
+    for (let row = 0; 150 - row * 120 > v.top - 120; row++) {
+      const sx = k * 90 + hash(stageId, k, row) * 70;
+      const sy = 150 - row * 120 - hash(stageId, k, row + 50) * 110;
+      if (sy < v.top || sy > SKY_END - 30) continue;
+      g.fillStyle(color, (0.35 + hash(stageId, k, row + 90) * 0.35) * alpha).fillCircle(sx, sy, 2 + hash(stageId, k, row + 130) * 1.5);
+    }
+  }
+};
+
+/** 지붕 서까래와 들보 (위쪽). 헛간 · 통나무 오두막이 같이 쓴다 */
+const drawRafters = (g: Phaser.GameObjects.Graphics, v: View, beam: number, cover: number): number => {
+  const tie = SKY_END - 26;
+  const apex = Math.min(v.top, 0) + 12;
+  const span = Math.max(GAME_WIDTH / 2 + 300, (v.right - v.left) / 2 + 120);
+  const cx = GAME_WIDTH / 2;
+  const slope = (tie - apex) / span;
+  g.fillStyle(cover, 1).fillRect(v.left, tie - 7, v.width, 14);
+  g.lineStyle(14, beam, 0.9);
+  g.lineBetween(v.left, tie, v.right, tie);
+  g.lineBetween(cx, apex, cx - span, apex + slope * span).lineBetween(cx, apex, cx + span, apex + slope * span);
+  g.lineBetween(cx, apex, cx, tie);
+  return tie;
+};
+
 /** 땅 띠: 위쪽 가장자리를 wave(x)로 출렁이게 해서 GROUND_Y부터 화면 아래까지 채운다 */
 const fillGround = (g: Phaser.GameObjects.Graphics, v: View, color: number, alpha: number, top: (x: number) => number): void => {
   const pts: Phaser.Math.Vector2[] = [];
@@ -110,21 +193,14 @@ export const drawSurround = (g: Phaser.GameObjects.Graphics, area: Area, stageId
 
   // 위쪽 하늘: 화면 맨 위에서 SKY_END까지 바탕색으로 옅어진다
   const skyTop = Math.min(v.top, 0);
-  const skyAlpha = area === 'sunset' ? 0.95 : area === 'farm' ? 0.85 : 0.7;
+  const skyAlpha = { sunset: 0.95, farm: 0.85, barn: 0.7, snow: 0.85, cabin: 0.75, aurora: 0.95 }[area];
   g.fillGradientStyle(tint.sky, tint.sky, tint.background, tint.background, skyAlpha, skyAlpha, 0, 0);
   g.fillRect(v.left, skyTop, v.width, SKY_END - skyTop);
 
   if (area === 'farm') {
     if (dark) {
       // 밤하늘 별
-      for (const k of cells(v.left, v.right, 90)) {
-        for (let row = 0; 150 - row * 120 > v.top - 120; row++) {
-          const sx = k * 90 + hash(stageId, k, row) * 70;
-          const sy = 150 - row * 120 - hash(stageId, k, row + 50) * 110;
-          if (sy < v.top || sy > SKY_END - 30) continue;
-          g.fillStyle(tint.accent, 0.35 + hash(stageId, k, row + 90) * 0.35).fillCircle(sx, sy, 2 + hash(stageId, k, row + 130) * 1.5);
-        }
-      }
+      drawStars(g, v, stageId, tint.accent);
     } else {
       // 뭉게구름
       for (const k of cells(v.left, v.right, 260)) {
@@ -157,17 +233,7 @@ export const drawSurround = (g: Phaser.GameObjects.Graphics, area: Area, stageId
     g.lineStyle(3, tint.accent, 0.9);
     for (const k of cells(v.left, v.right, plank)) g.lineBetween(k * plank, v.top, k * plank, v.bottom);
     // 지붕 서까래와 들보 (위쪽): 판자보다 조금 진한 색
-    const beam = dark ? 0x3d3026 : 0xdcc39b;
-    const tie = SKY_END - 26;
-    const apex = Math.min(v.top, 0) + 12;
-    const span = Math.max(GAME_WIDTH / 2 + 300, (v.right - v.left) / 2 + 120);
-    const cx = GAME_WIDTH / 2;
-    const slope = (tie - apex) / span;
-    g.fillStyle(tint.background, 1).fillRect(v.left, tie - 7, v.width, 14);
-    g.lineStyle(14, beam, 0.9);
-    g.lineBetween(v.left, tie, v.right, tie);
-    g.lineBetween(cx, apex, cx - span, apex + slope * span).lineBetween(cx, apex, cx + span, apex + slope * span);
-    g.lineBetween(cx, apex, cx, tie);
+    drawRafters(g, v, dark ? 0x3d3026 : 0xdcc39b, tint.background);
     // 바닥 지푸라기 (짧은 지푸라기 몇 가닥, 빗금 무늬는 쓰지 않는다)
     fillGround(g, v, tint.ground, dark ? 0.9 : 0.8, () => GROUND_Y);
     const straw = dark ? 0x5a4a2c : 0xdcbf72;
@@ -179,6 +245,107 @@ export const drawSurround = (g: Phaser.GameObjects.Graphics, area: Area, stageId
       const a = (hash(stageId, k, 19) - 0.5) * 1.2;
       g.lineBetween(px, py, px + Math.cos(a) * 18, py + Math.sin(a) * 18);
     }
+    return;
+  }
+
+  if (area === 'snow') {
+    if (dark) {
+      drawStars(g, v, stageId, tint.accent, 0.9);
+    } else {
+      // 내리는 눈송이 (여섯 갈래 선, 원 모양 아님)
+      g.lineStyle(3, 0xffffff, 0.95);
+      for (const k of cells(v.left, v.right, 80)) {
+        for (let row = 0; 150 - row * 100 > v.top - 100; row++) {
+          const fx = k * 80 + hash(stageId, k, row) * 60;
+          const fy = 150 - row * 100 - hash(stageId, k, row + 50) * 90;
+          if (fy < v.top || fy > SKY_END - 30) continue;
+          const s = 6 + hash(stageId, k, row + 90) * 5;
+          for (let i = 0; i < 3; i++) {
+            const a = (i * Math.PI) / 3 + hash(stageId, k, row + 130);
+            g.lineBetween(fx - Math.cos(a) * s, fy - Math.sin(a) * s, fx + Math.cos(a) * s, fy + Math.sin(a) * s);
+          }
+        }
+      }
+    }
+    // 눈 쌓인 땅 + 눈 더미 + 눈 모자를 쓴 풀 포기
+    fillGround(g, v, tint.ground, 0.95, (px) => GROUND_Y + Math.sin(px / 110) * 7);
+    for (const k of cells(v.left, v.right, 150)) {
+      const px = k * 150 + hash(stageId, k, 37) * 90;
+      g.fillStyle(tint.accent, dark ? 0.16 : 0.9).fillEllipse(px, GROUND_Y + 12 + hash(stageId, k, 38) * 12, 90 + hash(stageId, k, 39) * 50, 24);
+    }
+    const tuft = dark ? 0x4a5a58 : 0xa3b3a6;
+    g.lineStyle(3, tuft, 0.9);
+    for (const k of cells(v.left, v.right, 90)) {
+      const px = k * 90 + hash(stageId, k, 47) * 50;
+      const py = GROUND_Y + 30 + hash(stageId, k, 48) * Math.max(10, v.bottom - GROUND_Y - 44);
+      if (py > v.bottom - 6) continue;
+      g.lineBetween(px, py, px - 5, py - 11).lineBetween(px, py, px, py - 14).lineBetween(px, py, px + 5, py - 11);
+    }
+    return;
+  }
+
+  if (area === 'cabin') {
+    // 통나무 벽 (가로 줄)
+    const log = 72;
+    g.lineStyle(3, tint.accent, 0.9);
+    for (const k of cells(v.top, v.bottom, log)) g.lineBetween(v.left, k * log, v.right, k * log);
+    // 서까래 · 들보 + 처마에 매달린 고드름
+    const tie = drawRafters(g, v, dark ? 0x4a3322 : 0xc9a578, tint.background);
+    const ice = dark ? 0x6a7c9a : 0xeaf2ff;
+    for (const k of cells(v.left, v.right, 54)) {
+      if (hash(stageId, k, 57) < 0.4) continue;
+      const ix = k * 54 + hash(stageId, k, 58) * 30;
+      g.fillStyle(ice, 0.95).fillTriangle(ix - 6, tie + 7, ix + 6, tie + 7, ix, tie + 7 + 12 + hash(stageId, k, 59) * 16);
+    }
+    // 창문 너머로 보이는 눈 (창틀은 들보 색)
+    for (const k of cells(v.left, v.right, 420)) {
+      if (hash(stageId, k, 67) < 0.5) continue;
+      const wx = k * 420 + hash(stageId, k, 68) * 200;
+      const wy = Math.max(v.top, -40) + 14;
+      g.fillStyle(dark ? 0x26304a : 0xf2f7ff, dark ? 0.85 : 0.7).fillRect(wx, wy, 84, 64);
+      g.lineStyle(5, dark ? 0x4a3322 : 0xc9a578, 0.9).strokeRect(wx, wy, 84, 64);
+      g.lineBetween(wx + 42, wy, wx + 42, wy + 64).lineBetween(wx, wy + 32, wx + 84, wy + 32);
+    }
+    // 나무 바닥 (가로 줄) + 털 깔개
+    fillGround(g, v, tint.ground, dark ? 0.95 : 0.85, () => GROUND_Y);
+    g.lineStyle(3, dark ? 0x3a2819 : 0xc79f72, 0.8);
+    for (let ly = GROUND_Y + 24; ly < v.bottom; ly += 26) g.lineBetween(v.left, ly, v.right, ly);
+    for (const k of cells(v.left, v.right, 380)) {
+      if (hash(stageId, k, 77) < 0.5) continue;
+      const rx = k * 380 + hash(stageId, k, 78) * 160;
+      g.fillStyle(dark ? 0x6a3a34 : 0xc98f7a, 0.7).fillRoundedRect(rx, GROUND_Y + 14, 150, 26, 8);
+      g.lineStyle(2, dark ? 0x8a5a50 : 0xa8705c, 0.8);
+      for (let i = 0; i <= 10; i++) g.lineBetween(rx + 6 + i * 13.8, GROUND_Y + 40, rx + 6 + i * 13.8, GROUND_Y + 48);
+    }
+    return;
+  }
+
+  if (area === 'aurora') {
+    drawStars(g, v, stageId, tint.accent, dark ? 1 : 0.6);
+    // 오로라 띠 (초록 · 보라, 하늘 안에서)
+    const ribbon = (y0: number, amp: number, thick: number, color: number, alpha: number, phase: number) => {
+      const pts: Phaser.Math.Vector2[] = [];
+      const xs: number[] = [];
+      for (let px = v.left - 24; px <= v.right + 24; px += 24) xs.push(px);
+      for (const px of xs) pts.push(new Phaser.Math.Vector2(px, y0 + Math.sin(px / 130 + phase) * amp));
+      for (const px of [...xs].reverse()) pts.push(new Phaser.Math.Vector2(px, y0 + thick + Math.sin(px / 170 + phase + 1) * amp));
+      g.fillStyle(color, alpha).fillPoints(pts, true);
+    };
+    const ph = hash(stageId, 0, 87) * 6;
+    ribbon(SKY_END - 140, 14, 70, dark ? 0x4fd6a0 : 0xa8e6cc, dark ? 0.28 : 0.5, ph);
+    ribbon(SKY_END - 100, 12, 46, dark ? 0x9a6ae0 : 0xcdb8f0, dark ? 0.26 : 0.45, ph + 2);
+    // 침엽수 실루엣 + 달빛 받은 눈밭
+    const pine = dark ? 0x141a36 : 0x9ea6cc;
+    for (const k of cells(v.left, v.right, 64)) {
+      const px = k * 64 + hash(stageId, k, 88) * 30;
+      const hgt = 46 + hash(stageId, k, 89) * 40;
+      for (let tier = 0; tier < 3; tier++) {
+        const ty = GROUND_Y + 8 - (tier * hgt) / 3;
+        const half = 18 + (2 - tier) * 6;
+        g.fillStyle(pine, 0.95).fillTriangle(px - half, ty, px + half, ty, px, ty - hgt / 2);
+      }
+    }
+    fillGround(g, v, tint.ground, 0.95, (px) => GROUND_Y + 8 + Math.sin(px / 120) * 6);
     return;
   }
 
