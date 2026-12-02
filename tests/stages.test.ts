@@ -67,6 +67,27 @@ describe('stage data', () => {
   });
 });
 
+/**
+ * 울타리를 부수지 않고도 ★3이 되는 스테이지 (GDD 5.3 규칙 5, 11.1 TODO). 재배치가 끝나면 목록에서 지운다.
+ * 이 목록의 스테이지는 규칙을 어기고 있어야 하며, 고쳐졌는데 목록에 남아 있으면 테스트가 실패해 지우게 한다.
+ */
+const FENCE_REWORK_PENDING = new Set([32, 34, 36, 39, 40, 41, 43, 46, 48, 50, 51, 52, 53, 55, 56, 58, 60]);
+
+/** 울타리를 일반 벽으로 셌을 때 ★3이 안 되어야(= 울타리를 부숴야 ★3) 규칙 5를 만족한다 */
+const needsFenceBreak = (stage: StageDef): boolean => {
+  const a = analyzeStage(stage, 0.1);
+  return a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > stage.designMinBounces;
+};
+
+describe('fence stages need the fence broken for ★3 (GDD 5.3 rule 5)', () => {
+  for (const stage of STAGES.filter((s) => s.blocks.some((b) => b.type === 'fence'))) {
+    const run = FENCE_REWORK_PENDING.has(stage.id) ? it.fails : it;
+    run(`stage ${stage.id}`, () => {
+      expect(needsFenceBreak(stage)).toBe(true);
+    }, 60_000);
+  }
+});
+
 describe('auto validation (GDD 5.3, 5.5)', () => {
   for (const stage of STAGES) {
     it(`stage ${stage.id}`, () => {

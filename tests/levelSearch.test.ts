@@ -137,6 +137,8 @@ it.skipIf(!input)(
         // 난이도 폭 하한 (GDD 5.3 규칙 8, 엄격한 규칙이 아닌 안전선): 클리어 약 4° 이상 · ★3 폭의 1.5배 이상, ★3 약 0.75° 이상
         if (a.clearAngles < MIN_CLEAR_SAMPLES || a.clearAngles < 1.5 * a.star3Angles || a.star3Angles < MIN_STAR3_SAMPLES) continue;
         if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
+        // 울타리 스테이지: 울타리를 부숴야만 ★3 (GDD 5.3 규칙 5)
+        if (a.minBouncesFenceAsWall !== null && a.minBouncesFenceAsWall <= t.B) continue;
         found.push({ raw: r, star3: a.star3Angles, clear: a.clearAngles });
       }
       found.sort((x, y) => Math.abs(x.star3 - t.want) - Math.abs(y.star3 - t.want));
