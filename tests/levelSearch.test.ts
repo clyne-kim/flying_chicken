@@ -30,6 +30,9 @@ interface Template {
 }
 
 const input = process.env.LEVEL_SEARCH;
+/** 0.25° 간격으로 센 칸 수. 24칸 = 약 6°, 4칸 = 약 1° */
+const MIN_CLEAR_SAMPLES = 24;
+const MIN_STAR3_SAMPLES = 4;
 
 const rand = (lo: number, hi: number) => Math.round((lo + Math.random() * (hi - lo)) / 10) * 10;
 
@@ -131,6 +134,8 @@ it.skipIf(!input)(
         const a = analyzeStage(stage, 0.25);
         if (a.minBounces !== t.B || a.directHit || a.star3Angles === 0) continue;
         if (a.clearAngles <= a.star3Angles) continue;
+        // 난이도 기준 (GDD 5.3 규칙 8): 클리어는 약 6° 이상이고 ★3 폭의 2배 이상 (0.25° 간격 기준 24칸), ★3은 약 1° 이상
+        if (a.clearAngles < MIN_CLEAR_SAMPLES || a.clearAngles < 2 * a.star3Angles || a.star3Angles < MIN_STAR3_SAMPLES) continue;
         if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
         found.push({ raw: r, star3: a.star3Angles, clear: a.clearAngles });
       }
