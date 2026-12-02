@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { COLORS, CSS, GAME_WIDTH } from '../config';
-import { currentStageId, isUnlocked, totalStars, type Stars } from '../meta/progress';
+import { FARM_SIZE, currentStageId, farmOf, isUnlocked, totalStars, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_GOLDEN_FEED } from '../platform';
 import type { GimmickId } from '../core/stage';
@@ -9,6 +9,7 @@ import { STAGES } from '../stages/loadStages';
 import { t as tr } from '../i18n';
 import { onBack } from '../native';
 import { palette } from '../theme';
+import { drawRidge } from '../ui/farm';
 import { createGimmickIcon } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawStar, goldenFeedChip, icons, label, type GoldenFeedChip, fitWidth, pinToScreen } from '../ui/widgets';
@@ -36,6 +37,12 @@ export interface StageSelectData {
   /** 처음에 화면 가운데로 보여줄 스테이지 */
   readonly focusId?: number;
 }
+
+/** 2농장 (눈 덮인 산골) 지도 색: 바탕 · 풀 무더기 대신 눈 무더기 · 눈길 (GDD 5.6, 8.4) */
+const FARM2_MAP = {
+  light: { tint: 0xeceef6, patch: 0xf7f8fd, road: 0xdfe3ef, dash: 0xc6cce0 },
+  dark: { tint: 0x181c2c, patch: 0x262c40, road: 0x40485e, dash: 0x58627e },
+} as const;
 
 const nodePos = (id: number, worldH: number) => ({
   x: XS[(id - 1) % XS.length]!,
@@ -74,10 +81,21 @@ export class StageSelectScene extends Phaser.Scene {
     // 풀 무더기 · 흙길. 화면이 넓으면 바깥쪽에도 풀을 깐다
     const bg = this.add.graphics();
     const wide = v.left < -100;
+    const f2 = FARM2_MAP[t.name];
+    const hasFarm2 = count > FARM_SIZE;
+    // 2농장 구간: 1농장과 30 · 31스테이지 사이 지점을 경계로 위쪽 바탕을 눈 덮인 색으로 칠하고 산 능선을 얹는다
+    const boundaryY = hasFarm2 ? (nodePos(FARM_SIZE, this.worldH).y + nodePos(FARM_SIZE + 1, this.worldH).y) / 2 : 0;
+    if (hasFarm2) {
+      bg.fillStyle(f2.tint, 1).fillRect(v.left - 200, 0, v.width + 400, boundaryY);
+    }
     for (let i = 0; i < count; i += 2) {
       const p = nodePos(i + 1, this.worldH);
-      bg.fillStyle(t.grassPatch).fillCircle(p.x > 360 ? 90 : 640, p.y - 60, 110);
+      const inFarm2 = farmOf(i + 1) >= 2;
+      bg.fillStyle(inFarm2 ? f2.patch : t.grassPatch).fillCircle(p.x > 360 ? 90 : 640, p.y - 60, 110);
       if (wide) bg.fillCircle(p.x > 360 ? v.right - 70 : v.left + 70, p.y + 40, 100);
+    }
+    if (hasFarm2) {
+      drawRidge(bg, { left: v.left - 200, right: v.right + 200, baseY: boundaryY + 30, bottomY: boundaryY + 90, wavy: true, scale: 0.9 });
     }
     const pts = STAGES.map((s) => {
       const p = nodePos(s.id, this.worldH);
@@ -85,15 +103,37 @@ export class StageSelectScene extends Phaser.Scene {
     });
     const spline = new Phaser.Curves.Spline(pts);
     const road = spline.getPoints(count * 12);
-    bg.lineStyle(34, t.road).strokePoints(road);
-    road.forEach((p, i) => {
-      if (i % 3 === 0) bg.fillStyle(t.roadDash).fillCircle(p.x, p.y, 3);
-    });
+    // 길도 농장마다 색이 다르다 (30 → 31 구간 가운데부터 눈길)
+    const swap = hasFarm2 ? (FARM_SIZE - 1) * 12 + 6 : road.length;
+    const drawRoad = (from: number, to: number, color: number, dash: number): void => {
+      bg.lineStyle(34, color).strokePoints(road.slice(from, to + 1));
+      for (let i = from; i <= to; i++) if (i % 3 === 0) bg.fillStyle(dash).fillCircle(road[i]!.x, road[i]!.y, 3);
+    };
+    drawRoad(0, Math.min(swap, road.length - 1), t.road, t.roadDash);
+    if (hasFarm2) drawRoad(swap, road.length - 1, f2.road, f2.dash);
+
+    // 2농장 입구 표지판: 산 능선 위에 농장 이름 (30스테이지를 깨기 전에는 잠금 안내)
+    if (hasFarm2) {
+      const farmUnlocked = isUnlocked(progress, FARM_SIZE + 1);
+      const by = boundaryY - 8;
+      const bx = 190;
+      const title = label(this, bx, by - 22, tr('farm.2.label'), { size: 22, color: '#FFF4E0', maxWidth: 300 });
+      const name = label(this, bx, by + 14, farmUnlocked ? tr('select.farm2.gate') : tr('select.farm2.locked'), { size: farmUnlocked ? 28 : 22, color: '#FFF4E0', maxWidth: 290 });
+      const bw = Math.max(title.displayWidth, name.displayWidth) + 48;
+      const sg = this.add.graphics();
+      sg.fillStyle(0x6b4423).fillRoundedRect(bx - bw / 2, by - 48, bw, 96, 24);
+      sg.lineStyle(4, 0x3a2a1e).strokeRoundedRect(bx - bw / 2, by - 48, bw, 96, 24);
+      if (!farmUnlocked) sg.setAlpha(0.85);
+      title.setDepth(1);
+      name.setDepth(1);
+    }
 
     // 구역 표지판
     for (let a = 0; a < AREAS.length; a++) {
       const first = a * 10 + 1;
       if (first > count) break;
+      // 2농장 첫 구역은 입구 표지판이 대신한다
+      if (first === FARM_SIZE + 1) continue;
       const p = nodePos(first, this.worldH);
       const sign = label(this, GAME_WIDTH / 2, p.y + 165, tr(AREAS[a]!), { size: 24, color: '#FFF4E0', maxWidth: 560 });
       const sg = this.add.graphics();

@@ -44,6 +44,15 @@ void loadFontsFor(locale()).then(() => {
     });
   }
 
+  // ?select=N: 타이틀을 건너뛰고 스테이지 선택 화면을 N번 스테이지 위치로 (개발 · 화면 확인용)
+  const select = Number(new URLSearchParams(window.location.search).get('select'));
+  if (Number.isInteger(select) && select >= 1) {
+    game.events.once(Phaser.Core.Events.READY, () => {
+      game.scene.stop('Title');
+      game.scene.start('StageSelect', { focusId: select });
+    });
+  }
+
   // OS 설정(또는 저장된 테마)이 바뀌면 실행 중인 장면을 다시 그린다
   initTheme(restartActiveScenes(game));
   initNative(game);

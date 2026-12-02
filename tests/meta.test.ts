@@ -19,6 +19,9 @@ import {
   starsForBounces,
   starThresholds,
   totalStars,
+  farmIntroAt,
+  farmOf,
+  markFarmSeen,
 } from '../src/meta/progress';
 import { SAVE_KEY, defaultSave, loadSave, parseSave, writeSave, type KeyValueStore } from '../src/meta/save';
 
@@ -118,6 +121,16 @@ describe('progress (GDD 4.4)', () => {
     expect(currentStageId(p, 3)).toBe(3);
   });
 
+  it('knows which farm a stage belongs to and where a new farm starts (GDD 5.6)', () => {
+    expect([1, 30, 31, 60].map(farmOf)).toEqual([1, 1, 2, 2]);
+    expect([1, 30, 31, 32, 60].map(farmIntroAt)).toEqual([null, null, 2, null, null]);
+  });
+
+  it('remembers seen farm intros once', () => {
+    const p = markFarmSeen(markFarmSeen(emptyProgress(), 2), 2);
+    expect(p.seenFarms).toEqual([2]);
+  });
+
   it('remembers seen gimmick intros once', () => {
     const p = markIntroSeen(markIntroSeen(emptyProgress(), 'fox'), 'fox');
     expect(p.seenIntros).toEqual(['fox']);
@@ -125,6 +138,14 @@ describe('progress (GDD 4.4)', () => {
 });
 
 describe('save', () => {
+  it('reads seen farm intros, ignoring bad values and old saves without them', () => {
+    const mem = { map: new Map<string, string>(), getItem(k: string) { return this.map.get(k) ?? null; }, setItem(k: string, v: string) { this.map.set(k, v); } };
+    mem.map.set(SAVE_KEY, JSON.stringify({ v: 2, progress: { best: {}, seenIntros: [], seenFarms: [2, 1, 'x', 2.5] } }));
+    expect(loadSave(mem, 0).progress.seenFarms).toEqual([2]);
+    mem.map.set(SAVE_KEY, JSON.stringify({ v: 2, progress: { best: {}, seenIntros: [] } }));
+    expect(loadSave(mem, 0).progress.seenFarms).toEqual([]);
+  });
+
   const memory = (): KeyValueStore & { map: Map<string, string> } => {
     const map = new Map<string, string>();
     return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) };
@@ -157,7 +178,7 @@ describe('save', () => {
     const old = {
       v: 1,
       goldenFeed: { count: 0, timerStart: 1 },
-      progress: { best: { 1: 3, 2: 2 }, seenIntros: ['fox'] },
+      progress: { best: { 1: 3, 2: 2 }, seenIntros: ["fox"], seenFarms: [] },
       settings: { sound: false, music: true, vibration: false },
     };
     const d = parseSave(JSON.stringify(old), 5);

@@ -14,9 +14,23 @@ export interface Progress {
   readonly best: Readonly<Record<number, Stars>>;
   /** 소개 팝업을 이미 본 기믹 */
   readonly seenIntros: readonly GimmickId[];
+  /** 전환 연출을 이미 본 농장 번호 (2농장 이상, GDD 5.6) */
+  readonly seenFarms: readonly number[];
 }
 
-export const emptyProgress = (): Progress => ({ best: {}, seenIntros: [] });
+export const emptyProgress = (): Progress => ({ best: {}, seenIntros: [], seenFarms: [] });
+
+/** 농장 하나의 스테이지 수. 1농장 1~30, 2농장 31~60 (GDD 5.6) */
+export const FARM_SIZE = 30;
+
+/** 스테이지가 속한 농장 번호 (1부터) */
+export const farmOf = (stageId: number): number => Math.max(1, Math.ceil(stageId / FARM_SIZE));
+
+/** 2농장 이상의 첫 스테이지면 그 농장 번호, 아니면 null (전환 연출을 보여주는 스테이지) */
+export const farmIntroAt = (stageId: number): number | null => {
+  const farm = farmOf(stageId);
+  return farm >= 2 && stageId === (farm - 1) * FARM_SIZE + 1 ? farm : null;
+};
 
 /** ★2 기준: B + STAR2_EXTRA 이하 (지금은 모든 스테이지 공통, GDD 4.4) */
 export const STAR2_EXTRA = 1;
@@ -58,6 +72,9 @@ export const recordClear = (p: Progress, id: number, stars: Stars): ClearResult 
   const best = firstClear || improved ? { ...p.best, [id]: stars } : p.best;
   return { progress: { ...p, best }, stars, firstClear, improved };
 };
+
+export const markFarmSeen = (p: Progress, farm: number): Progress =>
+  p.seenFarms.includes(farm) ? p : { ...p, seenFarms: [...p.seenFarms, farm] };
 
 export const markIntroSeen = (p: Progress, g: GimmickId): Progress =>
   p.seenIntros.includes(g) ? p : { ...p, seenIntros: [...p.seenIntros, g] };

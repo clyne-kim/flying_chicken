@@ -92,7 +92,12 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
     ? (pr.seenIntros as unknown[]).filter((g): g is GimmickId => typeof g === 'string' && GIMMICKS.includes(g))
     : [];
 
-  return { v: SAVE_VERSION, goldenFeed, pathItems, progress: { best, seenIntros }, settings };
+  // 농장 전환 연출 (버전 2 도중에 추가: 없으면 아직 안 본 것으로)
+  const seenFarms = Array.isArray(pr?.seenFarms)
+    ? (pr.seenFarms as unknown[]).filter((f): f is number => typeof f === 'number' && Number.isInteger(f) && f >= 2)
+    : [];
+
+  return { v: SAVE_VERSION, goldenFeed, pathItems, progress: { best, seenIntros, seenFarms }, settings };
 };
 
 export const loadSave = (store: KeyValueStore | null, now: number): SaveData => {
