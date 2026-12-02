@@ -7,7 +7,7 @@ import { createEgg, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
 import { button, icons, label } from '../ui/widgets';
 
-/** 타이틀 (GDD 7.1): 아무 곳이나 탭하면 시작. 닭다리 보유량은 표시하지 않는다 */
+/** 타이틀 (GDD 7.1): 아무 곳이나 탭하면 시작. 황금모이 보유량은 표시하지 않는다 */
 export class TitleScene extends Phaser.Scene {
   constructor() {
     super('Title');

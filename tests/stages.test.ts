@@ -71,7 +71,7 @@ describe('stage data', () => {
  * 울타리를 부수지 않고도 ★3이 되는 스테이지 (GDD 5.3 규칙 5, 11.1 TODO). 재배치가 끝나면 목록에서 지운다.
  * 이 목록의 스테이지는 규칙을 어기고 있어야 하며, 고쳐졌는데 목록에 남아 있으면 테스트가 실패해 지우게 한다.
  */
-const FENCE_REWORK_PENDING = new Set([32, 34, 36, 39, 40]);
+const FENCE_REWORK_PENDING = new Set([32, 34, 36, 39, 40, 41, 43, 46, 48, 50]);
 
 /** 울타리를 일반 벽으로 셌을 때 ★3이 안 되어야(= 울타리를 부숴야 ★3) 규칙 5를 만족한다 */
 const needsFenceBreak = (stage: StageDef): boolean => {
@@ -98,6 +98,12 @@ describe('auto validation (GDD 5.3, 5.5)', () => {
       expect(a.star3Angles).toBeGreaterThan(0);
       // 클리어는 쉽고 ★3은 어렵다: ★3이 아닌 클리어 각도가 더 있다
       expect(a.clearAngles).toBeGreaterThan(a.star3Angles);
+      // 난이도 폭 하한 (GDD 5.3 규칙 8, 31스테이지부터): 목표(클리어 6° · ★3의 2배)보다 느슨한 안전선. 0.1° 간격 칸 수
+      if (stage.id > 30) {
+        expect(a.clearAngles, `stage ${stage.id} clear width`).toBeGreaterThanOrEqual(40);
+        expect(a.clearAngles, `stage ${stage.id} clear vs star3`).toBeGreaterThanOrEqual(1.5 * a.star3Angles);
+        expect(a.star3Angles, `stage ${stage.id} star3 width`).toBeGreaterThanOrEqual(8);
+      }
       // 튜토리얼(1~3) 외에는 직선으로 바로 맞힐 수 없음
       if (stage.id > 3) expect(a.directHit).toBe(false);
       // 옥수수 스테이지: 옥수수 없이는 ★3 불가

@@ -16,11 +16,11 @@ import {
 } from '../core/sim';
 import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
-import { formatCountdown } from '../meta/drumsticks';
+import { formatCountdown } from '../meta/goldenFeed';
 import { PATH_ITEM, pathItemUseful, previewWithItem, shouldSuggestPathItem } from '../meta/pathItem';
 import { isCleared, starsForBounces, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
-import { USES_DRUMSTICKS } from '../platform';
+import { USES_GOLDEN_FEED } from '../platform';
 import { STAGES } from '../stages/loadStages';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
@@ -28,7 +28,7 @@ import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
 import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack } from '../ui/figures';
-import { button, drawCard, drawDrumstick, drawStar, drumstickChip, fitWidth, icons, label, scrim, type DrumstickChip } from '../ui/widgets';
+import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
 import { fitCamera, type View } from '../ui/viewport';
 import type { ResultData } from './ResultScene';
 
@@ -62,7 +62,7 @@ export interface GameData {
   readonly failStreak?: number;
 }
 
-/** 인게임: 조준 · 점선 미리보기 · 비행 · 기믹 · 닭다리 소모 · 클리어 연출 */
+/** 인게임: 조준 · 점선 미리보기 · 비행 · 기믹 · 황금모이 소모 · 클리어 연출 */
 export class GameScene extends Phaser.Scene {
   private tuning!: Tuning;
   private stage!: StageDef;
@@ -104,7 +104,7 @@ export class GameScene extends Phaser.Scene {
   /** 튕김 점 옆에 지금 받을 별 (GDD 7.2) */
   private tierGfx!: Phaser.GameObjects.Graphics;
   private shownTier: Stars | null = null;
-  private chip: DrumstickChip | null = null;
+  private chip: GoldenFeedChip | null = null;
   private emptyCard: Phaser.GameObjects.Container | null = null;
   private emptyTimer: Phaser.GameObjects.Text | null = null;
   private pauseLayer: Phaser.GameObjects.Container | null = null;
@@ -217,7 +217,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 경로보기를 쓸 수 있는 판인지: 앱이고, 기본 미리보기가 3보다 짧을 때만 (1~10스테이지는 효과가 없어 숨김) */
   private pathUsable(): boolean {
-    return USES_DRUMSTICKS && pathItemUseful(this.basePreview());
+    return USES_GOLDEN_FEED && pathItemUseful(this.basePreview());
   }
 
   /** 다시 시작해도 이어지는 이번 판 상태 */
@@ -310,8 +310,8 @@ export class GameScene extends Phaser.Scene {
     if (t.name === 'dark') pill.lineStyle(4, t.wall).strokeRoundedRect(GAME_WIDTH / 2 - pw / 2, 84 - 32, pw, 64, 32);
     this.shotsText = label(this, GAME_WIDTH / 2, 140, '', { size: 24, color: t.css.muted });
 
-    if (USES_DRUMSTICKS) {
-      this.chip = drumstickChip(this, GAME_WIDTH - 104, 84);
+    if (USES_GOLDEN_FEED) {
+      this.chip = goldenFeedChip(this, GAME_WIDTH - 104, 84);
       this.pinEdge(this.chip.root, 'right', 104);
     } else {
       const retry = button(this, {
@@ -401,11 +401,11 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: [text, g], alpha: 0, delay: 2600, duration: 400, onComplete: () => { text.destroy(); g.destroy(); } });
   }
 
-  // ---------------------------------------------------------------- drumsticks
+  // ---------------------------------------------------------------- goldenFeed
 
-  /** 닭다리가 0개면 발사 위치에 광고 버튼 + 충전 타이머 (GDD 7.4) */
+  /** 황금모이가 0개면 발사 위치에 광고 버튼 + 충전 타이머 (GDD 7.4) */
   private updateEmptyCard(): void {
-    const show = USES_DRUMSTICKS && this.phase === 'ready' && !store.canLaunch();
+    const show = USES_GOLDEN_FEED && this.phase === 'ready' && !store.canLaunch();
     if (!show) {
       this.emptyCard?.destroy();
       this.emptyCard = null;
@@ -429,7 +429,7 @@ export class GameScene extends Phaser.Scene {
       textWidth: 380,
       primary: true,
       size: 34,
-      icon: (ig) => drawDrumstick(ig, 230, 0, 40),
+      icon: (ig) => drawGoldenFeed(ig, 230, 0, 40),
       onTap: () => {
         ad.setEnabled(false);
         void showRewardedAd().then((res) => {
@@ -447,7 +447,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private refreshEmptyTimer(): void {
-    const ms = store.msToNextDrumstick();
+    const ms = store.msToNextGoldenFeed();
     if (this.emptyTimer) fitWidth(this.emptyTimer.setText(ms === null ? '' : tr('game.empty.wait', { time: formatCountdown(ms) })), 560);
   }
 
@@ -496,7 +496,7 @@ export class GameScene extends Phaser.Scene {
   private maybeSuggestPath(): void {
     if (this.pathActive || !this.pathUsable() || this.phase !== 'ready') return;
     if (!shouldSuggestPathItem(this.failStreak)) return;
-    // 닭다리 0개면 닭다리 광고 카드가 떠 있으므로 제안하지 않는다 (다음 실패 때 다시 확인)
+    // 황금모이 0개면 황금모이 광고 카드가 떠 있으므로 제안하지 않는다 (다음 실패 때 다시 확인)
     if (!store.canLaunch()) return;
     this.failStreak = 0;
     this.showPathCard(true);
@@ -806,7 +806,7 @@ export class GameScene extends Phaser.Scene {
     if (this.phase !== 'ready') return;
     // 카메라가 설계 영역 가운데로 옮겨져 있으므로 화면 좌표(p.x)가 아니라 월드 좌표로 본다
     if (p.worldY < ARENA.y - 20) return; // 상단 HUD 영역은 조준 시작 안 함
-    if (!store.canLaunch()) return; // 닭다리 0개: 광고 카드가 떠 있음
+    if (!store.canLaunch()) return; // 황금모이 0개: 광고 카드가 떠 있음
     this.phase = 'aiming';
     this.aimDir = null;
     audio.play('aim');
@@ -838,7 +838,7 @@ export class GameScene extends Phaser.Scene {
     this.aimDir = null;
     this.previewGfx.clear();
     this.bounceLabels.forEach((t) => t.setVisible(false));
-    // 취소이거나 닭다리가 없으면 발사하지 않음 (취소는 닭다리 소모 없음)
+    // 취소이거나 황금모이가 없으면 발사하지 않음 (취소는 황금모이 소모 없음)
     if (!dir || !store.spendForLaunch()) {
       this.phase = 'ready';
       this.updateEmptyCard();

@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { COLORS, CSS, GAME_WIDTH } from '../config';
 import { currentStageId, isUnlocked, totalStars, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
-import { USES_DRUMSTICKS } from '../platform';
+import { USES_GOLDEN_FEED } from '../platform';
 import type { GimmickId } from '../core/stage';
 import { STAGES } from '../stages/loadStages';
 import { t as tr } from '../i18n';
@@ -11,7 +11,7 @@ import { onBack } from '../native';
 import { palette } from '../theme';
 import { createGimmickIcon } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
-import { button, drawStar, drumstickChip, icons, label, type DrumstickChip, fitWidth, pinToScreen } from '../ui/widgets';
+import { button, drawStar, goldenFeedChip, icons, label, type GoldenFeedChip, fitWidth, pinToScreen } from '../ui/widgets';
 
 /** 위로 올라가는 세로 경로 맵 (GDD 7.1, 8.4, 8.5) */
 const TOP_BAR = 190;
@@ -44,7 +44,7 @@ const nodePos = (id: number, worldH: number) => ({
 
 export class StageSelectScene extends Phaser.Scene {
   private focusId: number | undefined;
-  private chip: DrumstickChip | null = null;
+  private chip: GoldenFeedChip | null = null;
   private areaText!: Phaser.GameObjects.Text;
   private worldH = 0;
 
@@ -127,8 +127,8 @@ export class StageSelectScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(11);
     drawStar(starLine, sw / 2 - st.width / 2 - 8, 130, 15, true);
-    if (USES_DRUMSTICKS) {
-      this.chip = drumstickChip(this, sw - 104, 84);
+    if (USES_GOLDEN_FEED) {
+      this.chip = goldenFeedChip(this, sw - 104, 84);
       pinToScreen(this.chip.root).setDepth(11);
     } else {
       this.chip = null;
@@ -188,7 +188,7 @@ export class StageSelectScene extends Phaser.Scene {
     const mid = cam.scrollY + cam.height / 2;
     const idx = Math.round((this.worldH - BOTTOM_PAD - mid) / SPACING);
     const area = tr(AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!);
-    // 닭다리 칩(앱)이 있으면 칩과 겹치지 않게 더 좁힌다
+    // 황금모이 칩(앱)이 있으면 칩과 겹치지 않게 더 좁힌다
     if (this.areaText.text !== area) fitWidth(this.areaText.setText(area), this.chip ? 240 : 380);
   }
 

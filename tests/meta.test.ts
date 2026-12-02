@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DRUMSTICK,
+  GOLDEN_FEED,
   canWatchAd,
   consume,
   formatCountdown,
   grant,
-  initialDrumsticks,
+  initialGoldenFeed,
   msToNext,
   rewardAd,
   settle,
-} from '../src/meta/drumsticks';
+} from '../src/meta/goldenFeed';
 import {
   currentStageId,
   emptyProgress,
@@ -23,11 +23,11 @@ import {
 import { SAVE_KEY, defaultSave, loadSave, parseSave, writeSave, type KeyValueStore } from '../src/meta/save';
 
 const MIN = 60_000;
-const I = DRUMSTICK.intervalMs;
+const I = GOLDEN_FEED.intervalMs;
 
-describe('drumsticks (GDD 6.1)', () => {
+describe('goldenFeed (GDD 6.1)', () => {
   it('starts with 10', () => {
-    expect(initialDrumsticks(0).count).toBe(10);
+    expect(initialGoldenFeed(0).count).toBe(10);
   });
 
   it('recharges 1 every 3 minutes up to 10', () => {
@@ -45,7 +45,7 @@ describe('drumsticks (GDD 6.1)', () => {
   });
 
   it('stops the timer at the cap and restarts it on the first launch', () => {
-    const full = initialDrumsticks(0);
+    const full = initialGoldenFeed(0);
     expect(msToNext(full, 30 * MIN)).toBeNull();
     const after = consume(full, 40 * MIN)!;
     expect(after.count).toBe(9);
@@ -53,21 +53,21 @@ describe('drumsticks (GDD 6.1)', () => {
   });
 
   it('cannot launch at 0', () => {
-    let s = initialDrumsticks(0);
+    let s = initialGoldenFeed(0);
     for (let i = 0; i < 10; i++) s = consume(s, 0)!;
     expect(s.count).toBe(0);
     expect(consume(s, 0)).toBeNull();
   });
 
   it('clear reward can go over the cap', () => {
-    const full = initialDrumsticks(0);
+    const full = initialGoldenFeed(0);
     expect(grant(full, 1, 30 * MIN).count).toBe(11);
     // 상한 이상이면 충전하지 않는다
     expect(settle(grant(full, 1, 30 * MIN), 90 * MIN).count).toBe(11);
   });
 
   it('ad is only available at 0 and gives 10', () => {
-    let s = initialDrumsticks(0);
+    let s = initialGoldenFeed(0);
     expect(canWatchAd(s, 0)).toBe(false);
     expect(rewardAd(s, 0)).toBeNull();
     for (let i = 0; i < 10; i++) s = consume(s, 0)!;
@@ -145,13 +145,18 @@ describe('save', () => {
     const d = loadSave(s, 5);
     expect(d.progress.best).toEqual({ 1: 3 });
     expect(d.progress.seenIntros).toEqual(['fox']);
-    expect(d.drumsticks.count).toBe(10);
+    expect(d.goldenFeed.count).toBe(10);
   });
 
-  it('drops stars, progress and drumsticks from the old (shot-based stars) format but keeps settings', () => {
+  it('reads the legacy `drumsticks` save key', () => {
+    const d = parseSave(JSON.stringify({ v: 2, drumsticks: { count: 7, timerStart: 3 } }), 5);
+    expect(d.goldenFeed).toEqual({ count: 7, timerStart: 3 });
+  });
+
+  it('drops stars, progress and goldenFeed from the old (shot-based stars) format but keeps settings', () => {
     const old = {
       v: 1,
-      drumsticks: { count: 0, timerStart: 1 },
+      goldenFeed: { count: 0, timerStart: 1 },
       progress: { best: { 1: 3, 2: 2 }, seenIntros: ['fox'] },
       settings: { sound: false, music: true, vibration: false },
     };

@@ -30,6 +30,9 @@ interface Template {
 }
 
 const input = process.env.LEVEL_SEARCH;
+/** 0.25° 간격으로 센 칸 수. 하한(느슨한 안전선): 16칸 = 약 4°, 3칸 = 약 0.75°. 목표 기준은 클리어 약 6° · ★3의 2배라 want로 가깝게 고른다 */
+const MIN_CLEAR_SAMPLES = 16;
+const MIN_STAR3_SAMPLES = 3;
 
 const rand = (lo: number, hi: number) => Math.round((lo + Math.random() * (hi - lo)) / 10) * 10;
 
@@ -131,6 +134,8 @@ it.skipIf(!input)(
         const a = analyzeStage(stage, 0.25);
         if (a.minBounces !== t.B || a.directHit || a.star3Angles === 0) continue;
         if (a.clearAngles <= a.star3Angles) continue;
+        // 난이도 폭 하한 (GDD 5.3 규칙 8, 엄격한 규칙이 아닌 안전선): 클리어 약 4° 이상 · ★3 폭의 1.5배 이상, ★3 약 0.75° 이상
+        if (a.clearAngles < MIN_CLEAR_SAMPLES || a.clearAngles < 1.5 * a.star3Angles || a.star3Angles < MIN_STAR3_SAMPLES) continue;
         if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
         // 울타리 스테이지: 울타리를 부숴야만 ★3 (GDD 5.3 규칙 5)
         if (a.minBouncesFenceAsWall !== null && a.minBouncesFenceAsWall <= t.B) continue;

@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { audio } from '../audio/audio';
-import { DRUMSTICK, formatCountdown } from '../meta/drumsticks';
+import { GOLDEN_FEED, formatCountdown } from '../meta/goldenFeed';
 import { store } from '../meta/store';
 import { fontFamily, t as tr } from '../i18n';
 import { palette } from '../theme';
 
-/** 공통 UI 조각: 버튼, 카드, 별, 닭다리 칩 (비주얼 시안 v1 · 다크모드 v1) */
+/** 공통 UI 조각: 버튼, 카드, 별, 황금모이 칩 (비주얼 시안 v1 · 다크모드 v1) */
 
 /** 현재 언어의 글꼴 (GDD 8.7). 언어를 바꾸면 장면을 다시 만들므로 그릴 때마다 읽는다 */
 export const font = (): string => fontFamily();
@@ -177,34 +177,43 @@ export const drawStar = (g: Phaser.GameObjects.Graphics, x: number, y: number, r
   g.lineStyle(Math.max(2, r * 0.1), COLORS.ink).strokePoints(pts, true);
 };
 
-/** 닭다리 아이콘 (GDD 6.1). empty면 점선 느낌의 빈 닭다리 */
-export const drawDrumstick = (g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, empty = false): void => {
+/** 황금모이 아이콘 (GDD 6.1): 반짝이는 황금 이삭. empty면 회색의 빈 이삭 */
+export const drawGoldenFeed = (g: Phaser.GameObjects.Graphics, x: number, y: number, size: number, empty = false): void => {
   const s = size / 24;
   const ink = empty ? Phaser.Display.Color.HexStringToColor(palette().css.muted).color : COLORS.ink;
-  // 뼈
-  g.lineStyle(3.4 * s, ink).lineBetween(x + (10.5 - 12) * s, y + (13.5 - 12) * s, x + (5.5 - 12) * s, y + (18.5 - 12) * s);
-  g.lineStyle(1.4 * s, 0xffffff).lineBetween(x + (10.5 - 12) * s, y + (13.5 - 12) * s, x + (5.5 - 12) * s, y + (18.5 - 12) * s);
-  for (const [cx, cy] of [
-    [4.2, 17.6],
-    [6.4, 19.8],
-  ] as const) {
-    g.fillStyle(0xffffff).fillCircle(x + (cx - 12) * s, y + (cy - 12) * s, 2 * s);
-    g.lineStyle(1.4 * s, ink).strokeCircle(x + (cx - 12) * s, y + (cy - 12) * s, 2 * s);
+  const fill = empty ? palette().off : COLORS.gold;
+  // 24칸 격자 좌표 → 화면 좌표
+  const X = (px: number) => x + (px - 12) * s;
+  const Y = (py: number) => y + (py - 12) * s;
+  // 줄기
+  g.lineStyle(1.5 * s, ink).lineBetween(X(12), Y(22), X(12), Y(8));
+  // 낟알 (기울어진 타원)
+  const grain = (cx: number, cy: number, rot: number) => {
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const ex = Math.cos(a) * 2;
+      const ey = Math.sin(a) * 3.4;
+      pts.push(V(X(cx + ex * Math.cos(rot) - ey * Math.sin(rot)), Y(cy + ex * Math.sin(rot) + ey * Math.cos(rot))));
+    }
+    g.fillStyle(fill).fillPoints(pts, true);
+    g.lineStyle(1.5 * s, ink).strokePoints(pts, true);
+  };
+  for (const gy of [16, 12, 8.5]) {
+    grain(8.8, gy, -0.7);
+    grain(15.2, gy, 0.7);
   }
-  // 살 (45도 기운 타원)
-  const pts: Phaser.Math.Vector2[] = [];
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    const ex = Math.cos(a) * 6.8;
-    const ey = Math.sin(a) * 5.2;
-    const r = -Math.PI / 4;
-    pts.push(V(x + (3 + ex * Math.cos(r) - ey * Math.sin(r)) * s, y + (-3 + ex * Math.sin(r) + ey * Math.cos(r)) * s));
+  grain(12, 4.2, 0);
+  // 반짝임 (4갈래 별)
+  if (!empty) {
+    const [sx, sy, r] = [19, 5, 2.4];
+    const spark = [V(X(sx), Y(sy - r)), V(X(sx + r * 0.3), Y(sy - r * 0.3)), V(X(sx + r), Y(sy)), V(X(sx + r * 0.3), Y(sy + r * 0.3)), V(X(sx), Y(sy + r)), V(X(sx - r * 0.3), Y(sy + r * 0.3)), V(X(sx - r), Y(sy)), V(X(sx - r * 0.3), Y(sy - r * 0.3))];
+    g.fillStyle(0xffffff).fillPoints(spark, true);
+    g.lineStyle(1.3 * s, ink).strokePoints(spark, true);
   }
-  g.fillStyle(empty ? palette().off : 0xd9792b).fillPoints(pts, true);
-  g.lineStyle(1.8 * s, ink).strokePoints(pts, true);
 };
 
-export interface DrumstickChip {
+export interface GoldenFeedChip {
   readonly root: Phaser.GameObjects.Container;
   /** 개수 · 충전 타이머를 다시 그린다 (매 프레임 호출해도 됨) */
   refresh(): void;
@@ -212,8 +221,8 @@ export interface DrumstickChip {
   bump(): void;
 }
 
-/** 상단 닭다리 칩: 🍗 9/10 + 아래에 다음 충전 타이머 */
-export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): DrumstickChip => {
+/** 상단 황금모이 칩: 🌾 9/10 + 아래에 다음 충전 타이머 */
+export const goldenFeedChip = (scene: Phaser.Scene, x: number, y: number): GoldenFeedChip => {
   const t = palette();
   const g = scene.add.graphics();
   const count = scene.add.text(14, 0, '', { fontFamily: font(), fontSize: '30px', fontStyle: 'bold', color: t.css.text }).setOrigin(0, 0.5);
@@ -224,13 +233,13 @@ export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): Drumst
   const root = scene.add.container(x, y, [pill, timer]);
   let last = '';
   const refresh = () => {
-    const n = store.drumsticks();
-    const ms = store.msToNextDrumstick();
+    const n = store.goldenFeed();
+    const ms = store.msToNextGoldenFeed();
     const key = `${n}|${ms === null ? '' : formatCountdown(ms)}`;
     if (key === last) return;
     last = key;
     const zero = n === 0;
-    count.setText(`${n}/${DRUMSTICK.max}`).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
+    count.setText(`${n}/${GOLDEN_FEED.max}`).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
     // 오른쪽 끝(70)은 고정하고, 숫자 길이에 맞춰 왼쪽으로 넓힌다
     // 양쪽 여백 PAD, 아이콘(44)과 숫자 사이 GAP
     const PAD = 22;
@@ -240,7 +249,7 @@ export const drumstickChip = (scene: Phaser.Scene, x: number, y: number): Drumst
     g.clear();
     g.fillStyle(zero ? t.warningFill : t.surface).fillRoundedRect(left, -30, 70 - left, 60, 30);
     g.lineStyle(5, zero ? t.warning : t.edge).strokeRoundedRect(left, -30, 70 - left, 60, 30);
-    drawDrumstick(g, left + PAD + 22, 0, 44, zero);
+    drawGoldenFeed(g, left + PAD + 22, 0, 44, zero);
     timer.setText(ms === null ? '' : tr('chip.next', { time: formatCountdown(ms) }));
   };
   refresh();

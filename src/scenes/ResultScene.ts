@@ -8,7 +8,7 @@ import { onBack } from '../native';
 import { areaOf, areaTint, palette } from '../theme';
 import { createChick, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
-import { button, drawCard, drawDrumstick, drawStar, label, fitWidth } from '../ui/widgets';
+import { button, drawCard, drawGoldenFeed, drawStar, label, fitWidth } from '../ui/widgets';
 
 export interface ResultData {
   readonly stageId: number;
@@ -19,7 +19,7 @@ export interface ResultData {
   readonly stars: Stars;
   readonly firstClear: boolean;
   readonly improved: boolean;
-  /** 이번에 받은 닭다리 (최초 클리어 +1, 웹은 0) */
+  /** 이번에 받은 황금모이 (최초 클리어 +1, 웹은 0) */
   readonly reward: number;
 }
 
@@ -98,7 +98,7 @@ export class ResultScene extends Phaser.Scene {
       const cg = this.add.graphics();
       drawCard(cg, cx, cardY, 340, 76, t.surface, 38, 0);
       if (r.reward > 0) {
-        drawDrumstick(cg, cx - 120, cardY, 46);
+        drawGoldenFeed(cg, cx - 120, cardY, 46);
         label(this, cx - 66, cardY, `+${r.reward}`, { size: 32 }).setOrigin(0, 0.5);
         fitWidth(label(this, cx + 10, cardY, tr('result.firstClear'), { size: 26, color: t.css.muted }).setOrigin(0, 0.5), 150);
       } else {

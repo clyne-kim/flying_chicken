@@ -64,6 +64,6 @@ describe('path view item (GDD 4.3.1)', () => {
     expect(parseSave(JSON.stringify({ ...noItems, pathItems: { count: -1, timerStart: 0 } }), 5).pathItems.count).toBe(3);
     const d = parseSave(JSON.stringify({ ...noItems, pathItems: { count: 1, timerStart: 99 } }), 5);
     expect(d.pathItems).toEqual({ count: 1, timerStart: 99 });
-    expect(d.drumsticks.count).toBe(4);
+    expect(d.goldenFeed.count).toBe(4);
   });
 });
