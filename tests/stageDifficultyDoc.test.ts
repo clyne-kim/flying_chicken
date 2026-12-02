@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { analyzeStage } from '../src/core/solver';
 import type { GimmickId, StageDef } from '../src/core/stage';
 import { STAGES } from '../src/stages/loadStages';
+import { FENCE_REWORK_PENDING } from './helpers/fenceRework';
 
 /**
  * 스테이지 난도 문서 생성기. 모든 스테이지의 N · B · ★3 각도 폭 · 클리어 각도 폭을 0.1° 간격으로 재서
@@ -62,7 +63,11 @@ const PLAY_CHECK_NOTES: Readonly<Record<number, string>> = {
   21: '울타리 재배치로 B 1 → 3, N 3 → 5. 여우 · 트램펄린과 섞여 어렵지 않은지 (GDD 11.1)',
   25: '울타리 재배치 후 클리어 폭이 크게 줄었다 (재배치 전 약 24.8°)',
   30: '울타리 재배치 후 ★3 · 클리어 폭이 모두 좁다. 피날레라 이 상태로 두기로 함',
+  50: '어려운 판 후보인데 ★3 폭이 다른 판과 비슷하다 (구역당 하나는 ★3 약 1°로 좁히기)',
 };
+
+/** 아직 직접 플레이해 보지 않은 스테이지 (2농장). 확인이 끝나면 범위를 줄인다 */
+const UNPLAYED = { from: 31, to: 60, note: '아직 직접 플레이해 보지 않았다' } as const;
 
 /** 미리보기가 줄어든 뒤 클리어가 너무 어렵지 않은지 (GDD 11장). 구간 전체에 붙는 공통 이유 */
 const PREVIEW_CHECK = { from: 21, to: 30, note: '미리보기 축소 후 클리어가 너무 어렵지 않은지 (GDD 11장)' } as const;
@@ -83,14 +88,21 @@ it.skipIf(!enabled)(
   () => {
     const rows: string[] = [];
     const checks: { id: number; reasons: string[] }[] = [];
+    // 1농장(1~30) 중 기준에 못 미치는 스테이지 (자동 검증은 31부터라 이 목록으로 따로 챙긴다)
+    const farm1Floor: number[] = [];
+    const farm1Target: number[] = [];
     for (const s of STAGES) {
       const a = analyzeStage(s, STEP_DEG);
       const { level, why } = levelOf(a.star3Angles, a.clearAngles);
+      if (s.id <= 30 && level === 'floor') farm1Floor.push(s.id);
+      if (s.id <= 30 && level === 'target') farm1Target.push(s.id);
       const reasons: string[] = [];
       if (level === 'floor') reasons.push(`하한 미달 (${why.join(', ')})`);
       const note = PLAY_CHECK_NOTES[s.id];
       if (note) reasons.push(note);
       if (s.id >= PREVIEW_CHECK.from && s.id <= PREVIEW_CHECK.to) reasons.push(PREVIEW_CHECK.note);
+      if (FENCE_REWORK_PENDING.has(s.id)) reasons.push('울타리 재배치 대기: 울타리를 부수지 않아도 ★3이 된다 (GDD 5.3 규칙 5)');
+      if (s.id >= UNPLAYED.from && s.id <= UNPLAYED.to) reasons.push(UNPLAYED.note);
       if (reasons.length) checks.push({ id: s.id, reasons });
       const ratio = a.clearAngles > 0 ? `${Math.round((a.star3Angles / a.clearAngles) * 100)}%` : '-';
       rows.push(
@@ -113,6 +125,13 @@ it.skipIf(!enabled)(
       '| 스테이지 | 기믹 | N | B | S | ★3 폭 | 클리어 폭 | ★3/클리어 | 기준 | 확인 |',
       '|---|---|---|---|---|---|---|---|---|---|',
       ...rows,
+      '',
+      '## 남은 작업',
+      '',
+      `- [ ] **울타리 재배치** (GDD 5.3 규칙 5): ${[...FENCE_REWORK_PENDING].sort((a, b) => a - b).join(' · ')}번. 울타리를 부숴야 ★3이 되도록 새 배치를 찾는다. 고친 스테이지는 \`tests/helpers/fenceRework.ts\`에서 지운다. 51~60은 규칙 5 검증이 들어오기 전에 만들어 같이 올라와 있다.`,
+      '- [ ] **어려운 판 50번**: 구역(10스테이지)마다 하나는 ★3 약 1°로 좁힌다 (60번은 약 1.5°로 완료). 클리어 약 4° 이상까지 허용 (GDD 5.3 규칙 8).',
+      `- [ ] **직접 플레이 확인**: ${UNPLAYED.from}~${UNPLAYED.to}번. 아래 "확인" 목록의 스테이지부터.`,
+      `- [ ] **1농장 일부 폭 조정 여부**: 하한 미달(${farm1Floor.join(' · ') || '없음'})과 목표 미달(${farm1Target.join(' · ') || '없음'})을 플레이 피드백을 보고 조정할지 정한다.`,
       '',
       '## 플레이로 확인하면 좋은 스테이지',
       '',

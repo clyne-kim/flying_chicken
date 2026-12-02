@@ -829,6 +829,7 @@
 - [x] 사운드는 WebAudio 합성으로 제작 (8.8). BGM은 메뉴 · 인게임 두 곡 (임시 음악)
 - [x] 설정에 음악 On/Off 추가 (효과음과 따로)
 - [ ] 영어 외 6개 언어 번역 원어민 검수 (M6 전)
+- [ ] **2농장 문구 번역 검수** (M6 전, 위 항목과 함께): `farm.2.label` · `farm.2.name` · `farm.2.text` · `farm.go` · `select.farm2.locked` · `select.farm2.gate` · `select.area.snow` · `select.area.cabin` · `select.area.aurora`. 모델이 만든 초안이다. 줄바꿈 위치와 긴 이름(es · pt-BR 농장 이름)의 글자 넘침도 같이 확인
 - [x] 앱 ID: `com.cydev.flyingchicken`
 - [ ] 앱 빌드에서 글꼴을 앱에 넣을지 (지금은 Google Fonts. 오프라인이면 기기 글꼴로 대체 표시) — M6에서 결정
 - [ ] 출시 전(M6): 실제 AdMob 앱 · 광고 단위 ID, SKAdNetwork 전체 목록, GDPR · ATT 동의, 앱 아이콘 · 스플래시
