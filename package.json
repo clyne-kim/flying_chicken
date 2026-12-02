@@ -17,6 +17,7 @@
     "level:lab": "vitest run tests/levelLab.test.ts",
     "validate:stages": "vitest run tests/stages.test.ts",
     "level:search": "vitest run tests/levelSearch.test.ts",
+    "docs:difficulty": "STAGE_DOC=1 vitest run tests/stageDifficultyDoc.test.ts",
     "app:build": "tsc --noEmit && VITE_PLATFORM=app vite build && cap sync",
     "app:ios": "npm run app:build && cap run ios",
     "app:android": "npm run app:build && cap run android"
