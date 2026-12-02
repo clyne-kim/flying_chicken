@@ -18,7 +18,7 @@ export const zhHant: Messages = {
   'game.stage': "第 {n} 關",
   'game.shots': "發射 {n} 次",
   'game.bounces': "彈跳",
-  'game.empty.title': "雞腿用完了！",
+  'game.empty.title': "金飼料用完了！",
   'game.empty.sub': "雞媽媽要吃點東西才能飛。",
   'game.empty.ad': "看廣告 · +10",
   'game.empty.wait': "或等待 · {time} 後恢復 1 個",
@@ -79,5 +79,5 @@ export const zhHant: Messages = {
   'settings.reset': "重設進度",
   'settings.reset.confirm': "再點一次即重設",
   'settings.reset.done': "進度已重設",
-  'settings.reset.note': "星星、關卡和雞腿都會被清除。",
+  'settings.reset.note': "星星、關卡和金飼料都會被清除。",
 };

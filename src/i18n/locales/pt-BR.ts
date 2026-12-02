@@ -18,7 +18,7 @@ export const ptBR: Messages = {
   'game.stage': "Fase {n}",
   'game.shots': "Tiros {n}",
   'game.bounces': "QUICADAS",
-  'game.empty.title': "Acabaram as coxinhas!",
+  'game.empty.title': "Acabou a ração dourada!",
   'game.empty.sub': "A mamãe galinha precisa de um lanche para voar.",
   'game.empty.ad': "Ver anúncio · +10",
   'game.empty.wait': "ou espere · próxima em {time}",
@@ -79,5 +79,5 @@ export const ptBR: Messages = {
   'settings.reset': "Apagar progresso",
   'settings.reset.confirm': "Toque de novo para apagar",
   'settings.reset.done': "Progresso apagado",
-  'settings.reset.note': "Apaga estrelas, fases e coxinhas.",
+  'settings.reset.note': "Apaga estrelas, fases e ração dourada.",
 };

@@ -18,7 +18,7 @@ export const zhHans: Messages = {
   'game.stage': "第 {n} 关",
   'game.shots': "发射 {n} 次",
   'game.bounces': "弹跳",
-  'game.empty.title': "鸡腿用完了！",
+  'game.empty.title': "金饲料用完了！",
   'game.empty.sub': "鸡妈妈要吃点东西才能飞。",
   'game.empty.ad': "看广告 · +10",
   'game.empty.wait': "或等待 · {time} 后恢复 1 个",
@@ -79,5 +79,5 @@ export const zhHans: Messages = {
   'settings.reset': "重置进度",
   'settings.reset.confirm': "再点一次即重置",
   'settings.reset.done': "进度已重置",
-  'settings.reset.note': "星星、关卡和鸡腿都会被清除。",
+  'settings.reset.note': "星星、关卡和金饲料都会被清除。",
 };

@@ -18,7 +18,7 @@ export const ko: Messages = {
   'game.stage': "스테이지 {n}",
   'game.shots': "발사 {n}회",
   'game.bounces': "튕김",
-  'game.empty.title': "닭다리가 없어요!",
+  'game.empty.title': "황금모이가 없어요!",
   'game.empty.sub': "엄마닭이 날려면 간식이 필요해요.",
   'game.empty.ad': "광고 보기 · +10",
   'game.empty.wait': "또는 {time} 후 1개 충전",
@@ -79,5 +79,5 @@ export const ko: Messages = {
   'settings.reset': "진행 초기화",
   'settings.reset.confirm': "한 번 더 누르면 초기화",
   'settings.reset.done': "초기화 완료",
-  'settings.reset.note': "별, 스테이지, 닭다리가 모두 지워져요.",
+  'settings.reset.note': "별, 스테이지, 황금모이가 모두 지워져요.",
 };

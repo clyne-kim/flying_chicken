@@ -18,7 +18,7 @@ export const ja: Messages = {
   'game.stage': "ステージ {n}",
   'game.shots': "発射 {n}回",
   'game.bounces': "バウンド",
-  'game.empty.title': "ドラムスティック切れ！",
+  'game.empty.title': "黄金のエサが切れた！",
   'game.empty.sub': "ママは食べないと飛べないよ。",
   'game.empty.ad': "広告を見る · +10",
   'game.empty.wait': "または {time} 後に1つ回復",
@@ -79,5 +79,5 @@ export const ja: Messages = {
   'settings.reset': "進行状況をリセット",
   'settings.reset.confirm': "もう一度タップでリセット",
   'settings.reset.done': "リセットしました",
-  'settings.reset.note': "星・ステージ・ドラムスティックが消えます。",
+  'settings.reset.note': "星・ステージ・黄金のエサが消えます。",
 };

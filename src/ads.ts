@@ -4,7 +4,7 @@ import { audio } from './audio/audio';
 
 /**
  * 보상형 광고 (GDD 9.4). 앱(Capacitor)에서는 AdMob, 웹에서는 자리표시자.
- * 웹 버전은 닭다리 제한이 없어 광고 버튼이 나오지 않는다 (?platform=app 확인용으로만 자리표시자를 쓴다).
+ * 웹 버전은 황금모이 제한이 없어 광고 버튼이 나오지 않는다 (?platform=app 확인용으로만 자리표시자를 쓴다).
  *
  * 광고 단위 ID는 빌드 환경변수로 넣는다. 없으면 Google 공식 테스트 ID를 쓴다 (M5: 테스트 광고로 검증).
  *   VITE_ADMOB_REWARDED_IOS, VITE_ADMOB_REWARDED_ANDROID
@@ -29,7 +29,7 @@ const loadAdMob = (): Promise<AdMobModule> => {
 
 const isNative = (): boolean => Capacitor.isNativePlatform();
 
-/** 광고를 미리 받아 둔다 (닭다리가 0개가 되어 광고 카드가 뜰 때). 실패해도 괜찮다 */
+/** 광고를 미리 받아 둔다 (황금모이가 0개가 되어 광고 카드가 뜰 때). 실패해도 괜찮다 */
 export const preloadRewardedAd = (): void => {
   if (!isNative() || prepared) return;
   prepared = loadAdMob()
