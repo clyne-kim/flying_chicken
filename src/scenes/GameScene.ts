@@ -18,7 +18,7 @@ import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type Worl
 import { length, sub, vec, type Vec2 } from '../core/vector';
 import { formatCountdown } from '../meta/goldenFeed';
 import { PATH_ITEM, pathItemUseful, previewWithItem, shouldSuggestPathItem } from '../meta/pathItem';
-import { isCleared, starsForBounces, type Stars } from '../meta/progress';
+import { farmIntroAt, isCleared, starsForBounces, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_GOLDEN_FEED } from '../platform';
 import { STAGES } from '../stages/loadStages';
@@ -29,6 +29,7 @@ import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
 import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack } from '../ui/figures';
 import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
+import { createFarmIntro } from '../ui/farm';
 import { fitCamera, type View } from '../ui/viewport';
 import type { ResultData } from './ResultScene';
 
@@ -187,7 +188,9 @@ export class GameScene extends Phaser.Scene {
     this.resetHen();
     const g = this.stage.newGimmick;
     const drop = previewDropAt(this.stage.id);
-    if (g && !store.progress.seenIntros.includes(g)) this.showIntro(g);
+    const farm = farmIntroAt(this.stage.id);
+    if (farm !== null && !store.progress.seenFarms.includes(farm)) this.showFarmIntro(farm);
+    else if (g && !store.progress.seenIntros.includes(g)) this.showIntro(g);
     else if (drop !== null && !isCleared(store.progress, this.stage.id)) this.showPreviewDrop(drop);
     else this.showGoal();
   }
@@ -638,6 +641,19 @@ export class GameScene extends Phaser.Scene {
     const g = this.add.graphics().setDepth(39);
     drawCard(g, GAME_WIDTH / 2, y, t.displayWidth + 60, 70, palette().surface, 35, 4);
     this.tweens.add({ targets: [t, g], alpha: 0, delay: 2200, duration: 400, onComplete: () => { t.destroy(); g.destroy(); } });
+  }
+
+  /** 2농장 첫 스테이지에 처음 들어올 때 한 번: 산을 넘는 전환 연출 (GDD 5.6) */
+  private showFarmIntro(farm: number): void {
+    this.phase = 'intro';
+    this.introLayer = createFarmIntro(this, farm, () => {
+      store.markFarmSeen(farm);
+      this.introLayer?.destroy();
+      this.introLayer = null;
+      this.phase = 'ready';
+      this.updateEmptyCard();
+      this.showGoal();
+    }).setDepth(20);
   }
 
   private showIntro(g: GimmickId): void {

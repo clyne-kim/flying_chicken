@@ -2,7 +2,7 @@ import type { GimmickId } from '../core/stage';
 import { USES_GOLDEN_FEED } from '../platform';
 import { GOLDEN_FEED, consume, grant, msToNext, rewardAd, settle } from './goldenFeed';
 import { msToNextPathItem, rewardPathItemAd, settlePathItems, usePathItem } from './pathItem';
-import { markIntroSeen, recordClear, type ClearResult, type Progress, type Stars } from './progress';
+import { markFarmSeen, markIntroSeen, recordClear, type ClearResult, type Progress, type Stars } from './progress';
 import { loadSave, resetSave, writeSave, type KeyValueStore, type SaveData, type Settings } from './save';
 
 /**
@@ -107,6 +107,10 @@ export const store = {
 
   markIntroSeen(g: GimmickId): void {
     commit({ ...data, progress: markIntroSeen(data.progress, g) });
+  },
+
+  markFarmSeen(farm: number): void {
+    commit({ ...data, progress: markFarmSeen(data.progress, farm) });
   },
 
   setSettings(patch: Partial<Settings>): void {

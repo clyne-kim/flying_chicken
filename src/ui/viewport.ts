@@ -30,14 +30,15 @@ export const view = (scene: Phaser.Scene): View => viewFor(scene.scale.width, sc
  * 메인 카메라를 설계 영역 가운데에 맞춘다. create() 맨 앞에서 부른다.
  * 창 크기가 바뀌면(브라우저 창, 분할 화면) 다시 맞추고 onResize를 부른다. 장면이 끝나면 리스너를 뗀다.
  */
-export const fitCamera = (scene: Phaser.Scene, onResize?: (v: View) => void): View => {
-  const apply = () => {
+export const fitCamera = (scene: Phaser.Scene, onResize?: (v: View) => void, keepScrollY = false): View => {
+  const apply = (keepY = false) => {
     const v = view(scene);
-    scene.cameras.main.setScroll(v.left, v.top);
+    // 세로로 스크롤하는 화면(스테이지 선택)은 창 크기 이벤트가 와도 보던 위치를 지킨다 (크기가 바뀌면 장면을 다시 만든다)
+    scene.cameras.main.setScroll(v.left, keepY ? scene.cameras.main.scrollY : v.top);
     return v;
   };
   const handler = () => {
-    const v = apply();
+    const v = apply(keepScrollY);
     onResize?.(v);
   };
   scene.scale.on(Phaser.Scale.Events.RESIZE, handler);
@@ -48,13 +49,17 @@ export const fitCamera = (scene: Phaser.Scene, onResize?: (v: View) => void): Vi
 /** 창 크기가 바뀌면 장면을 같은 데이터로 다시 그린다 (진행 상태가 없는 화면용) */
 export const redrawOnResize = (scene: Phaser.Scene): View => {
   let last = `${scene.scale.width}x${scene.scale.height}`;
-  return fitCamera(scene, (v) => {
-    const now = `${v.width}x${v.height}`;
-    if (now === last) return;
-    last = now;
-    // 리사이즈 이벤트 도중에 재시작하지 않도록 다음 틱으로 미룬다
-    scene.time.delayedCall(0, () => {
-      if (scene.scene.isActive()) scene.scene.restart(scene.sys.settings.data);
-    });
-  });
+  return fitCamera(
+    scene,
+    (v) => {
+      const now = `${v.width}x${v.height}`;
+      if (now === last) return;
+      last = now;
+      // 리사이즈 이벤트 도중에 재시작하지 않도록 다음 틱으로 미룬다
+      scene.time.delayedCall(0, () => {
+        if (scene.scene.isActive()) scene.scene.restart(scene.sys.settings.data);
+      });
+    },
+    true,
+  );
 };
