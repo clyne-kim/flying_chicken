@@ -57,6 +57,19 @@ export const currentStageId = (p: Progress, stageCount: number): number => {
 
 export const totalStars = (p: Progress): number => Object.values(p.best).reduce((sum, s) => sum + s, 0);
 
+/** ★3으로 깬 스테이지 수 (전부 클리어 화면) */
+export const threeStarCount = (p: Progress, stageCount: number): number => {
+  let n = 0;
+  for (let id = 1; id <= stageCount; id++) if (p.best[id] === 3) n++;
+  return n;
+};
+
+/** ★3이 아닌 첫 스테이지. 모두 ★3이면 null */
+export const firstBelowThreeStars = (p: Progress, stageCount: number): number | null => {
+  for (let id = 1; id <= stageCount; id++) if (p.best[id] !== 3) return id;
+  return null;
+};
+
 export interface ClearResult {
   readonly progress: Progress;
   readonly stars: Stars;

@@ -170,6 +170,17 @@ export const SFX = {
     osc(ctx, env(ctx, out, t, 0.16, 0.004, 0.35), 'triangle', t, 0.4, f);
     osc(ctx, env(ctx, out, t, 0.05, 0.004, 0.3), 'sine', t, 0.35, f * 2);
   },
+
+  /** 전부 클리어 팡파르: 도-미-솔-도 */
+  fanfare: (ctx, out) => {
+    const t = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const at = t + i * 0.11;
+      const dur = i === 3 ? 0.6 : 0.18;
+      osc(ctx, env(ctx, out, at, 0.15, 0.006, dur), 'triangle', at, dur, f);
+      osc(ctx, env(ctx, out, at, 0.05, 0.006, dur), 'sine', at, dur, f * 2);
+    });
+  },
 } satisfies Record<string, Synth>;
 
 export type SfxName = keyof typeof SFX;

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { COLORS, CSS, GAME_WIDTH } from '../config';
-import { FARM_SIZE, currentStageId, farmOf, isUnlocked, totalStars, type Stars } from '../meta/progress';
+import { FARM_SIZE, currentStageId, farmOf, isCleared, isUnlocked, totalStars, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_GOLDEN_FEED } from '../platform';
 import type { GimmickId } from '../core/stage';
@@ -20,6 +20,8 @@ const SPACING = 170;
 const BOTTOM_PAD = 260;
 const XS = [360, 540, 360, 180];
 const NODE_R = 52;
+/** 마지막 노드에서 "업데이트 예정" 표지판까지의 높이 */
+const SOON_SIGN_GAP = 150;
 /** 드래그로 보는 동안 이 거리 이상 움직이면 탭이 아니다 */
 const TAP_SLOP = 14;
 
@@ -166,6 +168,9 @@ export class StageSelectScene extends Phaser.Scene {
       if (unlocked) nodes.push({ id: s.id, ...p });
     }
 
+    // 전부 클리어: 마지막 노드 위의 "업데이트 예정" 표지판. 누르면 전부 클리어 화면
+    const soon = isCleared(progress, count) ? this.drawSoonSign(nodePos(count, this.worldH).y - SOON_SIGN_GAP) : null;
+
     // 상단 바 (고정)
     const bar = this.add.graphics().setScrollFactor(0).setDepth(10);
     // 상단 바는 스크롤과 무관하게 화면 좌표로 그린다 (0 ~ 화면 폭)
@@ -224,6 +229,11 @@ export class StageSelectScene extends Phaser.Scene {
       if (p.y < TOP_BAR) return;
       const wx = p.x + cam.scrollX;
       const wy = p.y + cam.scrollY;
+      if (soon?.contains(wx, wy)) {
+        audio.play('ui');
+        this.scene.start('AllClear', {});
+        return;
+      }
       const hit = nodes.find((n) => Phaser.Math.Distance.Between(wx, wy, n.x, n.y) <= NODE_R + 16);
       if (hit) this.scene.start('Game', { stageId: hit.id });
     });
@@ -249,6 +259,22 @@ export class StageSelectScene extends Phaser.Scene {
     const area = tr(AREAS[Phaser.Math.Clamp(Math.floor(idx / 10), 0, AREAS.length - 1)]!);
     // 황금모이 칩(앱)이 있으면 칩과 겹치지 않게 더 좁힌다
     if (this.areaText.text !== area) fitWidth(this.areaText.setText(area), this.chip ? 240 : 380);
+  }
+
+  /** "업데이트 예정" 표지판. 돌려주는 사각형은 탭 판정 영역 (월드 좌표) */
+  private drawSoonSign(y: number): Phaser.Geom.Rectangle {
+    const t = palette();
+    const x = GAME_WIDTH / 2;
+    const groupStart = this.children.length;
+    const text = label(this, x + 24, y, tr('allClear.sign'), { size: 28, color: CSS.ink, maxWidth: 360 }).setDepth(1);
+    const w = text.displayWidth + 120;
+    const g = this.add.graphics();
+    g.fillStyle(t.edge).fillRoundedRect(x - w / 2, y - 36 + 7, w, 72, 24);
+    g.fillStyle(COLORS.gold).fillRoundedRect(x - w / 2, y - 36, w, 72, 24);
+    g.lineStyle(5, t.edge).strokeRoundedRect(x - w / 2, y - 36, w, 72, 24);
+    drawStar(g, x - w / 2 + 40, y, 18, true);
+    this.groupSince(groupStart, y);
+    return new Phaser.Geom.Rectangle(x - w / 2, y - 44, w, 96);
   }
 
   /** 정적 배경(Graphics)을 세로 조각 텍스처로 굽고 원본은 버린다. 한 조각이 너무 크면 모바일 텍스처 한도를 넘는다 */

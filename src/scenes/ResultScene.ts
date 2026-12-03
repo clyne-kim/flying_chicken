@@ -110,20 +110,10 @@ export class ResultScene extends Phaser.Scene {
     const next = () => this.scene.start('Game', { stageId: r.stageId + 1 });
     const stages = () => this.scene.start('StageSelect', { focusId: isLast ? r.stageId : r.stageId + 1 });
     onBack(this, stages);
-    if (isLast) {
-      button(this, { x: cx, y: 1230, w: 640, h: 116, text: tr('common.stages'), primary: true, size: 40, onTap: stages });
-    } else {
-      button(this, { x: cx, y: 1230, w: 640, h: 116, text: `${tr('result.next')}  ▶`, primary: true, size: 40, onTap: next });
-    }
-    button(this, { x: cx - 162, y: 1380, w: 316, h: 92, text: tr('common.stages'), onTap: stages }).root.setVisible(!isLast);
-    button(this, {
-      x: isLast ? cx : cx + 162,
-      y: 1380,
-      w: 316,
-      h: 92,
-      text: tr('common.retry'),
-      onTap: () => this.scene.start('Game', { stageId: r.stageId }),
-    });
+    const allClear = () => this.scene.start('AllClear', {});
+    button(this, { x: cx, y: 1230, w: 640, h: 116, text: `${tr(isLast ? 'allClear.open' : 'result.next')}  ▶`, primary: true, size: 40, onTap: isLast ? allClear : next });
+    button(this, { x: cx - 162, y: 1380, w: 316, h: 92, text: tr('common.stages'), onTap: stages });
+    button(this, { x: cx + 162, y: 1380, w: 316, h: 92, text: tr('common.retry'), onTap: () => this.scene.start('Game', { stageId: r.stageId }) });
 
     // 반짝이는 깃털
     for (let i = 0; i < 6; i++) {
