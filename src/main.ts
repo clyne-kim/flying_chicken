@@ -9,6 +9,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { restartActiveScenes } from './scenes/restart';
 import { audio } from './audio/audio';
 import { initNative } from './native';
+import { initPurchases } from './purchases';
 import { locale, readLangPref, resolveLocale } from './i18n';
 import { loadFontsFor } from './i18n/fonts';
 import { initTheme, palette } from './theme';
@@ -17,6 +18,8 @@ import { initTheme, palette } from './theme';
 resolveLocale();
 document.documentElement.lang = locale();
 audio.installUnlock();
+// 구매 상태 확인 (GDD 9.7). 기다리지 않는다: 확인 전에는 저장해 둔 값을 쓴다
+void initPurchases();
 
 void loadFontsFor(locale()).then(() => {
   const game = new Phaser.Game({

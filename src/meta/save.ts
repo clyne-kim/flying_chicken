@@ -1,6 +1,6 @@
 import type { GimmickId } from '../core/stage';
 import { GOLDEN_FEED, initialGoldenFeed, type GoldenFeedState } from './goldenFeed';
-import { initialPathItems, type PathItemState } from './pathItem';
+import { emptyRefillLog, initialPathItems, type PathItemState, type RefillLog } from './pathItem';
 import { isRechargeState } from './recharge';
 import { emptyProgress, type Progress, type Stars } from './progress';
 
@@ -24,6 +24,10 @@ export interface SaveData {
   readonly goldenFeed: GoldenFeedState;
   /** 경로보기 아이템 (GDD 4.3.1). 버전 2 도중에 추가: 없으면 가득 찬 상태로 시작 */
   readonly pathItems: PathItemState;
+  /** 경로보기 하루 즉시 충전 기록. 버전 2 도중에 추가 */
+  readonly pathRefills: RefillLog;
+  /** 광고 없음 혜택 (인앱결제). 기준은 스토어이고 여기는 캐시. 버전 2 도중에 추가 */
+  readonly adFree: boolean;
   readonly progress: Progress;
   readonly settings: Settings;
 }
@@ -40,6 +44,8 @@ export const defaultSave = (now: number): SaveData => ({
   v: SAVE_VERSION,
   goldenFeed: initialGoldenFeed(now),
   pathItems: initialPathItems(now),
+  pathRefills: emptyRefillLog(),
+  adFree: false,
   progress: emptyProgress(),
   settings: { sound: true, music: true, vibration: true },
 });
@@ -66,8 +72,9 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
     music: typeof st?.music === 'boolean' ? st.music : true,
     vibration: typeof st?.vibration === 'boolean' ? st.vibration : true,
   };
-  // 예전 형식 (별점 기준이 달랐음): 설정만 남기고 처음부터
-  if (d.v !== SAVE_VERSION) return { ...base, settings };
+  const adFree = d.adFree === true;
+  // 예전 형식 (별점 기준이 달랐음): 설정과 구매 혜택만 남기고 처음부터
+  if (d.v !== SAVE_VERSION) return { ...base, settings, adFree };
 
   // 예전 저장은 `drumsticks` 키를 썼다 (닭다리 → 황금모이 이름 변경). 둘 다 읽는다
   const ds = (d.goldenFeed ?? d.drumsticks) as Record<string, unknown> | undefined;
@@ -79,6 +86,10 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
   const pathItems: PathItemState = isRechargeState(d.pathItems)
     ? { count: Math.floor(d.pathItems.count), timerStart: d.pathItems.timerStart }
     : base.pathItems;
+
+  const rl = d.pathRefills as Record<string, unknown> | undefined;
+  const pathRefills: RefillLog =
+    typeof rl?.day === 'string' && isNum(rl.used) && rl.used >= 0 ? { day: rl.day, used: Math.floor(rl.used) } : base.pathRefills;
 
   const pr = d.progress as Record<string, unknown> | undefined;
   const best: Record<number, Stars> = {};
@@ -97,7 +108,7 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
     ? (pr.seenFarms as unknown[]).filter((f): f is number => typeof f === 'number' && Number.isInteger(f) && f >= 2)
     : [];
 
-  return { v: SAVE_VERSION, goldenFeed, pathItems, progress: { best, seenIntros, seenFarms }, settings };
+  return { v: SAVE_VERSION, goldenFeed, pathItems, pathRefills, adFree, progress: { best, seenIntros, seenFarms }, settings };
 };
 
 export const loadSave = (store: KeyValueStore | null, now: number): SaveData => {
@@ -116,9 +127,11 @@ export const writeSave = (store: KeyValueStore | null, data: SaveData): void => 
   }
 };
 
-/** 진행 초기화 (설정 화면). 황금모이 · 경로보기도 처음 상태로 */
+/** 진행 초기화 (설정 화면). 황금모이 · 경로보기도 처음 상태로. 구매 혜택과 오늘의 충전 횟수는 남긴다 */
 export const resetSave = (data: SaveData, now: number): SaveData => ({
   ...defaultSave(now),
   settings: data.settings,
+  adFree: data.adFree,
+  pathRefills: data.pathRefills,
   goldenFeed: { count: GOLDEN_FEED.start, timerStart: now },
 });

@@ -42,6 +42,7 @@ npm run typecheck  # 타입 검사
   - 앱 ID: `ios/App/App/Info.plist`의 `GADApplicationIdentifier`, `android/app/src/main/AndroidManifest.xml`의 `com.google.android.gms.ads.APPLICATION_ID`
   - 광고 단위 ID: 빌드 환경변수 `VITE_ADMOB_REWARDED_IOS`, `VITE_ADMOB_REWARDED_ANDROID` (없으면 테스트 광고)
   - 출시 전(M6)에 실제 ID로 바꿉니다
+- **광고 프리패스 (인앱결제, RevenueCat)**: 빌드 환경변수 `VITE_REVENUECAT_IOS`, `VITE_REVENUECAT_ANDROID`에 공개 SDK 키를 넣습니다. 키가 없는 앱 빌드는 구매 UI를 숨깁니다 ([기획서](docs/plans/iap.md), 계정 작업은 GDD M6)
 
 ## M1 튜닝 (URL 파라미터)
 플레이하며 감속과 튕김 횟수를 조정하기 위한 파라미터입니다. 예: `?speed=2400&decay=0.4&min=600&n=3`

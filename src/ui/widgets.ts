@@ -233,13 +233,14 @@ export const goldenFeedChip = (scene: Phaser.Scene, x: number, y: number): Golde
   const root = scene.add.container(x, y, [pill, timer]);
   let last = '';
   const refresh = () => {
+    const unlimited = store.adFree;
     const n = store.goldenFeed();
     const ms = store.msToNextGoldenFeed();
-    const key = `${n}|${ms === null ? '' : formatCountdown(ms)}`;
+    const key = `${unlimited}|${n}|${ms === null ? '' : formatCountdown(ms)}`;
     if (key === last) return;
     last = key;
-    const zero = n === 0;
-    count.setText(`${n}/${GOLDEN_FEED.max}`).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
+    const zero = !unlimited && n === 0;
+    count.setText(unlimited ? '∞' : `${n}/${GOLDEN_FEED.max}`).setFontSize(unlimited ? 44 : 30).setColor(zero ? Phaser.Display.Color.IntegerToColor(t.warning).rgba : t.css.text);
     // 오른쪽 끝(70)은 고정하고, 숫자 길이에 맞춰 왼쪽으로 넓힌다
     // 양쪽 여백 PAD, 아이콘(44)과 숫자 사이 GAP
     const PAD = 22;

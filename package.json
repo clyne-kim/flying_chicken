@@ -30,6 +30,7 @@
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.6.3",
     "@capacitor/status-bar": "^8.0.4",
+    "@revenuecat/purchases-capacitor": "^15.0.0",
     "phaser": "^4.2.1"
   },
   "devDependencies": {
