@@ -19,6 +19,8 @@ import {
   starsForBounces,
   starThresholds,
   totalStars,
+  threeStarCount,
+  firstBelowThreeStars,
   farmIntroAt,
   farmOf,
   markFarmSeen,
@@ -183,5 +185,20 @@ describe('save', () => {
     };
     const d = parseSave(JSON.stringify(old), 5);
     expect(d).toEqual({ ...defaultSave(5), settings: { sound: false, music: true, vibration: false } });
+  });
+});
+
+describe('all clear screen counts', () => {
+  const p = { ...emptyProgress(), best: { 1: 3, 2: 1, 3: 3, 9: 3 } as const };
+
+  it('counts 3-star stages within the stage count only', () => {
+    expect(threeStarCount(emptyProgress(), 3)).toBe(0);
+    expect(threeStarCount(p, 3)).toBe(2);
+  });
+
+  it('finds the first stage below 3 stars, or null when all are 3 stars', () => {
+    expect(firstBelowThreeStars(p, 3)).toBe(2);
+    expect(firstBelowThreeStars(p, 1)).toBeNull();
+    expect(firstBelowThreeStars(emptyProgress(), 3)).toBe(1);
   });
 });

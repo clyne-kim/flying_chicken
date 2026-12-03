@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './config';
+import { AllClearScene } from './scenes/AllClearScene';
 import { GameScene } from './scenes/GameScene';
 import { ResultScene } from './scenes/ResultScene';
 import { SettingsScene } from './scenes/SettingsScene';
@@ -32,7 +33,7 @@ void loadFontsFor(locale()).then(() => {
     input: {
       activePointers: 1,
     },
-    scene: [TitleScene, StageSelectScene, GameScene, ResultScene, SettingsScene],
+    scene: [TitleScene, StageSelectScene, GameScene, ResultScene, AllClearScene, SettingsScene],
   });
 
   // ?stage=N: 타이틀을 건너뛰고 그 스테이지로 바로 (개발 · 레벨 확인용, 잠금 무시)
@@ -50,6 +51,14 @@ void loadFontsFor(locale()).then(() => {
     game.events.once(Phaser.Core.Events.READY, () => {
       game.scene.stop('Title');
       game.scene.start('StageSelect', { focusId: select });
+    });
+  }
+
+  // ?allclear: 타이틀을 건너뛰고 전부 클리어 화면 (개발 · 화면 확인용)
+  if (new URLSearchParams(window.location.search).has('allclear')) {
+    game.events.once(Phaser.Core.Events.READY, () => {
+      game.scene.stop('Title');
+      game.scene.start('AllClear', {});
     });
   }
 
