@@ -106,3 +106,10 @@ export const restorePass = async (): Promise<RestoreResult> => {
     return 'failed';
   }
 };
+
+/** QA: 가짜 결제(웹 ?platform=app)에서만 구매를 되돌릴 수 있다. 앱에서는 스토어가 기준이라 쓰지 않는다 */
+export const qaCancelAvailable = (): boolean => passAvailable() && !isNative();
+
+export const qaCancelPass = (): void => {
+  if (qaCancelAvailable()) store.setAdFree(false);
+};
