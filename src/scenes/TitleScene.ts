@@ -62,6 +62,9 @@ export class TitleScene extends Phaser.Scene {
       onTap: () => this.scene.start('Settings', { returnTo: 'Title' }),
     });
 
-    this.input.once('pointerup', () => this.scene.start('StageSelect', {}));
+    this.input.once('pointerup', () => {
+      audio.play('ui');
+      this.scene.start('StageSelect', {});
+    });
   }
 }
