@@ -3,7 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { t as tr, type MessageKey } from '../i18n';
 import { PATH_ITEM } from '../meta/pathItem';
 import { store } from '../meta/store';
-import { buyPass, passPrice, restorePass } from '../purchases';
+import { buyPass, passPrice, qaCancelAvailable, qaCancelPass, restorePass } from '../purchases';
 import { palette } from '../theme';
 import { button, drawCard, drawGoldenFeed, fitWidth, label, scrim } from './widgets';
 
@@ -13,7 +13,9 @@ export const createPassCard = (scene: Phaser.Scene, onClose: () => void): { clos
   const cx = GAME_WIDTH / 2;
   const cy = GAME_HEIGHT / 2;
   const g = scene.add.graphics();
-  drawCard(g, cx, cy + 15, 600, 790);
+  // QA 버튼이 있으면 카드가 아래로 길어진다
+  const qa = qaCancelAvailable();
+  drawCard(g, cx, cy + (qa ? 55 : 15), 600, qa ? 870 : 790);
   drawGoldenFeed(g, cx, cy - 288, 96);
   const root = scene.add.container(0, 0, [scrim(scene), g]).setDepth(35);
   root.add(fitWidth(label(scene, cx, cy - 190, tr('pass.name'), { size: 44 }), 540));
@@ -32,23 +34,26 @@ export const createPassCard = (scene: Phaser.Scene, onClose: () => void): { clos
 
   const say = (key: MessageKey) => fitWidth(status.setText(tr(key)), 540);
 
-  const owned = () => {
-    buy.setText(tr('pass.owned'));
-    buy.setEnabled(false);
-    restore.setEnabled(false);
+  /** 보유 여부에 맞게 버튼을 바꾼다 */
+  const sync = () => {
+    const owned = store.adFree;
+    buy.setText(tr(owned ? 'pass.owned' : 'pass.buy'));
+    buy.setEnabled(!owned);
+    restore.setEnabled(!owned);
+    qaCancel?.setEnabled(owned);
   };
 
   const run = (job: () => Promise<MessageKey | null>) => {
     if (busy) return;
     busy = true;
     status.setText('');
-    [buy, restore, later].forEach((b) => b.setEnabled(false));
+    [buy, restore, later, qaCancel].forEach((b) => b?.setEnabled(false));
     void job().then((message) => {
       busy = false;
       if (!alive()) return;
-      [buy, restore, later].forEach((b) => b.setEnabled(true));
+      later.setEnabled(true);
+      sync();
       if (message) say(message);
-      if (store.adFree) owned();
     });
   };
 
@@ -84,11 +89,32 @@ export const createPassCard = (scene: Phaser.Scene, onClose: () => void): { clos
   const later = button(scene, { x: cx, y: cy + 344, w: 240, h: 56, text: tr('pass.close'), size: 24, onTap: close });
   [buy, restore, later].forEach((b) => root.add(b.root));
 
-  if (store.adFree) owned();
-  else {
-    void passPrice().then((price) => {
-      if (price && alive() && !store.adFree) buy.setText(tr('pass.buyPrice', { price }));
-    });
-  }
+  // QA 전용 (번역하지 않는다)
+  const qaCancel = qa
+    ? button(scene, {
+        x: cx,
+        y: cy + 430,
+        w: 440,
+        h: 60,
+        text: '(QA) 구매 취소',
+        size: 24,
+        onTap: () => {
+          if (busy) return;
+          qaCancelPass();
+          sync();
+          fitWidth(status.setText('(QA) 구매를 취소했어요'), 540);
+          void showPrice();
+        },
+      })
+    : null;
+  if (qaCancel) root.add(qaCancel.root);
+
+  sync();
+  if (!store.adFree) void showPrice();
   return { close };
+
+  async function showPrice(): Promise<void> {
+    const price = await passPrice();
+    if (price && alive() && !store.adFree) buy.setText(tr('pass.buyPrice', { price }));
+  }
 };
