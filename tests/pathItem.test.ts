@@ -5,7 +5,7 @@ import {
   msToNextPathItem,
   pathItemUseful,
   previewWithItem,
-  rewardPathItemAd,
+  refillPathItem,
   settlePathItems,
   shouldSuggestPathItem,
   usePathItem,
@@ -34,10 +34,10 @@ describe('path view item (GDD 4.3.1)', () => {
     expect(settlePathItems(s, 20 * HOUR).count).toBe(3);
   });
 
-  it('ad gives 1 only at 0', () => {
-    expect(rewardPathItemAd(initialPathItems(0), 0)).toBeNull();
+  it('instant refill gives 1 only at 0', () => {
+    expect(refillPathItem(initialPathItems(0), 0)).toBeNull();
     const empty = { count: 0, timerStart: 0 };
-    const after = rewardPathItemAd(empty, 10 * 60_000)!;
+    const after = refillPathItem(empty, 10 * 60_000)!;
     expect(after.count).toBe(1);
     // 충전 중이던 시간은 그대로 이어진다
     expect(msToNextPathItem(after, 10 * 60_000)).toBe(50 * 60_000);

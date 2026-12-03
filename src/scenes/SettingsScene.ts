@@ -16,6 +16,8 @@ import {
 import { loadFontsFor, loadNativeNameFonts } from '../i18n/fonts';
 import { store } from '../meta/store';
 import { onBack } from '../native';
+import { passAvailable } from '../purchases';
+import { createPassCard } from '../ui/passCard';
 import { palette, readThemePref, setThemePref, type ThemePref } from '../theme';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, icons, label, scrim } from '../ui/widgets';
@@ -35,6 +37,8 @@ export class SettingsScene extends Phaser.Scene {
   private back!: SettingsData;
   private confirmReset = false;
   private langLayer: Phaser.GameObjects.Container | null = null;
+  /** 프리패스 카드 닫기 (열려 있을 때만) */
+  private passClose: (() => void) | null = null;
 
   constructor() {
     super('Settings');
@@ -44,6 +48,7 @@ export class SettingsScene extends Phaser.Scene {
     this.back = { returnTo: data.returnTo ?? 'Title', returnData: data.returnData };
     this.confirmReset = false;
     this.langLayer = null;
+    this.passClose = null;
   }
 
   create(): void {
@@ -61,7 +66,11 @@ export class SettingsScene extends Phaser.Scene {
     }
 
     const goBack = () => this.scene.start(this.back.returnTo, this.back.returnData ?? {});
-    onBack(this, () => (this.langLayer ? this.closeLanguages() : goBack()));
+    onBack(this, () => {
+      if (this.passClose) this.passClose();
+      else if (this.langLayer) this.closeLanguages();
+      else goBack();
+    });
     button(this, {
       x: v.left + 70,
       y: 96,
@@ -141,10 +150,37 @@ export class SettingsScene extends Phaser.Scene {
       });
     }
 
+    // 광고 프리패스 (GDD 9.7): 구매 · 복원. 팔 수 있거나 이미 가진 경우에만 보인다
+    const showPass = passAvailable() || store.adFree;
+    if (showPass) {
+      const pg = this.add.graphics();
+      drawCard(pg, cx, 1040, 640, 104);
+      label(this, 80, 1040, tr('pass.name'), { size: 32, maxWidth: 330 }).setOrigin(0, 0.5);
+      button(this, {
+        x: cx + 180,
+        y: 1037,
+        w: 220,
+        h: 72,
+        text: tr(store.adFree ? 'pass.owned' : 'pass.view'),
+        textWidth: 190,
+        primary: !store.adFree,
+        size: 28,
+        onTap: () => {
+          if (this.passClose) return;
+          const card = createPassCard(this, () => {
+            this.passClose = null;
+            this.scene.restart(this.sys.settings.data);
+          });
+          this.passClose = card.close;
+        },
+      });
+    }
+    const resetY = showPass ? 1180 : 1080;
+
     // 진행 초기화: 두 번 눌러야 실행 (브라우저 확인창은 쓰지 않음)
     const reset = button(this, {
       x: cx,
-      y: 1080,
+      y: resetY,
       w: 640,
       h: 96,
       text: tr('settings.reset'),
@@ -164,7 +200,7 @@ export class SettingsScene extends Phaser.Scene {
         reset.setText(tr('settings.reset.done'));
       },
     });
-    label(this, cx, 1170, tr('settings.reset.note'), { size: 24, bold: false, color: t.css.muted, maxWidth: 640 });
+    label(this, cx, resetY + 90, tr('settings.reset.note'), { size: 24, bold: false, color: t.css.muted, maxWidth: 640 });
   }
 
   /** 언어 목록: 자동 + 7개 언어. 각 이름은 그 언어의 글꼴로 */

@@ -24,12 +24,14 @@ import { USES_GOLDEN_FEED } from '../platform';
 import { STAGES } from '../stages/loadStages';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
+import { passAvailable } from '../purchases';
 import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
 import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack } from '../ui/figures';
 import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
 import { createFarmIntro } from '../ui/farm';
+import { createPassCard } from '../ui/passCard';
 import { fitCamera, type View } from '../ui/viewport';
 import type { ResultData } from './ResultScene';
 
@@ -91,6 +93,7 @@ export class GameScene extends Phaser.Scene {
   private pathCardTimer: Phaser.GameObjects.Text | null = null;
   /** 카드를 만들 때의 보유 수 (광고 카드가 떠 있는 동안 충전되면 다시 그림) */
   private pathCardCount = 0;
+  private pathCardAdFree = false;
   private pathCardRebuild: (() => void) | null = null;
 
   private stageLayer!: Phaser.GameObjects.Graphics;
@@ -422,9 +425,11 @@ export class GameScene extends Phaser.Scene {
     if (this.emptyCard) return;
     preloadRewardedAd();
     const cx = GAME_WIDTH / 2;
-    const cy = this.stage.launch.y - 240;
+    // 프리패스를 팔 수 있으면 카드 아래에 보조 버튼 한 줄을 더한다
+    const upsell = passAvailable();
+    const cy = this.stage.launch.y - (upsell ? 300 : 240);
     const g = this.add.graphics();
-    drawCard(g, 0, 0, 620, 300);
+    drawCard(g, 0, upsell ? 45 : 0, 620, upsell ? 390 : 300);
     const title = label(this, 0, -96, tr('game.empty.title'), { size: 38, maxWidth: 560 });
     const sub = label(this, 0, -50, tr('game.empty.sub'), { size: 26, color: palette().css.muted, maxWidth: 560 });
     const ad = button(this, {
@@ -450,7 +455,26 @@ export class GameScene extends Phaser.Scene {
     });
     this.emptyTimer = label(this, 0, 112, '', { size: 24, color: palette().css.muted });
     this.emptyCard = this.add.container(cx, cy, [g, title, sub, ad.root, this.emptyTimer]).setDepth(8);
+    if (upsell) {
+      const pass = button(this, { x: 0, y: 180, w: 420, h: 68, text: tr('pass.upsell'), textWidth: 380, size: 26, onTap: () => this.showPassCard() });
+      this.emptyCard.add(pass.root);
+    }
     this.refreshEmptyTimer();
+  }
+
+  /** 광고 프리패스 구매 카드 (GDD 9.7). 사용자가 버튼을 눌렀을 때만 띄운다 */
+  private showPassCard(): void {
+    if (this.pauseClose) return;
+    this.cancelAim();
+    this.paused = true;
+    const card = createPassCard(this, () => {
+      this.pauseClose = null;
+      this.paused = false;
+      this.chip?.bump();
+      this.refreshPathButton();
+      this.updateEmptyCard();
+    });
+    this.pauseClose = card.close;
   }
 
   private refreshEmptyTimer(): void {
@@ -503,6 +527,8 @@ export class GameScene extends Phaser.Scene {
   private maybeSuggestPath(): void {
     if (this.pathSuggested || this.pathActive || !this.pathUsable() || this.phase !== 'ready') return;
     if (!shouldSuggestPathItem(this.failStreak)) return;
+    // 가진 것도 오늘 충전 횟수도 없으면 권할 것이 없다
+    if (store.pathItems() === 0 && store.pathRefillsLeft() === 0) return;
     // 황금모이 0개면 황금모이 광고 카드가 떠 있으므로 제안하지 않는다 (다음 실패 때 다시 확인)
     if (!store.canLaunch()) return;
     this.failStreak = 0;
@@ -511,7 +537,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * 경로보기 사용 카드. 보유하고 있으면 [사용하기], 없으면 [광고 보고 사용] + 충전 타이머.
+   * 경로보기 사용 카드. 보유하고 있으면 [사용하기], 없으면 즉시 충전 버튼
+   * (일반: [광고 보고 사용], 광고 없음: [바로 충전해서 사용]. 하루 3회) + 충전 타이머.
    * suggest: 연속 실패로 띄운 제안이면 제목을 바꾼다
    */
   private showPathCard(suggest: boolean): void {
@@ -535,11 +562,17 @@ export class GameScene extends Phaser.Scene {
     const t = palette();
     const n = store.pathItems();
     this.pathCardCount = n;
+    this.pathCardAdFree = store.adFree;
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
     const parts: Phaser.GameObjects.GameObject[] = [scrim(this)];
+    const left = store.pathRefillsLeft();
+    // 오늘 충전을 다 썼으면 프리패스를 사도 더 충전할 수 없으므로 권하지 않는다
+    const upsell = n === 0 && left > 0 && !store.adFree && passAvailable();
+    // 충전 안내 · 프리패스 버튼이 들어가면 카드가 아래로 길어진다
+    const extra = n > 0 ? 0 : upsell ? 150 : 60;
     const card = this.add.graphics();
-    drawCard(card, cx, cy, 600, 680);
+    drawCard(card, cx, cy + extra / 2, 600, 680 + extra);
     parts.push(card);
 
     // 그림: 끝까지 이어지는 지그재그 점선, 모든 튕김 번호, 끝에 알 도착 표시
@@ -578,7 +611,8 @@ export class GameScene extends Phaser.Scene {
       this.refreshPathButton();
       this.toast(tr('path.on'), ARENA.y + 160);
     };
-    const later = button(this, { x: cx, y: cy + 270, w: 300, h: 72, text: tr('path.later'), size: 28, onTap: close });
+    const later = button(this, { x: cx, y: cy + 270 + extra, w: 300, h: 72, text: tr('path.later'), size: 28, onTap: close });
+    this.pathCardTimer = null;
     if (n > 0) {
       const use = button(this, {
         x: cx,
@@ -593,31 +627,59 @@ export class GameScene extends Phaser.Scene {
         },
       });
       parts.push(use.root);
-      this.pathCardTimer = null;
     } else {
-      preloadRewardedAd();
-      const ad = button(this, {
-        x: cx,
-        y: cy + 150,
-        w: 440,
-        h: 88,
-        text: tr('path.ad'),
-        primary: true,
-        size: 32,
-        onTap: () => {
-          ad.setEnabled(false);
-          later.setEnabled(false);
-          void showRewardedAd().then((res) => {
-            ad.setEnabled(true);
-            later.setEnabled(true);
-            if (res === 'rewarded' && store.rewardPathItemAd() && store.usePathItem()) activate();
-            else if (res === 'failed') this.toast(tr('game.empty.adFailed'));
-          });
-        },
-      });
-      parts.push(ad.root);
-      this.pathCardTimer = label(this, cx, cy + 214, '', { size: 22, color: t.css.muted });
+      const adFree = store.adFree;
+      if (left > 0) {
+        if (!adFree) preloadRewardedAd();
+        const refillAndUse = () => {
+          if (store.refillPathItem() && store.usePathItem()) activate();
+        };
+        const refill = button(this, {
+          x: cx,
+          y: cy + 150,
+          w: 440,
+          h: 88,
+          text: tr(adFree ? 'path.refill' : 'path.ad'),
+          primary: true,
+          size: 32,
+          onTap: () => {
+            if (adFree) {
+              refillAndUse();
+              return;
+            }
+            refill.setEnabled(false);
+            later.setEnabled(false);
+            void showRewardedAd().then((res) => {
+              refill.setEnabled(true);
+              later.setEnabled(true);
+              if (res === 'rewarded') refillAndUse();
+              else if (res === 'failed') this.toast(tr('game.empty.adFailed'));
+            });
+          },
+        });
+        parts.push(refill.root);
+        parts.push(label(this, cx, cy + 218, tr('path.refillsLeft', { n: left, max: PATH_ITEM.dailyRefills }), { size: 22, color: t.css.muted, maxWidth: 540 }));
+      } else {
+        parts.push(fitWidth(label(this, cx, cy + 160, tr('path.refillsOut'), { size: 30 }), 540));
+      }
+      this.pathCardTimer = label(this, cx, cy + (left > 0 ? 252 : 214), '', { size: 22, color: t.css.muted });
       parts.push(this.pathCardTimer);
+      if (upsell) {
+        const pass = button(this, {
+          x: cx,
+          y: cy + 314,
+          w: 420,
+          h: 68,
+          text: tr('pass.upsell'),
+          textWidth: 380,
+          size: 26,
+          onTap: () => {
+            close();
+            this.showPassCard();
+          },
+        });
+        parts.push(pass.root);
+      }
     }
     parts.push(later.root);
     this.pathCard = this.add.container(0, 0, parts).setDepth(25);
@@ -635,7 +697,7 @@ export class GameScene extends Phaser.Scene {
   /** 카드가 떠 있는 동안: 타이머 갱신, 0개에서 충전되면 [사용하기] 카드로 다시 그림 */
   private refreshPathCard(): void {
     this.refreshPathTimer();
-    if (store.pathItems() !== this.pathCardCount) this.pathCardRebuild?.();
+    if (store.pathItems() !== this.pathCardCount || store.adFree !== this.pathCardAdFree) this.pathCardRebuild?.();
   }
 
   // ---------------------------------------------------------------- overlays
