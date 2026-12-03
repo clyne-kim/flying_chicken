@@ -235,7 +235,10 @@ export class StageSelectScene extends Phaser.Scene {
         return;
       }
       const hit = nodes.find((n) => Phaser.Math.Distance.Between(wx, wy, n.x, n.y) <= NODE_R + 16);
-      if (hit) this.scene.start('Game', { stageId: hit.id });
+      if (hit) {
+        audio.play('ui');
+        this.scene.start('Game', { stageId: hit.id });
+      }
     });
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       cam.scrollY = clampScroll(cam.scrollY + dy);
