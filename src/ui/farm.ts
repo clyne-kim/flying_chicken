@@ -136,7 +136,7 @@ export const createFarmIntro = (scene: Phaser.Scene, farm: number, onDone: () =>
     parts.push(f);
   }
 
-  // 엄마닭이 산 위를 날아간다 (곡선 경로, 진행 방향으로 얼굴 회전)
+  // 엄마닭이 산 위를 날아간다 (곡선 경로, 진행 방향으로 머리 회전)
   const hen = createHen(scene, -80, 1100);
   hen.root.setScale(1.15);
   const p0 = new Phaser.Math.Vector2(-80, 1180);
@@ -155,7 +155,7 @@ export const createFarmIntro = (scene: Phaser.Scene, farm: number, onDone: () =>
       const p = curve.getPoint(follower.t);
       const tan = curve.getTangent(follower.t);
       hen.root.setPosition(p.x, p.y);
-      hen.face.setRotation(Math.atan2(tan.y, tan.x));
+      hen.look(tan.x, tan.y);
       hen.root.setAngle(Math.sin(follower.t * 18) * 6);
     },
   });

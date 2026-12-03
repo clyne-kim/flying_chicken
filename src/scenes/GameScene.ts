@@ -28,7 +28,7 @@ import { passAvailable } from '../purchases';
 import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
-import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack } from '../ui/figures';
+import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack, type HenFigure } from '../ui/figures';
 import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
 import { createFarmIntro } from '../ui/farm';
 import { createPassCard } from '../ui/passCard';
@@ -104,7 +104,7 @@ export class GameScene extends Phaser.Scene {
   private previewGfx!: Phaser.GameObjects.Graphics;
   private bounceLabels: Phaser.GameObjects.Text[] = [];
   private hen!: Phaser.GameObjects.Container;
-  private henFace!: Phaser.GameObjects.Container;
+  private henFigure!: HenFigure;
   private egg!: Phaser.GameObjects.Container;
   private shotsText!: Phaser.GameObjects.Text;
   private dotsGfx!: Phaser.GameObjects.Graphics;
@@ -183,7 +183,7 @@ export class GameScene extends Phaser.Scene {
     this.previewGfx = this.add.graphics().setDepth(5);
     const hen = createHen(this);
     this.hen = hen.root.setDepth(4);
-    this.henFace = hen.face;
+    this.henFigure = hen;
     this.createHud();
     this.placeEdges(v);
 
@@ -252,7 +252,7 @@ export class GameScene extends Phaser.Scene {
     this.flight = null;
     this.phase = this.introLayer ? 'intro' : 'ready';
     this.hen.setPosition(launch.x, launch.y).setAlpha(1).setScale(1);
-    this.henFace.setRotation(0);
+    this.henFigure.resetLook();
     this.previewGfx.clear();
     this.bounceLabels.forEach((t) => t.setVisible(false));
     // 부서진 울타리는 비행이 끝나면 복원된다
@@ -910,7 +910,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.aimDir = toFinger;
-    this.henFace.setRotation(Math.atan2(toFinger.y, toFinger.x));
+    this.henFigure.look(toFinger.x, toFinger.y);
     const path = previewPath(this.world, this.stage.launch, toFinger, this.bounceLimit(), this.previewBounces());
     this.drawAim(finger, path);
   }
@@ -1030,7 +1030,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.flight) {
       this.hen.setPosition(this.flight.pos.x, this.flight.pos.y);
-      this.henFace.setRotation(Math.atan2(this.flight.dir.y, this.flight.dir.x));
+      this.henFigure.look(this.flight.dir.x, this.flight.dir.y);
     }
   }
 
@@ -1220,7 +1220,7 @@ export class GameScene extends Phaser.Scene {
             const chick = createChick(this, x, y).setScale(0).setDepth(4);
             this.tweens.add({ targets: chick, scale: 1, duration: 260, ease: 'Back.Out' });
             this.tweens.add({ targets: this.hen, x: x + side * 90, y: y + 10, angle: 0, duration: 320, ease: 'Sine.Out' });
-            this.henFace.setRotation(side > 0 ? Math.PI : 0);
+            this.henFigure.look(-side, 0);
             this.time.delayedCall(800, finish);
           },
         },
