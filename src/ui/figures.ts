@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, CSS } from '../config';
+import { nextMirrored } from '../core/heading';
 import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
 import { palette } from '../theme';
 import { font } from './widgets';
@@ -13,8 +14,10 @@ const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
 
 export interface HenFigure {
   readonly root: Phaser.GameObjects.Container;
-  /** 부리 · 눈 (진행 방향으로 회전) */
-  readonly face: Phaser.GameObjects.Container;
+  /** 볏 · 볼 · 부리 · 눈을 (x, y) 방향으로 돌린다. 왼쪽을 볼 때는 거울 반전 */
+  readonly look: (x: number, y: number) => void;
+  /** 처음 모습 (오른쪽 보기) */
+  readonly resetLook: () => void;
 }
 
 export const createHen = (scene: Phaser.Scene, x = 0, y = 0): HenFigure => {
@@ -28,8 +31,22 @@ export const createHen = (scene: Phaser.Scene, x = 0, y = 0): HenFigure => {
   const cheek = a.circle(8, 8, 6, 0xffc2b0);
   const beak = a.triangle(HEN_RADIUS + 6, 0, 0, -9, 16, 0, 0, 9, COLORS.accent).setStrokeStyle(3, COLORS.ink);
   const eye = a.circle(16, -10, 5, COLORS.ink);
-  const face = a.container(0, 0, [beak, eye]);
-  return { root: a.container(x, y, [...comb, body, cheek, face]), face };
+  // 볏은 몸통 뒤, 얼굴은 몸통 앞이라 두 묶음을 같이 돌린다
+  const back = a.container(0, 0, comb);
+  const face = a.container(0, 0, [cheek, beak, eye]);
+  let mirrored = false;
+  const turn = (rotation: number): void => {
+    for (const part of [back, face]) part.setRotation(rotation).setScale(1, mirrored ? -1 : 1);
+  };
+  const look = (dx: number, dy: number): void => {
+    mirrored = nextMirrored(mirrored, dx, dy);
+    turn(Math.atan2(dy, dx));
+  };
+  const resetLook = (): void => {
+    mirrored = false;
+    turn(0);
+  };
+  return { root: a.container(x, y, [back, body, face]), look, resetLook };
 };
 
 export const createEgg = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjects.Container => {
