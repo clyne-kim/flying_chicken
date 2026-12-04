@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { LATIN_FONT, t } from '../i18n';
+import { LATIN_FONT, LOGO_WORDS, t } from '../i18n';
 import { palette } from '../theme';
 import { createEgg, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
@@ -34,8 +34,8 @@ export class TitleScene extends Phaser.Scene {
 
     // 제목
     // 로고는 모든 언어에서 영어 그대로 (브랜드)
-    label(this, cx, 300, 'Flying', { size: 120, fontFamily: LATIN_FONT });
-    label(this, cx, 430, 'Chicken', { size: 120, color: th.name === 'dark' ? '#FF9A3C' : '#D0621C', fontFamily: LATIN_FONT });
+    label(this, cx, 300, LOGO_WORDS[0], { size: 120, fontFamily: LATIN_FONT });
+    label(this, cx, 430, LOGO_WORDS[1], { size: 120, color: th.name === 'dark' ? '#FF9A3C' : '#D0621C', fontFamily: LATIN_FONT });
 
     // 점선 궤적 + 날아가는 엄마닭 + 알
     const arc = this.add.graphics();
