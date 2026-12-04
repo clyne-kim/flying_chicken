@@ -116,8 +116,4 @@ export const zhHans: Messages = {
   'settings.vibration': "振动",
   'settings.on': "开",
   'settings.off': "关",
-  'settings.reset': "重置进度",
-  'settings.reset.confirm': "再点一次即重置",
-  'settings.reset.done': "进度已重置",
-  'settings.reset.note': "星星、关卡和金饲料都会被清除。",
 };

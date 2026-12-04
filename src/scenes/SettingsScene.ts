@@ -16,10 +16,10 @@ import {
 } from '../i18n';
 import { CHOICE_WAIT_MS, loadFontsFor, loadNativeNameFonts } from '../i18n/fonts';
 import { store } from '../meta/store';
-import { onBack } from '../native';
+import { isNativeApp, onBack } from '../native';
 import { passAvailable } from '../purchases';
 import { createPassCard } from '../ui/passCard';
-import { palette, readThemePref, setThemePref, type ThemePref } from '../theme';
+import { palette, readThemePref, resetThemeChoice, setThemePref, type ThemePref } from '../theme';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, icons, label, scrim, type Button } from '../ui/widgets';
 
@@ -36,10 +36,12 @@ const namesDrawn = new Set<string>();
 
 const deviceLocale = () => detectLocale(navigator.languages ?? [navigator.language]);
 
-/** 설정 (GDD 7.6): 언어, 테마, 효과음, 음악, 진동, 진행 초기화 */
+/** 설정 (GDD 7.6): 언어, 테마, 효과음, 음악, 진동, (QA) 초기화 */
 export class SettingsScene extends Phaser.Scene {
   private back!: SettingsData;
   private confirmReset = false;
+  /** 초기화 뒤 다시 그리는 중. init에서 지우지 않아 다시 만든 화면이 완료 문구를 보여준다 */
+  private resetDone = false;
   private langLayer: Phaser.GameObjects.Container | null = null;
   /** 고른 언어의 글꼴을 받는 중. 그동안은 아무 조작도 받지 않는다 */
   private switching = false;
@@ -188,32 +190,51 @@ export class SettingsScene extends Phaser.Scene {
         },
       });
     }
-    const resetY = showPass ? 1180 : 1080;
+    if (!isNativeApp()) this.addQaReset(showPass ? 1180 : 1080);
+  }
 
-    // 진행 초기화: 두 번 눌러야 실행 (브라우저 확인창은 쓰지 않음)
+  /**
+   * QA 전용 초기화 (진행 · 테마 선택 · 라이트모드 팝업 기록). 웹에만 있고 앱에는 보이지 않으며, 번역하지 않는다.
+   * 두 번 눌러야 실행 (브라우저 확인창은 쓰지 않음)
+   */
+  private addQaReset(y: number): void {
+    const cx = GAME_WIDTH / 2;
+    const name = '(QA) 초기화';
     const reset = button(this, {
       x: cx,
-      y: resetY,
+      y,
       w: 640,
       h: 96,
-      text: tr('settings.reset'),
+      text: name,
       size: 32,
       onTap: () => {
         if (!this.confirmReset) {
           this.confirmReset = true;
-          reset.setText(tr('settings.reset.confirm'));
+          reset.setText('(QA) 한 번 더 누르면 초기화');
           this.time.delayedCall(3000, () => {
             this.confirmReset = false;
-            reset.setText(tr('settings.reset'));
+            reset.setText(name);
           });
           return;
         }
         store.resetProgress();
         this.confirmReset = false;
-        reset.setText(tr('settings.reset.done'));
+        resetThemeChoice();
+        // 색과 테마 버튼의 선택 표시를 새로 그린다
+        this.resetDone = true;
+        this.scene.restart(this.sys.settings.data);
       },
     });
-    label(this, cx, resetY + 90, tr('settings.reset.note'), { size: 24, bold: false, color: t.css.muted, maxWidth: 640 });
+    if (this.resetDone) {
+      this.resetDone = false;
+      reset.setText('(QA) 초기화 완료');
+    }
+    label(this, cx, y + 90, '진행 상황, 테마 선택, 다크모드 팝업 기록을 지워요.', {
+      size: 24,
+      bold: false,
+      color: palette().css.muted,
+      maxWidth: 640,
+    });
   }
 
   /** 언어 목록: 자동 + 7개 언어. 각 이름은 그 언어의 글꼴로 */

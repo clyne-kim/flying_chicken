@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { AREA_TINTS, PALETTES, areaOf, resolveTheme, shouldNudgeLight } from '../src/theme';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AREA_TINTS, PALETTES, areaOf, markLightNudgeDone, needsLightNudge, palette, resetThemeChoice, resolveTheme, saveThemePref, shouldNudgeLight } from '../src/theme';
 
 describe('theme', () => {
   it('follows the OS setting by default (system)', () => {
@@ -18,6 +18,31 @@ describe('theme', () => {
     expect(shouldNudgeLight({ ...first, done: true })).toBe(false);
     expect(shouldNudgeLight({ ...first, chosen: true })).toBe(false);
     expect(shouldNudgeLight({ ...first, prefersDark: false })).toBe(false);
+  });
+
+  describe('reset in settings (GDD 7.6)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('forgets the theme choice and the answered popup, so a dark-OS player is asked again', () => {
+      const data = new Map<string, string>();
+      vi.stubGlobal('window', {
+        location: { search: '' },
+        matchMedia: () => ({ matches: true }),
+        localStorage: {
+          getItem: (k: string) => data.get(k) ?? null,
+          setItem: (k: string, v: string) => data.set(k, v),
+          removeItem: (k: string) => data.delete(k),
+        },
+      });
+      vi.stubGlobal('document', { documentElement: { style: {} }, body: { style: {} }, querySelector: () => null });
+      saveThemePref('light');
+      markLightNudgeDone();
+      expect(needsLightNudge()).toBe(false);
+
+      resetThemeChoice();
+      expect(needsLightNudge()).toBe(true);
+      expect(palette().name).toBe('dark');
+    });
   });
 
   // WCAG 대비: 글자 4.5:1 이상 (GDD 8.3.1)

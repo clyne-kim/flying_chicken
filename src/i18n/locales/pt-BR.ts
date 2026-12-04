@@ -116,8 +116,4 @@ export const ptBR: Messages = {
   'settings.vibration': "Vibração",
   'settings.on': "Sim",
   'settings.off': "Não",
-  'settings.reset': "Apagar progresso",
-  'settings.reset.confirm': "Toque de novo para apagar",
-  'settings.reset.done': "Progresso apagado",
-  'settings.reset.note': "Apaga estrelas, fases e ração dourada.",
 };
