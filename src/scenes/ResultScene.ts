@@ -6,9 +6,20 @@ import { audio } from '../audio/audio';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
 import { areaOf, areaTint, palette } from '../theme';
-import { createChick, createHen } from '../ui/figures';
+import { HEN_RADIUS } from '../core/stage';
+import { CHICK_BOTTOM, CHICK_LINE, createChick, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
-import { button, drawCard, drawGoldenFeed, drawStar, label, fitWidth } from '../ui/widgets';
+import { button, drawCard, drawGoldenFeed, drawStar, label, fitWidth, starLineWidth } from '../ui/widgets';
+
+const HEN_SCALE = 2.2;
+const CHICK_SCALE = 1.7;
+/** 병아리가 위로 뛰는 높이 */
+const CHICK_HOP = 20;
+/** 아래 버튼 3개 사이에 보이는 간격 (가로 · 세로 같음) */
+const BUTTON_GAP = 20;
+/** 버튼 아래 그림자 높이와 외곽선 굵기 (ui/widgets의 button) */
+const BUTTON_SHADOW = 7;
+const BUTTON_LINE = 5;
 
 export interface ResultData {
   readonly stageId: number;
@@ -52,10 +63,15 @@ export class ResultScene extends Phaser.Scene {
     label(this, cx, 270, tr(isLast ? 'result.allHatched' : 'result.hatched'), { size: 80, maxWidth: 660 });
 
     // 부화 장면
-    const glow = this.add.circle(cx, 520, 210, t.name === 'dark' ? 0x4a3826 : 0xffe3b3);
-    createHen(this, cx - 90, 540).root.setScale(2.2);
-    const chick = createChick(this, cx + 120, 580).setScale(1.7);
-    this.tweens.add({ targets: chick, y: 560, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    // 뒤 원은 제목을 가리지 않게 맨 뒤에
+    const glow = this.add.circle(cx, 520, 210, t.name === 'dark' ? 0x4a3826 : 0xffe3b3).setDepth(-1);
+    const henY = 540;
+    // 닭 외곽선은 화면에서 병아리와 같은 굵기
+    createHen(this, cx - 90, henY, (CHICK_LINE * CHICK_SCALE) / HEN_SCALE).root.setScale(HEN_SCALE);
+    // 가장 낮을 때 병아리 바닥이 닭 바닥과 같고, 거기서 위로 뛴다
+    const chickY = henY + HEN_RADIUS * HEN_SCALE - CHICK_BOTTOM * CHICK_SCALE;
+    const chick = createChick(this, cx + 120, chickY).setScale(CHICK_SCALE);
+    this.tweens.add({ targets: chick, y: chickY - CHICK_HOP, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.tweens.add({ targets: glow, scale: 1.05, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
     // 별 (가운데가 크게)
@@ -65,7 +81,8 @@ export class ResultScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) {
       const sy = i === 1 ? 830 : 850;
       const g = this.add.graphics({ x: xs[i]!, y: sy });
-      drawStar(g, 0, 0, sizes[i]!, i < r.stars);
+      // 크기는 달라도 외곽선은 양옆 별 굵기로 통일
+      drawStar(g, 0, 0, sizes[i]!, i < r.stars, starLineWidth(sizes[0]!));
       g.setScale(0);
       this.tweens.add({
         targets: g,
@@ -111,9 +128,16 @@ export class ResultScene extends Phaser.Scene {
     const stages = () => this.scene.start('StageSelect', { focusId: isLast ? r.stageId : r.stageId + 1 });
     onBack(this, stages);
     const allClear = () => this.scene.start('AllClear', {});
-    button(this, { x: cx, y: 1230, w: 640, h: 116, text: `${tr(isLast ? 'allClear.open' : 'result.next')}  ▶`, primary: true, size: 40, onTap: isLast ? allClear : next });
-    button(this, { x: cx - 162, y: 1380, w: 316, h: 92, text: tr('common.stages'), onTap: stages });
-    button(this, { x: cx + 162, y: 1380, w: 316, h: 92, text: tr('common.retry'), onTap: () => this.scene.start('Game', { stageId: r.stageId }) });
+    const main = { y: 1230, w: 640, h: 116 };
+    const subH = 92;
+    // 외곽선은 버튼 밖으로 절반이 나온다. 위아래는 윗 버튼의 그림자부터 잰다
+    const gapX = BUTTON_GAP + BUTTON_LINE;
+    const subW = (main.w - gapX) / 2;
+    const subX = (subW + gapX) / 2;
+    const subY = main.y + main.h / 2 + BUTTON_SHADOW + BUTTON_GAP + BUTTON_LINE / 2 + subH / 2;
+    button(this, { x: cx, ...main, text: `${tr(isLast ? 'allClear.open' : 'result.next')}  ▶`, primary: true, size: 40, onTap: isLast ? allClear : next });
+    button(this, { x: cx - subX, y: subY, w: subW, h: subH, text: tr('common.stages'), onTap: stages });
+    button(this, { x: cx + subX, y: subY, w: subW, h: subH, text: tr('common.retry'), onTap: () => this.scene.start('Game', { stageId: r.stageId }) });
 
     // 반짝이는 깃털
     for (let i = 0; i < 6; i++) {
