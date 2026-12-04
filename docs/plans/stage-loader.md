@@ -51,6 +51,8 @@
 3. `npm run stages:publish` → 게시본 · `publishedRev.json`을 PR로 올려 머지한다.
 4. 배포 후 최대 10분쯤(Pages 캐시) 지나면 앱이 받고, 그다음 실행부터 쓴다.
 
+**스토어 빌드는 게시된 상태에서만 만든다.** `app:build`는 작업본과 게시본이 다르면 실패한다 (내장본의 내용과 `rev`가 어긋나지 않게). 게시 전의 판을 실기기에서 확인할 때는 로컬에서 `stages:publish` 후 빌드하고, 그 변경은 커밋하지 않으며 배포하지 않는다.
+
 되돌리기: `stages.json`을 이전 내용으로 고치고 다시 게시한다 (`rev`는 계속 올라간다). `rev`를 낮추면 이미 받은 앱에 반영되지 않는다.
 
 배포(`deploy.yml`)는 lint · 테스트를 통과해야 진행한다. `publishedStages.test.ts`는 게시본이 작업본과 다른 판도 지금 코드에서 풀리는지 확인한다 (설계 규칙 전체가 아니라 B · ★3 · 클리어 폭 · 직선 명중).
@@ -58,6 +60,8 @@
 ## 남은 일
 - [ ] **출시 전 게시 주소 확정**: 지금은 `https://clyne-kim.github.io/flying_chicken/stages/v1.json`. 앱에 고정되므로 저장소를 옮길 가능성이 있으면 자체 도메인을 먼저 정한다
 - [ ] 실기기(iOS · Android)에서 받기 → 다시 켜기 → 반영, 비행기 모드 시작 확인
+- [ ] 배포 후 실제 `stages/v1.json` 응답의 CORS 헤더 · content-type, Capacitor origin(`capacitor://localhost`, `https://localhost`)에서의 받기 확인
 - [ ] 스토어 심사 지침에서 데이터 원격 갱신에 문제가 없는지 확인
 - [ ] `main` 브랜치 보호 (지금은 없어 PR 없이 게시할 수 있다)
+- 후속: `v1.json`을 직접 쓰는 경로(에디터)를 만들기 전에, 설계 규칙 전체를 스테이지 묶음 단위로 검증하도록 정리
 - 후속: 시각적 스테이지 에디터, 61번 이후 추가, 새 버전 알림([update-link.md](update-link.md))의 버전 정보와 합칠지

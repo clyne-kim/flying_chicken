@@ -4,7 +4,7 @@ import { emptyProgress, recordClear } from '../src/meta/progress';
 import { defaultSave, parseSave } from '../src/meta/save';
 import release from '../src/stages/publishedRev.json';
 import raw from '../src/stages/stages.json';
-import { STAGES, type RawStage } from '../src/stages/loadStages';
+import { STAGES, parseStage, type RawStage } from '../src/stages/loadStages';
 import { STAGE_CACHE_KEY, refreshCache, selectStages } from '../src/stages/remote';
 import { STAGE_SCHEMA, layoutKey, parseStageFile, type StageSet } from '../src/stages/stageFile';
 
@@ -81,6 +81,14 @@ describe('layout key', () => {
     expect(layoutKey({ ...s, newGimmick: 'fox' })).toBe(layoutKey(s));
     expect(layoutKey({ ...s, egg: { x: s.egg.x + 1, y: s.egg.y } })).not.toBe(layoutKey(s));
     expect(layoutKey({ ...s, bounceLimit: s.bounceLimit + 1 })).not.toBe(layoutKey(s));
+  });
+});
+
+describe('layout key stability', () => {
+  // 이 값이 바뀌면 모든 유저의 최소 튕김 기록과 지표의 layout이 갈라진다. 의도한 변경일 때만 고친다
+  it('does not change by refactoring', () => {
+    const sample = parseStage({ id: 1, bounceLimit: 4, designMinBounces: 2, egg: [360, 520], blocks: [{ x: 200, y: 760, w: 320, h: 40 }], curves: [{ shape: 'circle', c: [420, 990], r: 60 }], portals: [{ a: [100, 300], b: [600, 1000] }], corns: [[200, 500]], foxes: [[500, 500]] });
+    expect(layoutKey(sample)).toBe('1sit1am');
   });
 });
 
