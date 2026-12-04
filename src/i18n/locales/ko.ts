@@ -116,8 +116,4 @@ export const ko: Messages = {
   'settings.vibration': "진동",
   'settings.on': "켬",
   'settings.off': "끔",
-  'settings.reset': "진행 초기화",
-  'settings.reset.confirm': "한 번 더 누르면 초기화",
-  'settings.reset.done': "초기화 완료",
-  'settings.reset.note': "별, 스테이지, 황금모이가 모두 지워져요.",
 };

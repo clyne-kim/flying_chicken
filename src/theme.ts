@@ -165,7 +165,7 @@ export const setThemePref = (pref: ThemePref, onChange: (p: Palette) => void): v
   onChange(next);
 };
 
-/** 다크모드 첫 유저에게 라이트모드를 권하는 팝업 (GDD 8.3.2). 진행 초기화와 무관하게 따로 저장한다 */
+/** 다크모드 첫 유저에게 라이트모드를 권하는 팝업 (GDD 8.3.2). 진행 데이터와 따로 저장하고, QA 초기화(resetThemeChoice)가 지운다 */
 const NUDGE_KEY = 'flyingChicken.lightNudge';
 
 export interface NudgeState {
@@ -197,6 +197,21 @@ export const markLightNudgeDone = (): void => {
   } catch {
     // 무시
   }
+};
+
+/**
+ * 설정의 (QA) 초기화: 직접 고른 테마와 팝업 기록을 지워 처음 상태(System)로. 다크 OS면 타이틀 첫 탭에서 팝업이 다시 뜬다.
+ * 화면은 부른 쪽에서 다시 그린다
+ */
+export const resetThemeChoice = (): void => {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(NUDGE_KEY);
+  } catch {
+    // 무시
+  }
+  current = resolveNow();
+  applyDocument(current);
 };
 
 /**

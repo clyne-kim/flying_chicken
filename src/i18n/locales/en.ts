@@ -125,10 +125,6 @@ export const en = {
   'settings.vibration': 'Vibration',
   'settings.on': 'On',
   'settings.off': 'Off',
-  'settings.reset': 'Reset progress',
-  'settings.reset.confirm': 'Tap again to reset',
-  'settings.reset.done': 'Progress reset',
-  'settings.reset.note': 'Clears stars, stages and golden feed.',
 } as const;
 
 export type MessageKey = keyof typeof en;

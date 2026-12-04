@@ -135,7 +135,7 @@ export const writeSave = (store: KeyValueStore | null, data: SaveData): void => 
   }
 };
 
-/** 진행 초기화 (설정 화면). 황금모이 · 경로보기도 처음 상태로. 구매 혜택과 오늘의 충전 횟수는 남긴다 */
+/** 설정의 (QA) 초기화 중 진행 데이터 부분. 황금모이 · 경로보기도 처음 상태로. 구매 혜택과 오늘의 충전 횟수는 남긴다 */
 export const resetSave = (data: SaveData, now: number): SaveData => ({
   ...defaultSave(now),
   settings: data.settings,

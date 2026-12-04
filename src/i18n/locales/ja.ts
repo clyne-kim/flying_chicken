@@ -116,8 +116,4 @@ export const ja: Messages = {
   'settings.vibration': "振動",
   'settings.on': "オン",
   'settings.off': "オフ",
-  'settings.reset': "進行状況をリセット",
-  'settings.reset.confirm': "もう一度タップでリセット",
-  'settings.reset.done': "リセットしました",
-  'settings.reset.note': "星・ステージ・黄金のエサが消えます。",
 };

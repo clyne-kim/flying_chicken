@@ -116,8 +116,4 @@ export const es: Messages = {
   'settings.vibration': "Vibración",
   'settings.on': "Sí",
   'settings.off': "No",
-  'settings.reset': "Borrar progreso",
-  'settings.reset.confirm': "Toca otra vez para borrar",
-  'settings.reset.done': "Progreso borrado",
-  'settings.reset.note': "Borra estrellas, niveles y grano dorado.",
 };

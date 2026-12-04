@@ -116,8 +116,4 @@ export const zhHant: Messages = {
   'settings.vibration': "震動",
   'settings.on': "開",
   'settings.off': "關",
-  'settings.reset': "重設進度",
-  'settings.reset.confirm': "再點一次即重設",
-  'settings.reset.done': "進度已重設",
-  'settings.reset.note': "星星、關卡和金飼料都會被清除。",
 };
