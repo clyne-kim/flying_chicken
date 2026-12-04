@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { setUserProperty, track } from '../analytics/analytics';
+import type { PassPlacement } from '../analytics/events';
 import { t as tr, type MessageKey } from '../i18n';
 import { PATH_ITEM } from '../meta/pathItem';
 import { store } from '../meta/store';
@@ -8,7 +10,8 @@ import { palette } from '../theme';
 import { button, drawCard, drawGoldenFeed, fitWidth, label, scrim } from './widgets';
 
 /** 광고 프리패스 구매 · 복원 카드 (GDD 9.7). close는 결제가 진행 중이면 무시한다 */
-export const createPassCard = (scene: Phaser.Scene, onClose: () => void): { close: () => void } => {
+export const createPassCard = (scene: Phaser.Scene, placement: PassPlacement, onClose: () => void): { close: () => void } => {
+  track('pass_card', { placement });
   const t = palette();
   const cx = GAME_WIDTH / 2;
   const cy = GAME_HEIGHT / 2;
@@ -68,7 +71,10 @@ export const createPassCard = (scene: Phaser.Scene, onClose: () => void): { clos
     size: 32,
     onTap: () =>
       run(async () => {
+        track('pass_buy_tap', { placement });
         const res = await buyPass();
+        track('pass_buy_result', { placement, result: res });
+        if (res === 'purchased') setUserProperty('ad_free', 1);
         return res === 'purchased' ? 'pass.done' : res === 'pending' ? 'pass.pending' : res === 'failed' ? 'pass.failed' : null;
       }),
   });
@@ -83,6 +89,8 @@ export const createPassCard = (scene: Phaser.Scene, onClose: () => void): { clos
     onTap: () =>
       run(async () => {
         const res = await restorePass();
+        track('pass_restore_result', { placement, result: res });
+        if (res === 'restored') setUserProperty('ad_free', 1);
         return res === 'restored' ? 'pass.restored' : res === 'none' ? 'pass.none' : 'pass.failed';
       }),
   });

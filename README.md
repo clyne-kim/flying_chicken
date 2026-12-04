@@ -43,6 +43,7 @@ npm run typecheck  # 타입 검사
   - 앱 ID: `ios/App/App/Info.plist`의 `GADApplicationIdentifier`, `android/app/src/main/AndroidManifest.xml`의 `com.google.android.gms.ads.APPLICATION_ID`
   - 광고 단위 ID: 빌드 환경변수 `VITE_ADMOB_REWARDED_IOS`, `VITE_ADMOB_REWARDED_ANDROID` (없으면 테스트 광고)
   - 출시 전(M6)에 실제 ID로 바꿉니다
+- **지표 수집 (Firebase Analytics)**: `GoogleService-Info.plist`, `google-services.json`을 넣고 `VITE_ANALYTICS=on`으로 빌드한 앱만 보냅니다 ([작업 계획](docs/plans/analytics.md))
 - **광고 프리패스 (인앱결제, RevenueCat)**: 빌드 환경변수 `VITE_REVENUECAT_IOS`, `VITE_REVENUECAT_ANDROID`에 공개 SDK 키를 넣습니다. 키가 없는 앱 빌드는 구매 UI를 숨깁니다 ([기획서](docs/plans/iap.md), 계정 작업은 GDD M6)
 
 ## M1 튜닝 (URL 파라미터)
@@ -60,6 +61,7 @@ npm run typecheck  # 타입 검사
 | `allclear` | 타이틀을 건너뛰고 전부 클리어 화면 열기 (화면 확인용) | 없음 |
 | `theme` | `light` · `dark` · `system` 테마 강제 (저장하지 않음) | OS 설정 |
 | `platform` | `app`이면 앱처럼 황금모이 제한 적용 (소모 · 충전 · 광고 카드) | `web` (제한 없음) |
+| `analytics` | `log`면 보낼 지표 이벤트를 콘솔에 표시 (`platform=app`과 함께) | 없음 |
 | `lang` | `en` · `ko` · `ja` · `zh-Hans` · `zh-Hant` · `es` · `pt-BR` 언어 강제 (저장하지 않음). 개발 서버에서는 `pseudo`로 번역 누락 · 넘침 확인 | 설정 또는 기기 언어 |
 
 `stage`를 주면 타이틀을 건너뛰고 그 스테이지로 바로 들어갑니다 (잠금 무시). 진행 상황은 브라우저 localStorage(`flyingChicken.save`)에 저장됩니다.
