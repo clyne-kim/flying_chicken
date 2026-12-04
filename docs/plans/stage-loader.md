@@ -58,7 +58,7 @@
 배포(`deploy.yml`)는 lint · 테스트를 통과해야 진행한다. `publishedStages.test.ts`는 게시본이 작업본과 다른 판도 지금 코드에서 풀리는지 확인한다 (설계 규칙 전체가 아니라 B · ★3 · 클리어 폭 · 직선 명중).
 
 ## 남은 일
-- [ ] **출시 전 게시 주소 확정**: 지금은 `https://clyne-kim.github.io/flying_chicken/stages/v1.json`. 앱에 고정되므로 저장소를 옮길 가능성이 있으면 자체 도메인을 먼저 정한다
+- [x] **게시 주소 확정** (2026-12-05): `https://clyne-kim.github.io/flying_chicken/stages/v1.json`. 첫 출시는 자체 도메인을 쓰지 않는다. 앱에 고정되므로 저장소 · 계정 이름을 바꾸거나 Pages를 끄면 설치된 앱의 원격 갱신이 끊긴다
 - [ ] 실기기(iOS · Android)에서 받기 → 다시 켜기 → 반영, 비행기 모드 시작 확인
 - [x] 배포된 `stages/v1.json` 응답 확인 (2026-12-05): `application/json`, `access-control-allow-origin: *` (`capacitor://localhost`, `https://localhost` Origin 헤더로 요청). 앱에서의 실제 받기는 위 실기기 확인에 포함
 - [ ] 스토어 심사 지침에서 데이터 원격 갱신에 문제가 없는지 확인
