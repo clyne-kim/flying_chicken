@@ -51,10 +51,10 @@ const previewButton = (scene: Phaser.Scene, x: number, y: number, name: ThemeNam
   hen.root.setScale(0.85).setAngle(-28);
 
   const caption = label(scene, 0, h / 2 + PLATE_H / 2, tr(`nudge.${name}`), {
-    size: 30,
+    size: 28,
     color: light ? CSS.ink : p.css.text,
     maxWidth: w - 28,
-  });
+  }).setLineSpacing(8);
   const face = scene.add.container(0, 0, [g, egg, hen.root, caption]);
 
   const hit = scene.add.rectangle(0, PLATE_H / 2, w, totalH + 8, 0x000000, 0).setInteractive({ useHandCursor: true });
