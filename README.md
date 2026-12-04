@@ -36,7 +36,7 @@ npm run typecheck  # 타입 검사
 | `npm run app:android` | 빌드 후 Android 에뮬레이터 · 연결된 기기에서 실행 (`cap run android`) |
 | `npx cap open ios` / `npx cap open android` | Xcode / Android Studio로 열기 |
 
-- **앱 아이콘 · 스플래시**: `python3 tools/app-art/make.py`로 생성해 `ios/` · `android/` 리소스를 덮어씁니다 (macOS, Google Chrome, Pillow 필요). Android 12 이상의 시작 화면은 시스템 규칙에 따라 앱 아이콘 + 단색 바탕입니다
+- **앱 아이콘 · 스플래시**: `python3 tools/app-art/make.py`로 생성해 `ios/` · `android/` 리소스를 덮어씁니다 (macOS, Google Chrome, Pillow 필요). Android 12 이상은 시스템 시작 화면(앱 아이콘 + 단색 바탕)에 이어 `MainActivity`가 스플래시 그림을 띄우고, 타이틀이 그려지면 걷습니다
 - **실제 iPhone에 설치**: Xcode에서 `ios/App/App.xcodeproj` → App 타깃 → Signing & Capabilities에서 Team을 고른 뒤 기기를 선택해 실행
 - **실제 Android 기기에 설치**: 개발자 옵션 → USB 디버깅을 켜고 연결한 뒤 `npm run app:android`
 - **광고 (AdMob 보상형)**: 지금은 Google 공식 **테스트** ID를 씁니다
