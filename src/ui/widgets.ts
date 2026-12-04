@@ -165,8 +165,11 @@ export const pinToScreen = <T extends Phaser.GameObjects.Container>(root: T): T 
   return root;
 };
 
-/** 5각 별. fill이 null이면 꺼진 별 */
-export const drawStar = (g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, on: boolean): void => {
+/** 별 외곽선 기본 굵기 (크기에 비례) */
+export const starLineWidth = (r: number): number => Math.max(2, r * 0.1);
+
+/** 5각 별. on이 false면 꺼진 별. 크기가 다른 별을 같은 굵기로 두를 때는 lineWidth를 준다 */
+export const drawStar = (g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, on: boolean, lineWidth = starLineWidth(r)): void => {
   const pts: Phaser.Math.Vector2[] = [];
   for (let i = 0; i < 10; i++) {
     const rr = i % 2 === 0 ? r : r * 0.48;
@@ -174,7 +177,7 @@ export const drawStar = (g: Phaser.GameObjects.Graphics, x: number, y: number, r
     pts.push(V(x + Math.cos(a) * rr, y + Math.sin(a) * rr));
   }
   g.fillStyle(on ? COLORS.gold : palette().off).fillPoints(pts, true);
-  g.lineStyle(Math.max(2, r * 0.1), COLORS.ink).strokePoints(pts, true);
+  g.lineStyle(lineWidth, COLORS.ink).strokePoints(pts, true);
 };
 
 /** 황금모이 아이콘 (GDD 6.1): 반짝이는 황금 이삭. empty면 회색의 빈 이삭 */
