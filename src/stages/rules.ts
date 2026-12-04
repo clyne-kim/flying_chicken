@@ -1,0 +1,117 @@
+import { analyzeStage, type StageAnalysis } from '../core/solver';
+import { HEN_RADIUS, MAX_BOUNCE_LIMIT, curveSegments, type GimmickId, type StageDef } from '../core/stage';
+import { length, sub, vec, type Vec2 } from '../core/vector';
+
+/**
+ * 스테이지 설계 규칙 (GDD 4.2, 5.3, 5.5). 테스트(CI)와 에디터가 같은 판정을 쓴다.
+ * 각 함수는 어긴 규칙을 문장으로 돌려주며, 빈 배열이면 통과다.
+ * 풀이기를 쓰므로 게임 장면에서는 불러오지 않는다.
+ */
+export const ANALYSIS_STEP_DEG = 0.1;
+
+/** 새 기믹이 처음 나오는 스테이지 (GDD 4.2.1) */
+export const GIMMICK_INTROS: readonly (readonly [number, GimmickId])[] = [
+  [4, 'trampoline'],
+  [7, 'straw'],
+  [10, 'fence'],
+  [13, 'portal'],
+  [16, 'corn'],
+  [19, 'fox'],
+];
+
+/** 31스테이지부터의 각도 폭 하한 (GDD 5.3 규칙 8). 0.1° 간격 칸 수 */
+export const WIDTH_FLOOR = { fromStage: 31, clear: 40, clearOverStar3: 1.5, star3: 8 } as const;
+
+/** 스테이지에 쓰인 기믹 */
+export const gimmicksOf = (s: StageDef): Set<GimmickId> => {
+  const set = new Set<GimmickId>();
+  for (const b of s.blocks) if (b.type !== 'wall') set.add(b.type);
+  if (s.portals.length) set.add('portal');
+  if (s.corns.length) set.add('corn');
+  if (s.foxes.length) set.add('fox');
+  return set;
+};
+
+/** 1..N 번호, 30~60개 */
+export const numberingProblems = (stages: readonly StageDef[]): string[] => {
+  const out: string[] = [];
+  if (stages.length < 30 || stages.length > 60) out.push(`스테이지 수 ${stages.length}개 (30~60개여야 함)`);
+  stages.forEach((s, i) => {
+    if (s.id !== i + 1) out.push(`${i + 1}번째 스테이지의 번호가 ${s.id}`);
+  });
+  return out;
+};
+
+/** 새 기믹은 정해진 스테이지에서 소개한다 */
+export const gimmickIntroProblems = (stages: readonly StageDef[]): string[] => {
+  const actual = stages.filter((s) => s.newGimmick).map((s) => `${s.id}:${s.newGimmick}`);
+  const expected = GIMMICK_INTROS.map(([id, g]) => `${id}:${g}`);
+  return actual.join() === expected.join() ? [] : [`기믹 소개가 ${actual.join(', ')} (정해진 값: ${expected.join(', ')})`];
+};
+
+/** 이미 소개한 기믹만 쓰고, 소개 스테이지에는 그 기믹이 있다 */
+export const gimmickOrderProblems = (stages: readonly StageDef[]): string[] => {
+  const out: string[] = [];
+  const known = new Set<GimmickId>();
+  for (const s of stages) {
+    if (s.newGimmick) known.add(s.newGimmick);
+    for (const g of gimmicksOf(s)) if (!known.has(g)) out.push(`${s.id}번: 아직 소개하지 않은 기믹 ${g}`);
+    if (s.newGimmick && !gimmicksOf(s).has(s.newGimmick)) out.push(`${s.id}번: 소개 기믹 ${s.newGimmick}이 없음`);
+  }
+  return out;
+};
+
+const distanceToSegment = (p: Vec2, a: Vec2, b: Vec2): number => {
+  const ab = sub(b, a);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
+  return length(sub(p, vec(a.x + ab.x * t, a.y + ab.y * t)));
+};
+
+/** 곡면 지형은 발사 위치 · 알 · 기믹과 떨어져 있다 (GDD 4.2.4) */
+export const curveSpacingProblems = (s: StageDef): string[] => {
+  const things = [s.launch, s.egg, ...s.portals.flatMap((p) => [p.a, p.b]), ...s.corns, ...s.foxes];
+  const tooClose = s.curves.some((cv) =>
+    things.some(
+      (p) =>
+        (cv.shape === 'circle' && length(sub(p, cv.c)) <= cv.r + HEN_RADIUS) ||
+        curveSegments(cv).some((seg) => distanceToSegment(p, seg.a, seg.b) <= HEN_RADIUS),
+    ),
+  );
+  return tooClose ? ['곡면 지형이 발사 위치 · 알 · 기믹에 너무 가까움'] : [];
+};
+
+/** 모든 별 등급에 닿을 수 있게 B + 2 ≤ N ≤ 7 (GDD 5.1) */
+export const bounceMarginProblems = (s: StageDef): string[] => {
+  const out: string[] = [];
+  if (s.bounceLimit > MAX_BOUNCE_LIMIT) out.push(`N ${s.bounceLimit}이 상한 ${MAX_BOUNCE_LIMIT}보다 큼`);
+  if (s.bounceLimit < s.designMinBounces + 2) out.push(`N ${s.bounceLimit}은 B + 2 (${s.designMinBounces + 2}) 이상이어야 함`);
+  return out;
+};
+
+/** 울타리 스테이지는 울타리를 부숴야 ★3 (GDD 5.3 규칙 5). 울타리를 일반 벽으로 세면 ★3이 안 되어야 한다 */
+export const needsFenceBreak = (s: StageDef): boolean => {
+  const a = analyzeStage(s, ANALYSIS_STEP_DEG);
+  return a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > s.designMinBounces;
+};
+
+export const hasFence = (s: StageDef): boolean => s.blocks.some((b) => b.type === 'fence');
+
+/** 발사 각도 분석 결과에 대한 규칙. a는 ANALYSIS_STEP_DEG 간격으로 분석한 값 */
+export const analysisProblems = (s: StageDef, a: StageAnalysis): string[] => {
+  const out: string[] = [];
+  if (a.minBounces !== s.designMinBounces) out.push(`실제 최소 튕김 ${a.minBounces ?? '없음'}, 설계값 B ${s.designMinBounces}`);
+  if (a.star3Angles <= 0) out.push('★3 해법이 없음');
+  if (a.clearAngles <= a.star3Angles) out.push('★3이 아닌 클리어 각도가 없음');
+  if (s.id >= WIDTH_FLOOR.fromStage) {
+    if (a.clearAngles < WIDTH_FLOOR.clear) out.push('클리어 각도 폭이 하한보다 좁음');
+    if (a.clearAngles < WIDTH_FLOOR.clearOverStar3 * a.star3Angles) out.push(`클리어 폭이 ★3 폭의 ${WIDTH_FLOOR.clearOverStar3}배 미만`);
+    if (a.star3Angles < WIDTH_FLOOR.star3) out.push('★3 각도 폭이 하한보다 좁음');
+  }
+  // 튜토리얼(1~3) 외에는 직선으로 바로 맞힐 수 없음
+  if (s.id > 3 && a.directHit) out.push('직선으로 바로 맞힐 수 있음');
+  if (s.requiresCorn && a.star3AnglesWithoutCorn !== 0) out.push('옥수수 없이도 ★3이 됨');
+  if (s.newGimmick === 'trampoline' && !(a.minBouncesTrampolineAsWall !== null && a.minBouncesTrampolineAsWall > s.designMinBounces)) {
+    out.push('트램펄린 없이도 ★3이 됨');
+  }
+  return out;
+};

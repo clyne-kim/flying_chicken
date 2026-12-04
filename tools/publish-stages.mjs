@@ -7,6 +7,7 @@
  */
 /* global process */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { publishedText, revText } from '../src/stages/serialize.mjs';
 
 const SCHEMA = 1;
 const root = new URL('../', import.meta.url);
@@ -28,9 +29,7 @@ if (process.argv.includes('--check')) {
   log(`바뀐 스테이지가 없습니다 (rev ${prev.rev})`);
 } else {
   const rev = (prev?.rev ?? 0) + 1;
-  // 리뷰에서 바뀐 판이 보이도록 한 줄에 한 스테이지
-  const lines = stages.map((s) => JSON.stringify(s)).join(',\n');
-  writeFileSync(target, `{"schema":${SCHEMA},"rev":${rev},"stages":[\n${lines}\n]}\n`);
-  writeFileSync(revFile, `{ "rev": ${rev} }\n`);
+  writeFileSync(target, publishedText(SCHEMA, rev, stages));
+  writeFileSync(revFile, revText(rev));
   log(`게시 파일을 만들었습니다: rev ${rev}, 스테이지 ${stages.length}개`);
 }
