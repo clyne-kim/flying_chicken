@@ -1,6 +1,6 @@
 # 작업 계획: 스테이지 원격 로더
 
-> 작성 2026-12-05 · 상태: **코드 구현 · 실기기 확인 전** · 관련 문서: [GDD 5.5](../GDD.md), [지표 수집](analytics.md), [업데이트로 이동](update-link.md)
+> 작성 2026-12-05 · 상태: **코드 구현 · 머지(PR #60) · 실기기 확인 전** · 관련 문서: [GDD 5.5](../GDD.md), [지표 수집](analytics.md), [업데이트로 이동](update-link.md), [스테이지 에디터](stage-editor.md)
 
 ## 목표
 앱 업데이트 없이 **기존 스테이지(1~60)를 수정**해 배포한다. 로더가 없는 앱은 원격 갱신을 받을 수 없으므로 첫 출시(M6) 빌드에 넣는다.
@@ -58,10 +58,10 @@
 배포(`deploy.yml`)는 lint · 테스트를 통과해야 진행한다. `publishedStages.test.ts`는 게시본이 작업본과 다른 판도 지금 코드에서 풀리는지 확인한다 (설계 규칙 전체가 아니라 B · ★3 · 클리어 폭 · 직선 명중).
 
 ## 남은 일
-- [ ] **출시 전 게시 주소 확정**: 지금은 `https://clyne-kim.github.io/flying_chicken/stages/v1.json`. 앱에 고정되므로 저장소를 옮길 가능성이 있으면 자체 도메인을 먼저 정한다
+- [x] **게시 주소 확정** (2026-12-05): `https://clyne-kim.github.io/flying_chicken/stages/v1.json`. 첫 출시는 자체 도메인을 쓰지 않는다. 앱에 고정되므로 저장소 · 계정 이름을 바꾸거나 Pages를 끄면 설치된 앱의 원격 갱신이 끊긴다
 - [ ] 실기기(iOS · Android)에서 받기 → 다시 켜기 → 반영, 비행기 모드 시작 확인
-- [ ] 배포 후 실제 `stages/v1.json` 응답의 CORS 헤더 · content-type, Capacitor origin(`capacitor://localhost`, `https://localhost`)에서의 받기 확인
+- [x] 배포된 `stages/v1.json` 응답 확인 (2026-12-05): `application/json`, `access-control-allow-origin: *` (`capacitor://localhost`, `https://localhost` Origin 헤더로 요청). 앱에서의 실제 받기는 위 실기기 확인에 포함
 - [ ] 스토어 심사 지침에서 데이터 원격 갱신에 문제가 없는지 확인
 - [ ] `main` 브랜치 보호 (지금은 없어 PR 없이 게시할 수 있다)
 - 후속: `v1.json`을 직접 쓰는 경로(에디터)를 만들기 전에, 설계 규칙 전체를 스테이지 묶음 단위로 검증하도록 정리
-- 후속: 시각적 스테이지 에디터, 61번 이후 추가, 새 버전 알림([update-link.md](update-link.md))의 버전 정보와 합칠지
+- 후속: [모바일 웹 스테이지 에디터](stage-editor.md), 61번 이후 추가, 새 버전 알림([update-link.md](update-link.md))의 버전 정보와 합칠지
