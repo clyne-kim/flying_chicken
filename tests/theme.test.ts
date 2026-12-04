@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AREA_TINTS, PALETTES, areaOf, resolveTheme } from '../src/theme';
+import { AREA_TINTS, PALETTES, areaOf, resolveTheme, shouldNudgeLight } from '../src/theme';
 
 describe('theme', () => {
   it('follows the OS setting by default (system)', () => {
@@ -10,6 +10,14 @@ describe('theme', () => {
   it('a fixed choice ignores the OS setting', () => {
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
+  });
+
+  it('suggests light mode only to a first-time player on a dark OS with no theme choice (GDD 8.3.2)', () => {
+    const first = { done: false, chosen: false, prefersDark: true };
+    expect(shouldNudgeLight(first)).toBe(true);
+    expect(shouldNudgeLight({ ...first, done: true })).toBe(false);
+    expect(shouldNudgeLight({ ...first, chosen: true })).toBe(false);
+    expect(shouldNudgeLight({ ...first, prefersDark: false })).toBe(false);
   });
 
   // WCAG 대비: 글자 4.5:1 이상 (GDD 8.3.1)

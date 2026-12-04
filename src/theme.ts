@@ -165,6 +165,40 @@ export const setThemePref = (pref: ThemePref, onChange: (p: Palette) => void): v
   onChange(next);
 };
 
+/** 다크모드 첫 유저에게 라이트모드를 권하는 팝업 (GDD 8.3.2). 진행 초기화와 무관하게 따로 저장한다 */
+const NUDGE_KEY = 'flyingChicken.lightNudge';
+
+export interface NudgeState {
+  /** 타이틀의 첫 탭을 이미 지났음 (팝업에 답했거나, 대상이 아니었음) */
+  readonly done: boolean;
+  /** 테마를 직접 정했음 (설정에서 저장했거나 ?theme=). system을 고른 것도 포함 */
+  readonly chosen: boolean;
+  readonly prefersDark: boolean;
+}
+
+export const shouldNudgeLight = (s: NudgeState): boolean => !s.done && !s.chosen && s.prefersDark;
+
+export const needsLightNudge = (): boolean => {
+  let done: boolean;
+  let chosen = isPref(new URLSearchParams(window.location.search).get('theme'));
+  try {
+    done = window.localStorage.getItem(NUDGE_KEY) !== null;
+    chosen ||= isPref(window.localStorage.getItem(STORAGE_KEY));
+  } catch {
+    // 저장소를 쓸 수 없으면 답을 기억할 수 없으므로 묻지 않는다
+    return false;
+  }
+  return shouldNudgeLight({ done, chosen, prefersDark: systemPrefersDark() });
+};
+
+export const markLightNudgeDone = (): void => {
+  try {
+    window.localStorage.setItem(NUDGE_KEY, '1');
+  } catch {
+    // 무시
+  }
+};
+
 /**
  * 스테이지 구역 (GDD 8.4). 1농장: 1~10 농장 마당 · 11~20 헛간 · 21~30 노을 언덕.
  * 2농장 (5.6): 31~40 눈 마당 · 41~50 통나무 오두막 · 51~60 오로라 밤

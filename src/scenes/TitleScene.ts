@@ -2,13 +2,18 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { LATIN_FONT, LOGO_WORDS, t } from '../i18n';
-import { palette } from '../theme';
+import { onBack } from '../native';
+import { markLightNudgeDone, needsLightNudge, palette, setThemePref, type ThemeName } from '../theme';
 import { createEgg, createHen } from '../ui/figures';
+import { createThemeNudge } from '../ui/themeNudge';
 import { redrawOnResize } from '../ui/viewport';
 import { button, icons, label } from '../ui/widgets';
 
 /** 타이틀 (GDD 7.1): 아무 곳이나 탭하면 시작. 황금모이 보유량은 표시하지 않는다 */
 export class TitleScene extends Phaser.Scene {
+  /** 라이트모드 권유 팝업이 떠 있음. init에서 지우지 않아 장면이 다시 만들어져도 남는다 */
+  private nudging = false;
+
   constructor() {
     super('Title');
   }
@@ -62,9 +67,35 @@ export class TitleScene extends Phaser.Scene {
       onTap: () => this.scene.start('Settings', { returnTo: 'Title' }),
     });
 
-    this.input.once('pointerup', () => {
+    this.input.on('pointerup', () => {
+      if (this.nudging) return;
       audio.play('ui');
-      this.scene.start('StageSelect', {});
+      if (needsLightNudge()) this.showNudge();
+      else this.start();
     });
+
+    // 답하기 전에 장면이 다시 만들어졌으면 (창 크기 · OS 테마 변경) 다시 띄운다
+    if (this.nudging) {
+      this.nudging = false;
+      if (needsLightNudge()) this.showNudge();
+    }
+  }
+
+  private showNudge(): void {
+    this.nudging = true;
+    const choose = (theme: ThemeName) => {
+      // 다크 유지는 테마 설정을 건드리지 않는다 (OS 설정을 계속 따라간다)
+      if (theme === 'light') setThemePref('light', () => undefined);
+      this.start();
+    };
+    createThemeNudge(this, choose);
+    // Android 뒤로 가기: 다크 유지로 닫기
+    onBack(this, () => choose('dark'));
+  }
+
+  private start(): void {
+    this.nudging = false;
+    markLightNudgeDone();
+    this.scene.start('StageSelect', {});
   }
 }
