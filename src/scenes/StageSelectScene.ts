@@ -5,7 +5,7 @@ import { FARM_SIZE, currentStageId, farmOf, isCleared, isUnlocked, totalStars, t
 import { store } from '../meta/store';
 import { USES_GOLDEN_FEED } from '../platform';
 import type { GimmickId } from '../core/stage';
-import { STAGES } from '../stages/loadStages';
+import { STAGES } from '../stages/catalog';
 import { t as tr } from '../i18n';
 import { onBack } from '../native';
 import { palette } from '../theme';

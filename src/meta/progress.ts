@@ -14,13 +14,15 @@ export interface Progress {
   readonly best: Readonly<Record<number, Stars>>;
   /** 스테이지 id → 최소 별점 튕김 수. 지금은 화면에 쓰지 않고, 출시 후 랭킹을 위해 쌓아 둔다 */
   readonly bestBounces: Readonly<Record<number, number>>;
+  /** 스테이지 id → bestBounces를 세운 배치의 식별값 (stages/stageFile.ts의 layoutKey) */
+  readonly bestLayouts: Readonly<Record<number, string>>;
   /** 소개 팝업을 이미 본 기믹 */
   readonly seenIntros: readonly GimmickId[];
   /** 전환 연출을 이미 본 농장 번호 (2농장 이상, GDD 5.6) */
   readonly seenFarms: readonly number[];
 }
 
-export const emptyProgress = (): Progress => ({ best: {}, bestBounces: {}, seenIntros: [], seenFarms: [] });
+export const emptyProgress = (): Progress => ({ best: {}, bestBounces: {}, bestLayouts: {}, seenIntros: [], seenFarms: [] });
 
 /** 농장 하나의 스테이지 수. 1농장 1~30, 2농장 31~60 (GDD 5.6) */
 export const FARM_SIZE = 30;
@@ -83,15 +85,18 @@ export interface ClearResult {
   readonly improved: boolean;
 }
 
-export const recordClear = (p: Progress, id: number, stars: Stars, bounces: number): ClearResult => {
+export const recordClear = (p: Progress, id: number, stars: Stars, bounces: number, layout = ''): ClearResult => {
   const prev = p.best[id];
   const firstClear = prev === undefined;
   const improved = !firstClear && stars > prev;
   const best = firstClear || improved ? { ...p.best, [id]: stars } : p.best;
-  // 별점이 그대로여도 튕김이 줄면 갱신한다
+  // 별점이 그대로여도 튕김이 줄면 갱신한다. 배치가 바뀐 판의 이전 기록은 비교할 수 없으므로 새로 쓴다 (별점은 유지)
   const prevBounces = p.bestBounces[id];
-  const bestBounces = prevBounces === undefined || bounces < prevBounces ? { ...p.bestBounces, [id]: bounces } : p.bestBounces;
-  return { progress: { ...p, best, bestBounces }, stars, firstClear, improved };
+  const sameLayout = (p.bestLayouts[id] ?? '') === layout;
+  const record = prevBounces === undefined || !sameLayout || bounces < prevBounces;
+  const bestBounces = record ? { ...p.bestBounces, [id]: bounces } : p.bestBounces;
+  const bestLayouts = record && layout ? { ...p.bestLayouts, [id]: layout } : p.bestLayouts;
+  return { progress: { ...p, best, bestBounces, bestLayouts }, stars, firstClear, improved };
 };
 
 export const markFarmSeen = (p: Progress, farm: number): Progress =>

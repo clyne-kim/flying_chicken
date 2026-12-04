@@ -24,7 +24,8 @@ import { PATH_ITEM, pathItemUseful, previewWithItem, shouldSuggestPathItem } fro
 import { farmIntroAt, isCleared, maxCleared, starsForBounces, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_GOLDEN_FEED } from '../platform';
-import { STAGES } from '../stages/loadStages';
+import { STAGES } from '../stages/catalog';
+import { layoutKey } from '../stages/stageFile';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
 import { passAvailable } from '../purchases';
@@ -189,7 +190,7 @@ export class GameScene extends Phaser.Scene {
     this.henFigure = hen;
     this.createHud();
     this.placeEdges(v);
-    beginStage(this.stage.id, this.basePreview(), isCleared(store.progress, this.stage.id));
+    beginStage(this.stage.id, layoutKey(this.stage), this.basePreview(), isCleared(store.progress, this.stage.id));
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
@@ -1235,7 +1236,8 @@ export class GameScene extends Phaser.Scene {
     const backY = this.hen.y + (away.y / awayLen) * 46;
     const bounces = this.flight ? starBounces(this.flight) : 0;
     this.flight = null;
-    const res = store.recordClear(this.stage.id, starsForBounces(bounces, this.stage.designMinBounces), bounces);
+    const stars = starsForBounces(bounces, this.stage.designMinBounces);
+    const res = store.recordClear(this.stage.id, stars, bounces, layoutKey(this.stage));
     endStage({ stars: res.stars, bounces, minBounces: this.stage.designMinBounces });
     setUserProperty('max_stage', maxCleared(store.progress));
     const data: ResultData = {

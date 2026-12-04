@@ -107,6 +107,14 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
       if (Number.isInteger(id) && id >= 1 && isNum(v) && Number.isInteger(v) && v >= 0) bestBounces[id] = v;
     }
   }
+  // 기록을 세운 배치 (버전 2 도중에 추가: 없으면 알 수 없음)
+  const bestLayouts: Record<number, string> = {};
+  if (pr && typeof pr.bestLayouts === 'object' && pr.bestLayouts !== null) {
+    for (const [k, v] of Object.entries(pr.bestLayouts as Record<string, unknown>)) {
+      const id = Number(k);
+      if (Number.isInteger(id) && id >= 1 && typeof v === 'string') bestLayouts[id] = v;
+    }
+  }
   const seenIntros = Array.isArray(pr?.seenIntros)
     ? (pr.seenIntros as unknown[]).filter((g): g is GimmickId => typeof g === 'string' && GIMMICKS.includes(g))
     : [];
@@ -116,7 +124,7 @@ export const parseSave = (raw: string | null, now: number): SaveData => {
     ? (pr.seenFarms as unknown[]).filter((f): f is number => typeof f === 'number' && Number.isInteger(f) && f >= 2)
     : [];
 
-  return { v: SAVE_VERSION, goldenFeed, pathItems, pathRefills, adFree, progress: { best, bestBounces, seenIntros, seenFarms }, settings };
+  return { v: SAVE_VERSION, goldenFeed, pathItems, pathRefills, adFree, progress: { best, bestBounces, bestLayouts, seenIntros, seenFarms }, settings };
 };
 
 export const loadSave = (store: KeyValueStore | null, now: number): SaveData => {

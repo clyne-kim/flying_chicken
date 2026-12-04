@@ -5,7 +5,7 @@ import { t as tr } from '../i18n';
 import { firstBelowThreeStars, threeStarCount } from '../meta/progress';
 import { store } from '../meta/store';
 import { onBack } from '../native';
-import { STAGES } from '../stages/loadStages';
+import { STAGES } from '../stages/catalog';
 import { areaOf, areaTint, palette } from '../theme';
 import { launchConfetti } from '../ui/confetti';
 import { createChick, createEgg, createHen } from '../ui/figures';
