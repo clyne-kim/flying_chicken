@@ -12,6 +12,11 @@ export const en = {
   'common.pause': 'Pause',
 
   'title.tap': 'Tap to start',
+  'nudge.title': "Oh, you're using\ndark mode!",
+  'nudge.reason': 'The farm is more colorful in daylight',
+  'nudge.light': 'Play in light mode',
+  'nudge.dark': 'Keep dark mode',
+  'nudge.note': 'You can change this anytime in Settings',
 
   'select.area.farm': 'Farm Yard',
   'select.area.barn': 'Barn',

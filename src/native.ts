@@ -20,7 +20,7 @@ const hideLaunchSplash = (game: Phaser.Game): void => {
  * - 타이틀이 그려지면 스플래시 그림 걷기
  * - 상태바 숨김 (게임 화면 전체 사용, 노치 등은 safe area로 피한다)
  * - 백그라운드로 가면 소리 멈춤
- * - Android 뒤로 가기: 인게임이면 일시정지, 다른 화면이면 이전 화면, 타이틀이면 앱 종료
+ * - Android 뒤로 가기: 인게임이면 일시정지, 다른 화면이면 이전 화면, 타이틀이면 앱 종료 (팝업이 있으면 팝업 닫기)
  */
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
@@ -35,7 +35,8 @@ export const initNative = (game: Phaser.Game): void => {
     const active = game.scene.getScenes(true)[0];
     if (!active) return;
     const key = active.scene.key;
-    if (key === 'Title') {
+    // 타이틀은 팝업이 떠 있을 때만 뒤로 가기를 직접 처리한다
+    if (key === 'Title' && active.events.listenerCount('back') === 0) {
       void App.exitApp();
       return;
     }
