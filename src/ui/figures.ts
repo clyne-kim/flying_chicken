@@ -112,47 +112,209 @@ export const createFox = (scene: Phaser.Scene, x: number, y: number): Phaser.Gam
 
 export type WallKind = 'wall' | 'trampoline' | 'straw' | 'fence';
 
-/** 벽 블록 그림 (무늬로 기믹 구분, GDD 8.3) */
-export const drawBlock = (
-  g: Phaser.GameObjects.Graphics,
-  b: { x: number; y: number; w: number; h: number; type: WallKind },
-): void => {
+interface BlockRect {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/** 두 색을 섞는다 (k = 0이면 a, 1이면 b) */
+const mix = (a: number, b: number, k: number): number => {
+  const ch = (shift: number): number => Math.round(((a >> shift) & 255) * (1 - k) + ((b >> shift) & 255) * k) << shift;
+  return ch(16) | ch(8) | ch(0);
+};
+
+/** 0~1 고정 난수. 울타리는 다시 그리기 때문에 같은 자리는 늘 같은 무늬여야 한다 */
+const noise = (a: number, b: number, c: number): number => {
+  const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/**
+ * 블록의 긴 방향(s)과 두께 방향(t)으로 그리는 도구. 가로 · 세로 블록이 같은 코드를 쓴다.
+ * 무늬는 충돌 판정인 블록 사각형 밖으로 나가지 않는다
+ */
+const alongBlock = (g: Phaser.GameObjects.Graphics, b: BlockRect) => {
   const horizontal = b.w >= b.h;
-  const span = horizontal ? b.w : b.h;
-  const thick = horizontal ? b.h : b.w;
+  const at = (s: number, t: number): Phaser.Math.Vector2 => (horizontal ? V(b.x + s, b.y + t) : V(b.x + t, b.y + s));
+  return {
+    span: horizontal ? b.w : b.h,
+    thick: horizontal ? b.h : b.w,
+    at,
+    rect: (s: number, t: number, len: number, th: number): void => {
+      const p = at(s, t);
+      g.fillRect(p.x, p.y, horizontal ? len : th, horizontal ? th : len);
+    },
+    line: (s1: number, t1: number, s2: number, t2: number): void => {
+      const p = at(s1, t1);
+      const q = at(s2, t2);
+      g.lineBetween(p.x, p.y, q.x, q.y);
+    },
+  };
+};
+
+/** 벽돌 쌓기. 세로 블록도 벽돌은 가로로 눕혀 엇갈려 쌓는다. 색은 테마의 벽 색에서 만든다 */
+const drawBricks = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
+  const base = palette().wall;
+  const clay = mix(base, 0xb4492f, 0.4);
+  g.fillStyle(mix(base, 0xf3e3c8, 0.45)).fillRoundedRect(b.x, b.y, b.w, b.h, 6); // 줄눈
+  const rows = Math.max(1, Math.round(b.h / 20));
+  const rowH = b.h / rows;
+  const len = 46;
+  for (let r = 0; r < rows; r++) {
+    for (let k = 0, left = r % 2 === 0 ? 0 : -len / 2; left < b.w; k++, left += len) {
+      const x0 = Math.max(left, 0) + 1.5;
+      const x1 = Math.min(left + len, b.w) - 1.5;
+      if (x1 - x0 < 4) continue;
+      const x = b.x + x0;
+      const y = b.y + r * rowH + 1.5;
+      const w = x1 - x0;
+      const h = rowH - 3;
+      const n = noise(b.x + k, b.y + r, 1);
+      const face = n < 0.5 ? mix(clay, 0x000000, (0.5 - n) * 0.3) : mix(clay, 0xffffff, (n - 0.5) * 0.2);
+      g.fillStyle(face).fillRect(x, y, w, h);
+      g.fillStyle(mix(face, 0xffffff, 0.28)).fillRect(x, y, w, 3); // 윗면 빛
+      g.fillStyle(mix(face, 0x000000, 0.3)).fillRect(x, y + h - 3, w, 3); // 아랫면 그늘
+      if (w > 20) {
+        g.fillStyle(mix(face, 0x000000, 0.22));
+        g.fillRect(x + 5 + noise(b.x + k, b.y + r, 2) * (w - 14), y + 5, 4, 3);
+        g.fillRect(x + 5 + noise(b.x + k, b.y + r, 3) * (w - 14), y + h - 8, 3, 3);
+      }
+    }
+  }
+  g.lineStyle(3, mix(base, 0x000000, 0.4)).strokeRoundedRect(b.x, b.y, b.w, b.h, 6);
+};
+
+/** 트램펄린: 양쪽 파란 보호 패드 사이에 검은 매트와 은색 코일 스프링. 어느 쪽에서 맞아도 같은 모양 */
+const drawTrampoline = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
+  const d = alongBlock(g, b);
+  const blue = COLORS.trampoline;
+  const pad = d.thick * 0.23;
+  const gap = d.thick - pad * 2;
+  g.fillStyle(mix(blue, 0x000000, 0.45)).fillRect(b.x, b.y, b.w, b.h);
+
+  // 코일 스프링: 두 패드를 잇는 지그재그 (그림자 → 은색)
+  const step = 28;
+  const count = Math.max(1, Math.floor((d.span - 12) / step));
+  const start = (d.span - count * step) / 2 + step / 2;
+  for (let i = 0; i < count; i++) {
+    const s = start + i * step;
+    const pts: [number, number][] = [[s, pad], [s - 8, pad + gap * 0.25], [s + 8, pad + gap * 0.5], [s - 8, pad + gap * 0.75], [s, pad + gap]];
+    for (const [width, color, shift] of [[5, 0x0b0f16, 1.5], [3, 0xdfe7f2, 0]] as const) {
+      g.lineStyle(width, color);
+      for (let k = 1; k < pts.length; k++) d.line(pts[k - 1]![0] + shift, pts[k - 1]![1], pts[k]![0] + shift, pts[k]![1]);
+    }
+  }
+
+  // 보호 패드: 바깥은 밝게, 매트 쪽은 어둡게 해서 둥글게 부푼 느낌
+  for (const [outer, dir] of [[0, 1], [d.thick, -1]] as const) {
+    const band = (from: number, size: number, color: number): void => {
+      g.fillStyle(color);
+      d.rect(0, dir === 1 ? outer + from : outer - from - size, d.span, size);
+    };
+    band(0, pad, blue);
+    band(pad * 0.2, pad * 0.3, mix(blue, 0xffffff, 0.45));
+    band(pad * 0.72, pad * 0.28, mix(blue, 0x000000, 0.35));
+  }
+  // 패드 이음매
+  g.lineStyle(3, mix(blue, 0x000000, 0.4));
+  for (let s = 62; s < d.span - 30; s += 62) {
+    d.line(s, 0, s, pad);
+    d.line(s, d.thick - pad, s, d.thick);
+  }
+};
+
+/** 지푸라기: 긴 방향으로 눕은 짚 가닥을 겹쳐 쌓고 노끈으로 묶은 짚단 */
+const drawStraw = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
+  const d = alongBlock(g, b);
+  const base = COLORS.straw;
+  g.fillStyle(mix(base, 0x8a5a12, 0.3)).fillRect(b.x, b.y, b.w, b.h);
+
+  const tones = [mix(base, 0x8a5a12, 0.6), base, mix(base, 0xffffff, 0.3), mix(base, 0xffffff, 0.65)];
+  const lanes = Math.max(3, Math.round(d.thick / 7));
+  const clamp = (t: number): number => Phaser.Math.Clamp(t, 3, d.thick - 3);
+  tones.forEach((color, layer) => {
+    g.lineStyle(layer === 3 ? 2 : 3, color);
+    for (let lane = 0; lane < lanes; lane++) {
+      for (let s = -noise(b.x + lane, b.y, layer) * 30, i = 0; s < d.span; i++, s += 38) {
+        const n = noise(b.x + lane, b.y + i, layer + 4);
+        const t = ((lane + noise(b.y + lane, b.x + i, layer + 9)) / lanes) * d.thick;
+        const tilt = (n - 0.5) * 14;
+        const from = Math.max(s, 2);
+        const to = Math.min(s + 22 + n * 20, d.span - 2);
+        if (to - from > 5) d.line(from, clamp(t - tilt / 2), to, clamp(t + tilt / 2));
+      }
+    }
+  });
+
+  // 노끈
+  const ties = Math.max(1, Math.round(d.span / 130));
+  for (let i = 1; i <= ties; i++) {
+    const s = (d.span * i) / (ties + 1);
+    g.fillStyle(0x7a3f1d);
+    d.rect(s - 5, 0, 10, d.thick);
+    g.fillStyle(0xc07a42);
+    d.rect(s - 3, 0, 3, d.thick);
+    g.lineStyle(2, 0x4d260f);
+    for (let t = 5; t < d.thick - 4; t += 8) d.line(s - 5, t + 4, s + 5, t - 2);
+  }
+};
+
+/** 나무 울타리: 틈을 두고 세운 판자. 판자마다 색 · 나뭇결 · 옹이가 다르고 가운데 가로대에 못을 박았다 */
+const drawFence = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
+  const d = alongBlock(g, b);
+  const base = mix(COLORS.fence, 0xffd9a0, 0.28);
+  const dark = mix(base, 0x000000, 0.5);
+  g.fillStyle(dark).fillRect(b.x, b.y, b.w, b.h);
+
+  const planks = Math.max(1, Math.round(d.span / 28));
+  const width = d.span / planks;
+  for (let i = 0; i < planks; i++) {
+    const s = i * width;
+    const n = noise(b.x + i, b.y, 21);
+    const wood = n < 0.5 ? mix(base, 0x000000, (0.5 - n) * 0.3) : mix(base, 0xffe0b0, (n - 0.5) * 0.6);
+    g.fillStyle(wood);
+    d.rect(s + 2, 0, width - 4, d.thick);
+    g.fillStyle(mix(wood, 0xffffff, 0.3));
+    d.rect(s + 2, 0, 3, d.thick);
+    g.fillStyle(mix(wood, 0x000000, 0.28));
+    d.rect(s + width - 5, 0, 3, d.thick);
+    // 나뭇결 (두께 방향으로 흐르는 꺾인 선)
+    g.lineStyle(2, mix(wood, 0x000000, 0.35));
+    const gs = s + 8 + noise(b.x + i, b.y, 22) * (width - 18);
+    const bend = (noise(b.x + i, b.y, 23) - 0.5) * 7;
+    d.line(gs, 3, gs + bend, d.thick * 0.45);
+    d.line(gs + bend, d.thick * 0.45, gs, d.thick - 3);
+    // 옹이 또는 갈라진 틈 (깨지는 벽이라는 표시)
+    if (noise(b.x + i, b.y, 24) > 0.65) {
+      const k = d.at(s + width / 2, d.thick * (noise(b.x + i, b.y, 25) > 0.5 ? 0.22 : 0.78));
+      g.fillStyle(dark).fillCircle(k.x, k.y, 3);
+    }
+  }
+  // 못 (판자마다 하나, 두께 가운데라 양쪽에서 같은 모양)
+  for (let i = 0; i < planks; i++) {
+    const p = d.at((i + 0.5) * width, d.thick / 2);
+    g.fillStyle(0x2f2a28).fillCircle(p.x, p.y, 3.5);
+    g.fillStyle(0xd9d4cc).fillCircle(p.x - 1, p.y - 1, 1.5);
+  }
+};
+
+/** 벽 블록 그림 (재질 무늬로 기믹 구분, GDD 8.3) */
+export const drawBlock = (g: Phaser.GameObjects.Graphics, b: BlockRect & { type: WallKind }): void => {
   switch (b.type) {
     case 'wall':
-      g.fillStyle(palette().wall).fillRoundedRect(b.x, b.y, b.w, b.h, 6);
+      drawBricks(g, b);
       return;
-    case 'trampoline': {
-      g.fillStyle(COLORS.trampoline).fillRect(b.x, b.y, b.w, b.h);
-      g.lineStyle(4, 0xffffff);
-      const pts: Phaser.Math.Vector2[] = [];
-      for (let s = 6, k = 0; s < span - 6; s += 12, k++) {
-        const off = k % 2 === 0 ? thick * 0.25 : thick * 0.75;
-        pts.push(horizontal ? V(b.x + s, b.y + off) : V(b.x + off, b.y + s));
-      }
-      g.strokePoints(pts);
+    case 'trampoline':
+      drawTrampoline(g, b);
       break;
-    }
-    case 'straw': {
-      g.fillStyle(COLORS.straw).fillRect(b.x, b.y, b.w, b.h);
-      g.lineStyle(3, 0xd9a21e);
-      for (let s = 0; s < span - thick; s += 12) {
-        if (horizontal) g.lineBetween(b.x + s, b.y + b.h, b.x + s + thick, b.y);
-        else g.lineBetween(b.x, b.y + s + thick, b.x + b.w, b.y + s);
-      }
+    case 'straw':
+      drawStraw(g, b);
       break;
-    }
-    case 'fence': {
-      g.fillStyle(COLORS.fence).fillRect(b.x, b.y, b.w, b.h);
-      g.lineStyle(3, 0x7a4a26);
-      for (let s = 18; s < span; s += 18) {
-        if (horizontal) g.lineBetween(b.x + s, b.y, b.x + s, b.y + b.h);
-        else g.lineBetween(b.x, b.y + s, b.x + b.w, b.y + s);
-      }
+    case 'fence':
+      drawFence(g, b);
       break;
-    }
   }
   g.lineStyle(4, COLORS.ink).strokeRect(b.x, b.y, b.w, b.h);
 };
