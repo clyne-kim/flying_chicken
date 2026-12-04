@@ -22,13 +22,14 @@
 ### 3.1 스테이지: 어느 판의 난이도를 고칠까
 | 이벤트 | 시점 | 파라미터 | 무엇을 보려고 | 어떤 결정에 쓰나 |
 |---|---|---|---|---|
-| `stage_start` | 한 판 시작 | `stage`, `preview`, `cleared_before` | 스테이지별 도전 수. 클리어율 · 이탈의 분모 | 어디까지 오는지, 어디서 사람이 줄어드는지 |
-| `stage_end` | 클리어 또는 스테이지 선택으로 나감 | `stage`, `result`(clear / quit), `preview`, `cleared_before`, `shots`, `fails`, `aim_cancels`, `seconds`, `path_used`, `path_declined`, `feed_empty`, 클리어면 `stars`, `bounces`, `min_bounces` | 그 판이 얼마나 어려웠고 어떻게 끝났는지 | 어려운 판(각도 폭이 좁은 판 등) 재배치, ★3 기준 조정 |
-| `stage_background` | 판 도중 앱이 백그라운드로 감 | `stage`, `shots`, `fails`, `seconds`, `feed_empty` | 판을 끝내지 않고 앱을 떠나는 순간의 상태. 돌아오지 않으면 `stage_end`가 없다 | 이탈이 몰리는 스테이지 · 상황 찾기 |
+| `stage_start` | 한 판 시작 | `stage`, `layout`, `preview`, `cleared_before` | 스테이지별 도전 수. 클리어율 · 이탈의 분모 | 어디까지 오는지, 어디서 사람이 줄어드는지 |
+| `stage_end` | 클리어 또는 스테이지 선택으로 나감 | `stage`, `layout`, `result`(clear / quit), `preview`, `cleared_before`, `shots`, `fails`, `aim_cancels`, `seconds`, `path_used`, `path_declined`, `feed_empty`, 클리어면 `stars`, `bounces`, `min_bounces` | 그 판이 얼마나 어려웠고 어떻게 끝났는지 | 어려운 판(각도 폭이 좁은 판 등) 재배치, ★3 기준 조정 |
+| `stage_background` | 판 도중 앱이 백그라운드로 감 | `stage`, `layout`, `shots`, `fails`, `seconds`, `feed_empty` | 판을 끝내지 않고 앱을 떠나는 순간의 상태. 돌아오지 않으면 `stage_end`가 없다 | 이탈이 몰리는 스테이지 · 상황 찾기 |
 
 | 파라미터 | 뜻 | 수집하는 이유 |
 |---|---|---|
 | `stage` | 스테이지 번호 | 모든 분석의 기준. 클리어 각도 폭 · B · N([STAGE_DIFFICULTY.md](../STAGE_DIFFICULTY.md))과 맞춰 보면 설계 지표가 실제 난이도를 예측하는지 알 수 있다 |
+| `layout` | 스테이지 배치 식별값 (배치 · N · B가 바뀌면 달라짐) | 원격 갱신([계획](stage-loader.md)) 전후의 같은 번호 판을 섞지 않기 위해 |
 | `preview` | 기본 점선 튕김 수 (3 / 2 / 1) | 점선이 줄어드는 구간(11, 21)에서 난이도가 얼마나 뛰는지 (기획 원칙 3) |
 | `cleared_before` | 판을 시작할 때 이미 깬 스테이지인지 | 재플레이(★3 도전)를 첫 도전과 섞지 않기 위해. 난이도는 0인 판으로 본다 |
 | `result` | 클리어 / 나감 | 클리어율 |

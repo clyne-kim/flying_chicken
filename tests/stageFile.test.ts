@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { emptyProgress, recordClear } from '../src/meta/progress';
+import { defaultSave, parseSave } from '../src/meta/save';
+import release from '../src/stages/publishedRev.json';
+import raw from '../src/stages/stages.json';
+import { STAGES, type RawStage } from '../src/stages/loadStages';
+import { STAGE_CACHE_KEY, refreshCache, selectStages } from '../src/stages/remote';
+import { STAGE_SCHEMA, layoutKey, parseStageFile, type StageSet } from '../src/stages/stageFile';
+
+const bundled: StageSet = { rev: 3, stages: STAGES };
+const stagesRaw = raw as unknown as RawStage[];
+const file = (rev: number, stages: unknown = stagesRaw, schema: unknown = STAGE_SCHEMA): string =>
+  JSON.stringify({ schema, rev, stages });
+const withFirst = (patch: object): unknown => [{ ...stagesRaw[0], ...patch }, ...stagesRaw.slice(1)];
+
+const memory = (initial?: string) => {
+  const map = new Map<string, string>(initial === undefined ? [] : [[STAGE_CACHE_KEY, initial]]);
+  return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) };
+};
+
+describe('stage file check', () => {
+  it('reads a valid file', () => {
+    expect(parseStageFile(file(4), STAGES.length)).toEqual({ rev: 4, stages: STAGES });
+  });
+
+  it.each([
+    ['not JSON', '<html>'],
+    ['null', 'null'],
+    ['other schema', file(4, stagesRaw, STAGE_SCHEMA + 1)],
+    ['bad rev', file(0)],
+    ['fewer stages', file(4, stagesRaw.slice(1))],
+    ['more stages than the build supports', file(4, [...stagesRaw, { ...stagesRaw[0], id: stagesRaw.length + 1 }])],
+    ['wrong order', file(4, [stagesRaw[1], stagesRaw[0], ...stagesRaw.slice(2)])],
+    ['missing egg', file(4, withFirst({ egg: undefined }))],
+    ['egg outside the arena', file(4, withFirst({ egg: [5000, 5000] }))],
+    ['text instead of number', file(4, withFirst({ bounceLimit: '3' }))],
+    ['unknown field', file(4, withFirst({ wind: 3 }))],
+    ['unknown gimmick', file(4, withFirst({ newGimmick: 'wind' }))],
+    ['unknown block type', file(4, withFirst({ blocks: [{ x: 100, y: 600, w: 100, h: 40, type: 'ice' }] }))],
+    ['block without size', file(4, withFirst({ blocks: [{ x: 100, y: 600, w: 0, h: 40 }] }))],
+    ['B above N', file(4, withFirst({ bounceLimit: 1, designMinBounces: 2 }))],
+  ])('rejects: %s', (_name, text) => {
+    expect(() => parseStageFile(text, STAGES.length)).toThrow();
+  });
+});
+
+describe('stage selection', () => {
+  it('uses a newer cache', () => {
+    expect(selectStages(bundled, memory(file(4)))).toMatchObject({ source: 'cache', rev: 4 });
+  });
+
+  it.each([
+    ['no cache', memory()],
+    ['older cache (app updated)', memory(file(2))],
+    ['same rev', memory(file(3))],
+    ['broken cache', memory('{')],
+    ['no storage', null],
+  ])('uses the bundle: %s', (_name, store) => {
+    expect(selectStages(bundled, store)).toMatchObject({ source: 'bundle', rev: 3 });
+  });
+
+  it('saves a newer download', async () => {
+    const store = memory();
+    expect(await refreshCache(bundled, store, async () => file(4))).toBe('saved');
+    expect(selectStages(bundled, store).rev).toBe(4);
+  });
+
+  it('keeps the cache when the download is old, broken or fails', async () => {
+    const store = memory(file(5));
+    expect(await refreshCache(bundled, store, async () => file(3))).toBe('not-newer');
+    expect(await refreshCache(bundled, store, async () => '<html>')).toBe('failed');
+    expect(await refreshCache(bundled, store, () => Promise.reject(new Error('offline')))).toBe('failed');
+    expect(store.map.get(STAGE_CACHE_KEY)).toBe(file(5));
+  });
+});
+
+describe('layout key', () => {
+  it('changes with the layout only', () => {
+    const s = STAGES[0]!;
+    expect(layoutKey({ ...s, newGimmick: 'fox' })).toBe(layoutKey(s));
+    expect(layoutKey({ ...s, egg: { x: s.egg.x + 1, y: s.egg.y } })).not.toBe(layoutKey(s));
+    expect(layoutKey({ ...s, bounceLimit: s.bounceLimit + 1 })).not.toBe(layoutKey(s));
+  });
+});
+
+describe('published stage file', () => {
+  const text = readFileSync(new URL(`../public/stages/v${STAGE_SCHEMA}.json`, import.meta.url), 'utf8');
+
+  it('is readable by this build and matches publishedRev.json', () => {
+    expect(parseStageFile(text, STAGES.length).rev).toBe(release.rev);
+  });
+});
+
+describe('records across layouts', () => {
+  it('keeps stars but restarts the fewest-bounce record when the layout changes', () => {
+    const first = recordClear(emptyProgress(), 5, 3, 1, 'a').progress;
+    expect(recordClear(first, 5, 1, 4, 'a').progress.bestBounces[5]).toBe(1);
+    const changed = recordClear(first, 5, 1, 4, 'b').progress;
+    expect(changed.best[5]).toBe(3);
+    expect(changed.bestBounces[5]).toBe(4);
+    expect(changed.bestLayouts[5]).toBe('b');
+  });
+
+  it('survives save and load, and reads saves without it', () => {
+    const progress = recordClear(emptyProgress(), 1, 2, 3, 'a').progress;
+    expect(parseSave(JSON.stringify({ ...defaultSave(0), progress }), 0).progress.bestLayouts).toEqual({ 1: 'a' });
+    const old = { ...defaultSave(0), progress: { best: { 1: 2 }, bestBounces: { 1: 3 } } };
+    expect(parseSave(JSON.stringify(old), 0).progress).toMatchObject({ best: { 1: 2 }, bestLayouts: {} });
+  });
+});
