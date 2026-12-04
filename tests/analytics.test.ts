@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { endParams, feedEmptyParams, newRun, parseFeedStats } from '../src/analytics/stageRun';
 
 describe('지표: 스테이지 한 판', () => {
-  const run = () => ({ ...newRun(12, 2, false), shots: 4, fails: 3, aimCancels: 1, activeMs: 61_400, pathUsed: true });
+  const run = () => ({ ...newRun(12, 'abc', 2, false), shots: 4, fails: 3, aimCancels: 1, activeMs: 61_400, pathUsed: true });
 
   it('중간에 나가면 quit이고 별점 항목이 없다', () => {
     const p = endParams(run(), true);

@@ -53,11 +53,11 @@ export const currentRun = (): StageRun | null => run;
 export const currentStage = (): number => run?.stage ?? 0;
 
 /** 장면이 만들어질 때마다 부른다. 같은 스테이지의 판이 열려 있으면 이어 간다 */
-export const beginStage = (stage: number, preview: number, clearedBefore: boolean): void => {
+export const beginStage = (stage: number, layout: string, preview: number, clearedBefore: boolean): void => {
   if (run?.stage === stage) return;
   endStage();
-  run = newRun(stage, preview, clearedBefore);
-  track('stage_start', { stage, preview, cleared_before: flag(clearedBefore) });
+  run = newRun(stage, layout, preview, clearedBefore);
+  track('stage_start', { stage, layout, preview, cleared_before: flag(clearedBefore) });
 };
 
 /** 판 끝. clear가 없으면 중간에 나간 것 */
@@ -105,6 +105,6 @@ export const initAnalytics = (isFeedEmpty: () => boolean, props: UserProperties)
   setUserProperty('ad_free', props.ad_free);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden' || !run) return;
-    track('stage_background', { stage: run.stage, shots: run.shots, fails: run.fails, seconds: seconds(run), feed_empty: flag(feedIsEmpty()) });
+    track('stage_background', { stage: run.stage, layout: run.layout, shots: run.shots, fails: run.fails, seconds: seconds(run), feed_empty: flag(feedIsEmpty()) });
   });
 };

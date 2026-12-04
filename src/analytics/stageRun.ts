@@ -3,6 +3,8 @@ import type { AnalyticsEvents, Flag } from './events';
 /** 스테이지 "한 판"의 누적 값 (GDD 4.3.1: 다시 하기 · 설정 왕복은 같은 판, 클리어하거나 나가면 끝) */
 export interface StageRun {
   readonly stage: number;
+  /** 배치 식별값 (원격 갱신으로 바뀐 판의 지표를 나눈다) */
+  readonly layout: string;
   readonly preview: number;
   readonly clearedBefore: boolean;
   shots: number;
@@ -15,8 +17,9 @@ export interface StageRun {
   emptyCardSeen: boolean;
 }
 
-export const newRun = (stage: number, preview: number, clearedBefore: boolean): StageRun => ({
+export const newRun = (stage: number, layout: string, preview: number, clearedBefore: boolean): StageRun => ({
   stage,
+  layout,
   preview,
   clearedBefore,
   shots: 0,
@@ -40,6 +43,7 @@ export interface ClearInfo {
 /** 판을 끝낼 때 보낼 값. clear가 없으면 중간에 나간 것 */
 export const endParams = (r: StageRun, feedEmpty: boolean, clear?: ClearInfo): AnalyticsEvents['stage_end'] => ({
   stage: r.stage,
+  layout: r.layout,
   result: clear ? 'clear' : 'quit',
   preview: r.preview,
   cleared_before: flag(r.clearedBefore),

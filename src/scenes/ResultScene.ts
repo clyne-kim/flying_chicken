@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS, GAME_WIDTH } from '../config';
 import { starThresholds, type Stars } from '../meta/progress';
-import { STAGES } from '../stages/loadStages';
+import { STAGES } from '../stages/catalog';
 import { audio } from '../audio/audio';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';

@@ -69,8 +69,8 @@ export const store = {
   },
 
   /** 클리어 기록. 최초 클리어면 황금모이 +1 (앱만) */
-  recordClear(stageId: number, stars: Stars, bounces: number, now = Date.now()): ClearResult & { reward: number } {
-    const res = recordClear(data.progress, stageId, stars, bounces);
+  recordClear(stageId: number, stars: Stars, bounces: number, layout: string, now = Date.now()): ClearResult & { reward: number } {
+    const res = recordClear(data.progress, stageId, stars, bounces, layout);
     const reward = res.firstClear && USES_GOLDEN_FEED && !data.adFree ? GOLDEN_FEED.clearReward : 0;
     commit({
       ...data,

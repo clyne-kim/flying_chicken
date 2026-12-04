@@ -8,9 +8,10 @@ export type PassPlacement = 'feed' | 'path' | 'settings';
 export type PathSource = 'suggest' | 'button';
 
 export interface AnalyticsEvents {
-  stage_start: { stage: number; preview: number; cleared_before: Flag };
+  stage_start: { stage: number; layout: string; preview: number; cleared_before: Flag };
   stage_end: {
     stage: number;
+    layout: string;
     result: 'clear' | 'quit';
     preview: number;
     cleared_before: Flag;
@@ -25,7 +26,7 @@ export interface AnalyticsEvents {
     bounces?: number;
     min_bounces?: number;
   };
-  stage_background: { stage: number; shots: number; fails: number; seconds: number; feed_empty: Flag };
+  stage_background: { stage: number; layout: string; shots: number; fails: number; seconds: number; feed_empty: Flag };
   feed_empty: { stage: number; total_shots: number; minutes_since_first: number; first_time: Flag };
   feed_empty_card: { stage: number; pass_offer: Flag };
   reward_ad_tap: { placement: AdPlacement; stage: number };
