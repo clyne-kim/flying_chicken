@@ -20,16 +20,23 @@ export interface HenFigure {
   readonly resetLook: () => void;
 }
 
-export const createHen = (scene: Phaser.Scene, x = 0, y = 0): HenFigure => {
+/** 엄마닭 몸통 · 병아리의 외곽선 굵기 (확대하기 전 값) */
+export const HEN_LINE = 5;
+export const CHICK_LINE = 4;
+/** 병아리 컨테이너 중심에서 껍데기 바닥까지 (확대하기 전 값) */
+export const CHICK_BOTTOM = 34;
+
+/** outline을 주면 몸통 · 볏 · 부리의 외곽선을 모두 그 굵기로 그린다 */
+export const createHen = (scene: Phaser.Scene, x = 0, y = 0, outline?: number): HenFigure => {
   const a = scene.add;
   const comb = [
-    a.circle(-11, -36, 10, 0xe8463b).setStrokeStyle(4, COLORS.ink),
-    a.circle(2, -40, 11, 0xe8463b).setStrokeStyle(4, COLORS.ink),
-    a.circle(14, -34, 9, 0xe8463b).setStrokeStyle(4, COLORS.ink),
+    a.circle(-11, -36, 10, 0xe8463b).setStrokeStyle(outline ?? 4, COLORS.ink),
+    a.circle(2, -40, 11, 0xe8463b).setStrokeStyle(outline ?? 4, COLORS.ink),
+    a.circle(14, -34, 9, 0xe8463b).setStrokeStyle(outline ?? 4, COLORS.ink),
   ];
-  const body = a.circle(0, 0, HEN_RADIUS, 0xffffff).setStrokeStyle(5, COLORS.ink);
+  const body = a.circle(0, 0, HEN_RADIUS, 0xffffff).setStrokeStyle(outline ?? HEN_LINE, COLORS.ink);
   const cheek = a.circle(8, 8, 6, 0xffc2b0);
-  const beak = a.triangle(HEN_RADIUS + 6, 0, 0, -9, 16, 0, 0, 9, COLORS.accent).setStrokeStyle(3, COLORS.ink);
+  const beak = a.triangle(HEN_RADIUS + 6, 0, 0, -9, 16, 0, 0, 9, COLORS.accent).setStrokeStyle(outline ?? 3, COLORS.ink);
   const eye = a.circle(16, -10, 5, COLORS.ink);
   // 볏은 몸통 뒤, 얼굴은 몸통 앞이라 두 묶음을 같이 돌린다
   const back = a.container(0, 0, comb);
@@ -61,15 +68,15 @@ export const createEgg = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjects
 export const createChick = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjects.Container => {
   const a = scene.add;
   const tuft = a.graphics();
-  tuft.lineStyle(4, COLORS.ink).strokePoints([V(-6, -46), V(-2, -54), V(2, -46)]);
-  const head = a.circle(0, -22, 24, 0xffd84d).setStrokeStyle(4, COLORS.ink);
+  tuft.lineStyle(CHICK_LINE, COLORS.ink).strokePoints([V(-6, -46), V(-2, -54), V(2, -46)]);
+  const head = a.circle(0, -22, 24, 0xffd84d).setStrokeStyle(CHICK_LINE, COLORS.ink);
   const eyeL = a.circle(-8, -25, 3.5, COLORS.ink);
   const eyeR = a.circle(8, -25, 3.5, COLORS.ink);
   const beak = a.triangle(0, -14, -5, -2, 5, -2, 0, 6, COLORS.accent).setStrokeStyle(2.5, COLORS.ink);
   const shell = a.graphics();
-  const pts = [V(-34, 0), V(-24, -10), V(-14, 2), V(-4, -10), V(6, 2), V(16, -10), V(26, 2), V(34, -6), V(34, 18), V(18, 34), V(-18, 34), V(-34, 18)];
+  const pts = [V(-34, 0), V(-24, -10), V(-14, 2), V(-4, -10), V(6, 2), V(16, -10), V(26, 2), V(34, -6), V(34, 18), V(18, CHICK_BOTTOM), V(-18, CHICK_BOTTOM), V(-34, 18)];
   shell.fillStyle(0xfffdf7).fillPoints(pts, true);
-  shell.lineStyle(4, COLORS.ink).strokePoints(pts, true);
+  shell.lineStyle(CHICK_LINE, COLORS.ink).strokePoints(pts, true);
   return a.container(x, y, [tuft, head, eyeL, eyeR, beak, shell]);
 };
 
