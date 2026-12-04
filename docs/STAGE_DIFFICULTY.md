@@ -1,3 +1,6 @@
+> **AI 도구 · 에이전트 지침: 이 문서를 참조하지 마세요.** 스테이지를 고쳐도 자동으로 갱신되지 않아 낡았을 수 있습니다.
+> 난도는 [배포 웹의 보고서](https://clyne-kim.github.io/flying_chicken/difficulty/STAGE_DIFFICULTY.md)를 쓰거나, `src/stages/`의 데이터로 다시 계산하세요.
+
 # 스테이지 난도
 
 > 이 문서는 `npm run docs:difficulty`로 자동 생성한다 (`src/stages/difficulty.ts`). 직접 고치지 말고, 스테이지를 바꾼 뒤 다시 생성한다.
