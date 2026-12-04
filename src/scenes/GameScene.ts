@@ -1173,7 +1173,7 @@ export class GameScene extends Phaser.Scene {
     const backY = this.hen.y + (away.y / awayLen) * 46;
     const bounces = this.flight ? starBounces(this.flight) : 0;
     this.flight = null;
-    const res = store.recordClear(this.stage.id, starsForBounces(bounces, this.stage.designMinBounces));
+    const res = store.recordClear(this.stage.id, starsForBounces(bounces, this.stage.designMinBounces), bounces);
     const data: ResultData = {
       stageId: this.stage.id,
       bounces,
