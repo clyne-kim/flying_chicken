@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { setUserProperty } from './analytics/analytics';
 import { store } from './meta/store';
 import { USES_GOLDEN_FEED } from './platform';
 import { AD_FREE_ENTITLEMENT, purchaseKey } from './purchaseKeys';
@@ -23,6 +24,7 @@ const entitled = (info: CustomerInfo): boolean => info.entitlements.active[AD_FR
 const apply = (info: CustomerInfo): boolean => {
   const on = entitled(info);
   store.setAdFree(on);
+  setUserProperty('ad_free', on ? 1 : 0);
   return on;
 };
 

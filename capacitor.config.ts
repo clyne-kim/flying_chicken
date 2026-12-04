@@ -9,6 +9,10 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: 'never',
   },
+  // Firebase 플러그인의 SwiftPM 패키지 이름 충돌 방지 (플러그인 README)
+  experimental: {
+    ios: { spm: { packageOptions: { '@capacitor-firebase/analytics': { symlink: true } } } },
+  },
 };
 
 export default config;

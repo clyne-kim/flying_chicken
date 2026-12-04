@@ -1,5 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { rewardedAdId } from './adIds';
+import { currentStage, track } from './analytics/analytics';
+import type { AdPlacement } from './analytics/events';
 import { audio } from './audio/audio';
 
 /**
@@ -47,8 +49,16 @@ export const preloadRewardedAd = (): void => {
 /** 광고 결과: 보상 받음 / 보상 전에 닫음 / 광고를 받거나 띄우지 못함 */
 export type AdResult = 'rewarded' | 'cancelled' | 'failed';
 
-/** 보상형 광고를 보여준다 */
-export const showRewardedAd = async (): Promise<AdResult> => {
+/** 보상형 광고를 보여준다. placement: 어느 버튼인지 (지표) */
+export const showRewardedAd = async (placement: AdPlacement): Promise<AdResult> => {
+  const stage = currentStage();
+  track('reward_ad_tap', { placement, stage });
+  const result = await playRewardedAd();
+  track('reward_ad_result', { placement, stage, result });
+  return result;
+};
+
+const playRewardedAd = async (): Promise<AdResult> => {
   if (!isNative()) {
     return new Promise((resolve) => window.setTimeout(() => resolve('rewarded'), 600));
   }
