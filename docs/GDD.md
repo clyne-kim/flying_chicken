@@ -263,7 +263,7 @@
 | 30 | 피날레: 기믹 6종 (+ 원형 기둥) | 6 | 4 | 약 2.4° | 약 3.3° |
 
 ### 5.5 스테이지 데이터 · 자동 검증
-- 스테이지별 N · B · ★3 각도 폭 · 클리어 각도 폭과 플레이로 확인하면 좋은 스테이지는 [STAGE_DIFFICULTY.md](STAGE_DIFFICULTY.md)에 모았다. `npm run docs:difficulty`로 자동 생성한다 (스테이지를 바꾸면 다시 생성). 배포할 때도 최신 보고서를 만든다 (`/difficulty/`).
+- 스테이지별 N · B · ★3 각도 폭 · 클리어 각도 폭과 플레이로 확인하면 좋은 스테이지는 [STAGE_DIFFICULTY.md](STAGE_DIFFICULTY.md)에 모았다. `npm run docs:difficulty`로 자동 생성한다 (스테이지를 바꾸면 다시 생성).
 - **원격 갱신** (앱만, [작업 계획](plans/stage-loader.md)): 앱은 게시 파일(`public/stages/v1.json`)을 받아 다음 실행부터 쓴다. 기존 판의 수정만 가능하고, 스테이지 추가 · 새 기믹 · 판정 변경은 앱 업데이트가 필요하다. 수정된 판의 별점은 유지하고, 최소 별점 튕김 수는 새 배치 기록으로 다시 쌓는다.
 - 스테이지 JSON 필드 예시:
   ```json
