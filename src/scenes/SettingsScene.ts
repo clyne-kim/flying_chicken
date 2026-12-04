@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { trackOnce } from '../analytics/analytics';
 import { audio } from '../audio/audio';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
   FONT_STACKS,
   LOCALES,
@@ -14,14 +14,14 @@ import {
   t as tr,
   type LangPref,
 } from '../i18n';
-import { loadFontsFor, loadNativeNameFonts } from '../i18n/fonts';
+import { CHOICE_WAIT_MS, loadFontsFor, loadNativeNameFonts } from '../i18n/fonts';
 import { store } from '../meta/store';
 import { onBack } from '../native';
 import { passAvailable } from '../purchases';
 import { createPassCard } from '../ui/passCard';
 import { palette, readThemePref, setThemePref, type ThemePref } from '../theme';
 import { redrawOnResize } from '../ui/viewport';
-import { button, drawCard, icons, label, scrim } from '../ui/widgets';
+import { button, drawCard, icons, label, scrim, type Button } from '../ui/widgets';
 
 export interface SettingsData {
   /** 닫을 때 돌아갈 장면 */
@@ -31,13 +31,18 @@ export interface SettingsData {
 
 type Toggle = 'sound' | 'music' | 'vibration';
 
-let nativeNamesLoaded = false;
+/** 글꼴을 받고 다시 그린 "지금 언어 | 기기 언어" */
+const namesDrawn = new Set<string>();
+
+const deviceLocale = () => detectLocale(navigator.languages ?? [navigator.language]);
 
 /** 설정 (GDD 7.6): 언어, 테마, 효과음, 음악, 진동, 진행 초기화 */
 export class SettingsScene extends Phaser.Scene {
   private back!: SettingsData;
   private confirmReset = false;
   private langLayer: Phaser.GameObjects.Container | null = null;
+  /** 고른 언어의 글꼴을 받는 중. 그동안은 아무 조작도 받지 않는다 */
+  private switching = false;
   /** 프리패스 카드 닫기 (열려 있을 때만) */
   private passClose: (() => void) | null = null;
 
@@ -49,6 +54,7 @@ export class SettingsScene extends Phaser.Scene {
     this.back = { returnTo: data.returnTo ?? 'Title', returnData: data.returnData };
     this.confirmReset = false;
     this.langLayer = null;
+    this.switching = false;
     this.passClose = null;
   }
 
@@ -59,15 +65,20 @@ export class SettingsScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(t.background);
 
     // 언어 목록의 다른 언어 이름(한국어 · 简体中文 …) 글꼴을 받은 뒤 한 번 다시 그린다
-    if (!nativeNamesLoaded) {
-      void loadNativeNameFonts().then(() => {
-        nativeNamesLoaded = true;
-        if (this.scene.isActive()) this.scene.restart(this.sys.settings.data);
+    const device = deviceLocale();
+    const namesKey = `${locale()}|${device}`;
+    if (!namesDrawn.has(namesKey)) {
+      void loadNativeNameFonts(locale(), device).then(() => {
+        // 언어를 바꾸는 중이면 그쪽에서 다시 그린다
+        if (this.switching || !this.scene.isActive()) return;
+        namesDrawn.add(namesKey);
+        this.scene.restart(this.sys.settings.data);
       });
     }
 
     const goBack = () => this.scene.start(this.back.returnTo, this.back.returnData ?? {});
     onBack(this, () => {
+      if (this.switching) return;
       if (this.passClose) this.passClose();
       else if (this.langLayer) this.closeLanguages();
       else goBack();
@@ -216,40 +227,63 @@ export class SettingsScene extends Phaser.Scene {
     const card = this.add.graphics();
     drawCard(card, cx, GAME_HEIGHT / 2, 600, h);
     const current = readLangPref();
-    const device = NATIVE_NAMES[detectLocale(navigator.languages ?? [navigator.language])];
+    const device = NATIVE_NAMES[deviceLocale()];
     const parts: Phaser.GameObjects.GameObject[] = [
       scrim(this).on('pointerup', () => this.closeLanguages()),
       card,
       label(this, cx, top + 70, tr('settings.language'), { size: 40, maxWidth: 520 }),
     ];
-    items.forEach((it, i) => {
-      parts.push(
-        button(this, {
-          x: cx,
-          y: top + 160 + i * gap,
-          w: 500,
-          h: 72,
-          text: it === 'auto' ? `${tr('settings.language.auto')} · ${device}` : NATIVE_NAMES[it],
-          fontFamily: it === 'auto' ? undefined : FONT_STACKS[it],
-          primary: it === current,
-          size: 30,
-          onTap: () => void this.chooseLanguage(it),
-        }).root,
-      );
-    });
+    const rows: Button[] = items.map((it, i) =>
+      button(this, {
+        x: cx,
+        y: top + 160 + i * gap,
+        w: 500,
+        h: 72,
+        text: it === 'auto' ? `${tr('settings.language.auto')} · ${device}` : NATIVE_NAMES[it],
+        fontFamily: it === 'auto' ? undefined : FONT_STACKS[it],
+        primary: it === current,
+        size: 30,
+        onTap: () => {
+          if (this.switching) return;
+          rows.forEach((row, j) => j !== i && row.setEnabled(false));
+          this.showSpinner(rows[i]!, it === current);
+          void this.chooseLanguage(it);
+        },
+      }),
+    );
+    parts.push(...rows.map((row) => row.root));
     this.langLayer = this.add.container(0, 0, parts).setDepth(30);
   }
 
+  /** 고른 줄의 이름 자리에 도는 표시. 새 문구 없이 기다리는 중임을 알린다 */
+  private showSpinner(row: Button, primary: boolean): void {
+    const color = primary ? COLORS.ink : Phaser.Display.Color.HexStringToColor(palette().css.text).color;
+    const g = this.add.graphics();
+    g.lineStyle(6, color).beginPath();
+    g.arc(0, 0, 17, 0, Math.PI * 1.5).strokePath();
+    row.setText('');
+    row.root.add(g);
+    this.tweens.add({ targets: g, angle: 360, duration: 800, repeat: -1 });
+  }
+
   private closeLanguages(): void {
+    if (this.switching) return;
     this.langLayer?.destroy();
     this.langLayer = null;
   }
 
   private async chooseLanguage(pref: LangPref): Promise<void> {
+    this.switching = true;
+    // 맨 위에 투명한 막을 덮어 목록과 뒤 화면의 탭을 막는다
+    this.langLayer?.add(scrim(this).setAlpha(0.001));
     saveLangPref(pref);
     const l = resolveLocale();
     document.documentElement.lang = l;
-    await loadFontsFor(l);
-    if (this.scene.isActive()) this.scene.restart(this.sys.settings.data);
+    try {
+      await loadFontsFor(l, CHOICE_WAIT_MS);
+    } finally {
+      this.switching = false;
+      if (this.scene.isActive()) this.scene.restart(this.sys.settings.data);
+    }
   }
 }
