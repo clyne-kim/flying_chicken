@@ -72,6 +72,14 @@ const isStage = shape({
   foxes: optional(listOf(isPoint)),
 });
 
+/** 스테이지 하나의 구조 검사. id가 맞고 이 빌드가 읽을 수 있어야 한다 (에디터의 초안 · 붙여넣기) */
+export const checkRawStage = (raw: unknown, id: number): RawStage => {
+  if (!isStage(raw) || (raw as RawStage).id !== id) throw new Error(`stage ${id}: bad data`);
+  const s = parseStage(raw as RawStage);
+  if (s.designMinBounces > s.bounceLimit) throw new Error(`stage ${s.id}: designMinBounces exceeds bounceLimit`);
+  return raw as RawStage;
+};
+
 /** 파일 전체가 맞을 때만 돌려주고, 하나라도 틀리면 던진다. minStages: 이보다 적으면 거부 (진행 기록 보호) */
 export const parseStageFile = (text: string, minStages: number): StageSet => {
   if (text.length > MAX_TEXT) throw new Error('stage file too large');
@@ -82,12 +90,7 @@ export const parseStageFile = (text: string, minStages: number): StageSet => {
   if (!Array.isArray(stages) || stages.length < minStages || stages.length > MAX_STAGES) throw new Error('bad stage count');
   return {
     rev: rev as number,
-    stages: stages.map((raw, i) => {
-      if (!isStage(raw) || (raw as RawStage).id !== i + 1) throw new Error(`stage ${i + 1}: bad data`);
-      const s = parseStage(raw as RawStage);
-      if (s.designMinBounces > s.bounceLimit) throw new Error(`stage ${s.id}: designMinBounces exceeds bounceLimit`);
-      return s;
-    }),
+    stages: stages.map((raw, i) => parseStage(checkRawStage(raw, i + 1))),
   };
 };
 
