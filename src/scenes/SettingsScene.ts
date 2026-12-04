@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { trackOnce } from '../analytics/analytics';
 import { audio } from '../audio/audio';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
@@ -153,6 +154,7 @@ export class SettingsScene extends Phaser.Scene {
     // 광고 프리패스 (GDD 9.7): 구매 · 복원. 팔 수 있거나 이미 가진 경우에만 보인다
     const showPass = passAvailable() || store.adFree;
     if (showPass) {
+      if (!store.adFree) trackOnce('pass_offer', { placement: 'settings' });
       const pg = this.add.graphics();
       drawCard(pg, cx, 1040, 640, 104);
       label(this, 80, 1040, tr('pass.name'), { size: 32, maxWidth: 330 }).setOrigin(0, 0.5);
@@ -167,7 +169,7 @@ export class SettingsScene extends Phaser.Scene {
         size: 28,
         onTap: () => {
           if (this.passClose) return;
-          const card = createPassCard(this, () => {
+          const card = createPassCard(this, 'settings', () => {
             this.passClose = null;
             this.scene.restart(this.sys.settings.data);
           });

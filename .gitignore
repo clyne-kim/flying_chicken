@@ -4,3 +4,6 @@ dist/
 *.log
 .env
 .env.*
+# Firebase 설정 파일 (docs/plans/analytics.md)
+GoogleService-Info.plist
+google-services.json

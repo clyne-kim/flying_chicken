@@ -152,6 +152,9 @@ export const tn = (key: PluralBase, n: number, params?: Record<string, string | 
 
 // ---------------------------------------------------------------- 글꼴 (GDD 8.7)
 
+/** 타이틀 로고. 모든 언어에서 영어 그대로, LATIN_FONT로 그린다 */
+export const LOGO_WORDS = ['Flying', 'Chicken'] as const;
+
 /** 로고 · 숫자처럼 언어와 상관없는 라틴 글자용 */
 export const LATIN_FONT = '"M PLUS Rounded 1c", system-ui, -apple-system, "Segoe UI", sans-serif';
 

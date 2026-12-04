@@ -47,6 +47,9 @@ export const starThresholds = (minBounces: number): { readonly three: number; re
   two: minBounces + STAR2_EXTRA,
 });
 
+/** 클리어한 가장 높은 스테이지. 없으면 0 */
+export const maxCleared = (p: Progress): number => Math.max(0, ...Object.keys(p.best).map(Number));
+
 export const isCleared = (p: Progress, id: number): boolean => p.best[id] !== undefined;
 
 export const isUnlocked = (p: Progress, id: number): boolean => id <= 1 || isCleared(p, id - 1);

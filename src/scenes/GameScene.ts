@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { preloadRewardedAd, showRewardedAd } from '../ads';
+import { beginStage, countShot, currentRun, endStage, setUserProperty, track } from '../analytics/analytics';
+import type { PathSource } from '../analytics/events';
+import { flag } from '../analytics/stageRun';
 import { audio } from '../audio/audio';
 import { COLORS, CSS, GAME_HEIGHT, GAME_WIDTH } from '../config';
 import {
@@ -18,7 +21,7 @@ import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type Worl
 import { length, sub, vec, type Vec2 } from '../core/vector';
 import { formatCountdown } from '../meta/goldenFeed';
 import { PATH_ITEM, pathItemUseful, previewWithItem, shouldSuggestPathItem } from '../meta/pathItem';
-import { farmIntroAt, isCleared, starsForBounces, type Stars } from '../meta/progress';
+import { farmIntroAt, isCleared, maxCleared, starsForBounces, type Stars } from '../meta/progress';
 import { store } from '../meta/store';
 import { USES_GOLDEN_FEED } from '../platform';
 import { STAGES } from '../stages/loadStages';
@@ -186,6 +189,7 @@ export class GameScene extends Phaser.Scene {
     this.henFigure = hen;
     this.createHud();
     this.placeEdges(v);
+    beginStage(this.stage.id, this.basePreview(), isCleared(store.progress, this.stage.id));
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
@@ -427,6 +431,11 @@ export class GameScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     // 프리패스를 팔 수 있으면 카드 아래에 보조 버튼 한 줄을 더한다
     const upsell = passAvailable();
+    const run = currentRun();
+    if (run && !run.emptyCardSeen) {
+      run.emptyCardSeen = true;
+      track('feed_empty_card', { stage: this.stage.id, pass_offer: flag(upsell) });
+    }
     const cy = this.stage.launch.y - (upsell ? 300 : 240);
     const g = this.add.graphics();
     drawCard(g, 0, upsell ? 45 : 0, 620, upsell ? 390 : 300);
@@ -444,7 +453,7 @@ export class GameScene extends Phaser.Scene {
       icon: (ig) => drawGoldenFeed(ig, 230, 0, 40),
       onTap: () => {
         ad.setEnabled(false);
-        void showRewardedAd().then((res) => {
+        void showRewardedAd('feed').then((res) => {
           if (res === 'rewarded') store.rewardAd();
           else if (res === 'failed') this.toast(tr('game.empty.adFailed'));
           this.chip?.bump();
@@ -456,18 +465,18 @@ export class GameScene extends Phaser.Scene {
     this.emptyTimer = label(this, 0, 112, '', { size: 24, color: palette().css.muted });
     this.emptyCard = this.add.container(cx, cy, [g, title, sub, ad.root, this.emptyTimer]).setDepth(8);
     if (upsell) {
-      const pass = button(this, { x: 0, y: 180, w: 420, h: 68, text: tr('pass.upsell'), textWidth: 380, size: 26, onTap: () => this.showPassCard() });
+      const pass = button(this, { x: 0, y: 180, w: 420, h: 68, text: tr('pass.upsell'), textWidth: 380, size: 26, onTap: () => this.showPassCard('feed') });
       this.emptyCard.add(pass.root);
     }
     this.refreshEmptyTimer();
   }
 
   /** 광고 프리패스 구매 카드 (GDD 9.7). 사용자가 버튼을 눌렀을 때만 띄운다 */
-  private showPassCard(): void {
+  private showPassCard(placement: 'feed' | 'path'): void {
     if (this.pauseClose) return;
     this.cancelAim();
     this.paused = true;
-    const card = createPassCard(this, () => {
+    const card = createPassCard(this, placement, () => {
       this.pauseClose = null;
       this.paused = false;
       this.chip?.bump();
@@ -545,6 +554,10 @@ export class GameScene extends Phaser.Scene {
     if (this.pathCard || this.pathActive) return;
     this.cancelAim();
     this.paused = true;
+    const source: PathSource = suggest ? 'suggest' : 'button';
+    const items = store.pathItems();
+    const left = store.pathRefillsLeft();
+    track('path_card', { stage: this.stage.id, via: source, item_count: items, refills_left: left, pass_offer: flag(items === 0 && left > 0 && !store.adFree && passAvailable()) });
     const close = () => {
       this.pathCard?.destroy();
       this.pathCard = null;
@@ -553,8 +566,22 @@ export class GameScene extends Phaser.Scene {
       this.pauseClose = null;
       this.paused = false;
     };
-    this.pauseClose = close;
+    // Android 뒤로 가기로 닫는 것도 [괜찮아요]와 같다
+    this.pauseClose = () => {
+      this.declinePath(source);
+      close();
+    };
     this.buildPathCard(suggest, close);
+  }
+
+  private declinePath(source: PathSource): void {
+    const run = currentRun();
+    if (run) run.pathDeclined = true;
+    this.trackPathAction(source, 'close');
+  }
+
+  private trackPathAction(source: PathSource, action: 'use' | 'ad' | 'refill' | 'close' | 'pass'): void {
+    track('path_card_action', { stage: this.stage.id, via: source, action });
   }
 
   private buildPathCard(suggest: boolean, close: () => void): void {
@@ -603,7 +630,11 @@ export class GameScene extends Phaser.Scene {
     parts.push(fitWidth(label(this, cx, cy - 30, tr('path.text'), { size: 26, bold: false }).setLineSpacing(8), 540));
     parts.push(label(this, cx, cy + 54, tr('path.left', { n, max: PATH_ITEM.max }), { size: 24, color: t.css.muted, maxWidth: 540 }));
 
-    const activate = () => {
+    const source: PathSource = suggest ? 'suggest' : 'button';
+    const activate = (how: 'owned' | 'ad' | 'pass') => {
+      const run = currentRun();
+      if (run) run.pathUsed = true;
+      track('path_used', { stage: this.stage.id, via: source, how, refills_left: store.pathRefillsLeft() });
       close();
       this.pathActive = true;
       this.failStreak = 0;
@@ -611,7 +642,18 @@ export class GameScene extends Phaser.Scene {
       this.refreshPathButton();
       this.toast(tr('path.on'), ARENA.y + 160);
     };
-    const later = button(this, { x: cx, y: cy + 270 + extra, w: 300, h: 72, text: tr('path.later'), size: 28, onTap: close });
+    const later = button(this, {
+      x: cx,
+      y: cy + 270 + extra,
+      w: 300,
+      h: 72,
+      text: tr('path.later'),
+      size: 28,
+      onTap: () => {
+        this.declinePath(source);
+        close();
+      },
+    });
     this.pathCardTimer = null;
     if (n > 0) {
       const use = button(this, {
@@ -623,7 +665,8 @@ export class GameScene extends Phaser.Scene {
         primary: true,
         size: 34,
         onTap: () => {
-          if (store.usePathItem()) activate();
+          this.trackPathAction(source, 'use');
+          if (store.usePathItem()) activate('owned');
         },
       });
       parts.push(use.root);
@@ -632,7 +675,7 @@ export class GameScene extends Phaser.Scene {
       if (left > 0) {
         if (!adFree) preloadRewardedAd();
         const refillAndUse = () => {
-          if (store.refillPathItem() && store.usePathItem()) activate();
+          if (store.refillPathItem() && store.usePathItem()) activate(adFree ? 'pass' : 'ad');
         };
         const refill = button(this, {
           x: cx,
@@ -643,13 +686,14 @@ export class GameScene extends Phaser.Scene {
           primary: true,
           size: 32,
           onTap: () => {
+            this.trackPathAction(source, adFree ? 'refill' : 'ad');
             if (adFree) {
               refillAndUse();
               return;
             }
             refill.setEnabled(false);
             later.setEnabled(false);
-            void showRewardedAd().then((res) => {
+            void showRewardedAd('path').then((res) => {
               refill.setEnabled(true);
               later.setEnabled(true);
               if (res === 'rewarded') refillAndUse();
@@ -674,8 +718,9 @@ export class GameScene extends Phaser.Scene {
           textWidth: 380,
           size: 26,
           onTap: () => {
+            this.trackPathAction(source, 'pass');
             close();
-            this.showPassCard();
+            this.showPassCard('path');
           },
         });
         parts.push(pass.root);
@@ -856,8 +901,17 @@ export class GameScene extends Phaser.Scene {
       label(this, cx, cy - 236, tr('game.paused'), { size: 48, maxWidth: 500 }),
       button(this, { x: cx, y: cy - 120, w: 440, h: 92, text: tr('game.resume'), primary: true, size: 34, onTap: close }).root,
       button(this, { x: cx, y: cy - 4, w: 440, h: 84, text: tr('common.retry'), onTap: () => this.restartStage() }).root,
-      button(this, { x: cx, y: cy + 104, w: 440, h: 84, text: tr('common.stages'), onTap: () => this.scene.start('StageSelect', { focusId: this.stage.id }) })
-        .root,
+      button(this, {
+        x: cx,
+        y: cy + 104,
+        w: 440,
+        h: 84,
+        text: tr('common.stages'),
+        onTap: () => {
+          endStage();
+          this.scene.start('StageSelect', { focusId: this.stage.id });
+        },
+      }).root,
       button(this, {
         x: cx,
         y: cy + 212,
@@ -923,6 +977,8 @@ export class GameScene extends Phaser.Scene {
     this.bounceLabels.forEach((t) => t.setVisible(false));
     // 취소이거나 황금모이가 없으면 발사하지 않음 (취소는 황금모이 소모 없음)
     if (!dir || !store.spendForLaunch()) {
+      const run = currentRun();
+      if (!dir && run) run.aimCancels += 1;
       this.phase = 'ready';
       this.updateEmptyCard();
       return;
@@ -931,6 +987,7 @@ export class GameScene extends Phaser.Scene {
     audio.play('launch');
     audio.vibrate(15);
     this.shots += 1;
+    countShot(!store.canLaunch());
     this.flight = createFlight(this.stage.launch, dir, this.bounceLimit(), this.tuning.params);
     this.accumulator = 0;
     this.phase = 'flying';
@@ -1014,6 +1071,9 @@ export class GameScene extends Phaser.Scene {
 
   override update(_time: number, deltaMs: number): void {
     this.chip?.refresh();
+    const run = currentRun();
+    // 일시정지 · 카드 · 소개 팝업이 떠 있는 시간은 빼고 센다
+    if (run && !this.paused && this.phase !== 'intro') run.activeMs += deltaMs;
     if (this.pathBtn) this.refreshPathButton();
     if (this.pathCard) this.refreshPathCard();
     if (this.emptyCard) {
@@ -1146,6 +1206,8 @@ export class GameScene extends Phaser.Scene {
     this.flight = null;
     this.hen.setPosition(at.x, at.y);
     audio.play('vanish');
+    const run = currentRun();
+    if (run) run.fails += 1;
     audio.vibrate(30);
     this.tweens.killTweensOf(this.hen);
     this.tweens.add({
@@ -1174,6 +1236,8 @@ export class GameScene extends Phaser.Scene {
     const bounces = this.flight ? starBounces(this.flight) : 0;
     this.flight = null;
     const res = store.recordClear(this.stage.id, starsForBounces(bounces, this.stage.designMinBounces), bounces);
+    endStage({ stars: res.stars, bounces, minBounces: this.stage.designMinBounces });
+    setUserProperty('max_stage', maxCleared(store.progress));
     const data: ResultData = {
       stageId: this.stage.id,
       bounces,

@@ -7,6 +7,11 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
 import { TitleScene } from './scenes/TitleScene';
 import { restartActiveScenes } from './scenes/restart';
+import { initAnalytics } from './analytics/analytics';
+import { flag } from './analytics/stageRun';
+import { maxCleared } from './meta/progress';
+import { store } from './meta/store';
+import { USES_GOLDEN_FEED } from './platform';
 import { audio } from './audio/audio';
 import { initNative } from './native';
 import { initPurchases } from './purchases';
@@ -18,6 +23,7 @@ import { initTheme, palette } from './theme';
 resolveLocale();
 document.documentElement.lang = locale();
 audio.installUnlock();
+initAnalytics(() => USES_GOLDEN_FEED && !store.canLaunch(), { max_stage: maxCleared(store.progress), ad_free: flag(store.adFree) });
 // 구매 상태 확인 (GDD 9.7). 기다리지 않는다: 확인 전에는 저장해 둔 값을 쓴다
 void initPurchases();
 
