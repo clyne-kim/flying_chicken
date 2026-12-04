@@ -101,25 +101,37 @@ describe('progress (GDD 4.4)', () => {
     let p = emptyProgress();
     expect(isUnlocked(p, 1)).toBe(true);
     expect(isUnlocked(p, 2)).toBe(false);
-    p = recordClear(p, 1, 1).progress;
+    p = recordClear(p, 1, 1, 4).progress;
     expect(isUnlocked(p, 2)).toBe(true);
     expect(currentStageId(p, 30)).toBe(2);
   });
 
+  it('keeps the fewest star bounces, even when stars do not change', () => {
+    let p = recordClear(emptyProgress(), 5, 1, 6).progress;
+    const same = recordClear(p, 5, 1, 4);
+    expect(same.improved).toBe(false);
+    p = same.progress;
+    expect(p.bestBounces).toEqual({ 5: 4 });
+    p = recordClear(p, 5, 1, 7).progress;
+    expect(p.bestBounces).toEqual({ 5: 4 });
+    p = recordClear(p, 5, 3, 0).progress;
+    expect(p.bestBounces).toEqual({ 5: 0 });
+  });
+
   it('keeps the best stars and reports first clear / improvement', () => {
-    let r = recordClear(emptyProgress(), 5, 2);
+    let r = recordClear(emptyProgress(), 5, 2, 3);
     expect(r).toMatchObject({ stars: 2, firstClear: true, improved: false });
-    r = recordClear(r.progress, 5, 1);
+    r = recordClear(r.progress, 5, 1, 5);
     expect(r).toMatchObject({ stars: 1, firstClear: false, improved: false });
     expect(r.progress.best[5]).toBe(2);
-    r = recordClear(r.progress, 5, 3);
+    r = recordClear(r.progress, 5, 3, 2);
     expect(r).toMatchObject({ stars: 3, improved: true });
     expect(totalStars(r.progress)).toBe(3);
   });
 
   it('when everything is cleared the current stage is the last one', () => {
     let p = emptyProgress();
-    for (let id = 1; id <= 3; id++) p = recordClear(p, id, 3).progress;
+    for (let id = 1; id <= 3; id++) p = recordClear(p, id, 3, 1).progress;
     expect(currentStageId(p, 3)).toBe(3);
   });
 
@@ -155,7 +167,7 @@ describe('save', () => {
 
   it('round-trips through storage', () => {
     const s = memory();
-    const data = { ...defaultSave(0), progress: recordClear(emptyProgress(), 1, 1).progress };
+    const data = { ...defaultSave(0), progress: recordClear(emptyProgress(), 1, 1, 4).progress };
     writeSave(s, data);
     expect(loadSave(s, 0)).toEqual(data);
   });
@@ -169,6 +181,15 @@ describe('save', () => {
     expect(d.progress.best).toEqual({ 1: 3 });
     expect(d.progress.seenIntros).toEqual(['fox']);
     expect(d.goldenFeed.count).toBe(10);
+  });
+
+  it('keeps progress from saves without bounce records and drops broken ones', () => {
+    const old = parseSave(JSON.stringify({ v: 2, progress: { best: { 1: 3 }, seenIntros: [] } }), 5);
+    expect(old.progress.best).toEqual({ 1: 3 });
+    expect(old.progress.bestBounces).toEqual({});
+    const mixed = { 1: 0, 2: 4, 3: -1, 4: 1.5, 5: '2', x: 1 };
+    const d = parseSave(JSON.stringify({ v: 2, progress: { best: {}, bestBounces: mixed } }), 5);
+    expect(d.progress.bestBounces).toEqual({ 1: 0, 2: 4 });
   });
 
   it('reads the legacy `drumsticks` save key', () => {

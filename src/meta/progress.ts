@@ -12,13 +12,15 @@ export type Stars = 1 | 2 | 3;
 export interface Progress {
   /** 스테이지 id → 최고 별점 */
   readonly best: Readonly<Record<number, Stars>>;
+  /** 스테이지 id → 최소 별점 튕김 수. 지금은 화면에 쓰지 않고, 출시 후 랭킹을 위해 쌓아 둔다 */
+  readonly bestBounces: Readonly<Record<number, number>>;
   /** 소개 팝업을 이미 본 기믹 */
   readonly seenIntros: readonly GimmickId[];
   /** 전환 연출을 이미 본 농장 번호 (2농장 이상, GDD 5.6) */
   readonly seenFarms: readonly number[];
 }
 
-export const emptyProgress = (): Progress => ({ best: {}, seenIntros: [], seenFarms: [] });
+export const emptyProgress = (): Progress => ({ best: {}, bestBounces: {}, seenIntros: [], seenFarms: [] });
 
 /** 농장 하나의 스테이지 수. 1농장 1~30, 2농장 31~60 (GDD 5.6) */
 export const FARM_SIZE = 30;
@@ -81,12 +83,15 @@ export interface ClearResult {
   readonly improved: boolean;
 }
 
-export const recordClear = (p: Progress, id: number, stars: Stars): ClearResult => {
+export const recordClear = (p: Progress, id: number, stars: Stars, bounces: number): ClearResult => {
   const prev = p.best[id];
   const firstClear = prev === undefined;
   const improved = !firstClear && stars > prev;
   const best = firstClear || improved ? { ...p.best, [id]: stars } : p.best;
-  return { progress: { ...p, best }, stars, firstClear, improved };
+  // 별점이 그대로여도 튕김이 줄면 갱신한다
+  const prevBounces = p.bestBounces[id];
+  const bestBounces = prevBounces === undefined || bounces < prevBounces ? { ...p.bestBounces, [id]: bounces } : p.bestBounces;
+  return { progress: { ...p, best, bestBounces }, stars, firstClear, improved };
 };
 
 export const markFarmSeen = (p: Progress, farm: number): Progress =>
