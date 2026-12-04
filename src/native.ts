@@ -4,18 +4,20 @@ import { StatusBar } from '@capacitor/status-bar';
 import type Phaser from 'phaser';
 import { audio } from './audio/audio';
 
-/** Android 스플래시 그림 (android/…/LaunchSplashPlugin.java) */
+/** 앱의 스플래시 그림 (android/…/LaunchSplashPlugin.java, ios/App/App/AppDelegate.swift) */
 const LaunchSplash = registerPlugin<{ hide(): Promise<void> }>('LaunchSplash');
 
 /** 첫 장면이 화면에 그려진 뒤에 스플래시 그림을 걷는다 */
 const hideLaunchSplash = (game: Phaser.Game): void => {
   // 'postrender' = Phaser.Core.Events.POST_RENDER. READY는 첫 장면을 그리기 전이다
-  game.events.once('postrender', () => requestAnimationFrame(() => void LaunchSplash.hide().catch(() => undefined)));
+  // 그린 내용이 화면에 올라가도록 두 프레임을 더 기다린다
+  const hide = () => void LaunchSplash.hide().catch(() => undefined);
+  game.events.once('postrender', () => requestAnimationFrame(() => requestAnimationFrame(hide)));
 };
 
 /**
  * 앱(Capacitor) 전용 설정 (GDD M5). 웹에서는 아무것도 하지 않는다.
- * - Android: 타이틀이 그려지면 스플래시 그림 걷기
+ * - 타이틀이 그려지면 스플래시 그림 걷기
  * - 상태바 숨김 (게임 화면 전체 사용, 노치 등은 safe area로 피한다)
  * - 백그라운드로 가면 소리 멈춤
  * - Android 뒤로 가기: 인게임이면 일시정지, 다른 화면이면 이전 화면, 타이틀이면 앱 종료
@@ -24,7 +26,7 @@ export const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
 export const initNative = (game: Phaser.Game): void => {
   if (!isNativeApp()) return;
-  if (Capacitor.getPlatform() === 'android') hideLaunchSplash(game);
+  hideLaunchSplash(game);
   void StatusBar.hide().catch(() => undefined);
 
   void App.addListener('appStateChange', ({ isActive }) => audio.setPaused(!isActive));
