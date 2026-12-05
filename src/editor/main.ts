@@ -1,6 +1,14 @@
 import Phaser from 'phaser';
 import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type StageDef } from '../core/stage';
 import { vec, type Vec2 } from '../core/vector';
+import { stageRow, type StageRow } from '../stages/difficulty';
+import { FENCE_REWORK_PENDING } from '../stages/fenceRework';
+import { fenceText, notesText } from '../stages/serialize.mjs';
+import { STAGE_NOTES, type StageNotes } from '../stages/stageNotes';
+import type { CheckResult } from './check';
+import type { CheckReply, CheckRequest } from './check.worker';
+import { loadNotes, saveNotes } from './notes';
+import { TRIAL_CLOSE, type TrialHost } from './trial';
 import type { KeyValueStore } from '../meta/save';
 import { parseStage, type RawStage } from '../stages/loadStages';
 import raw from '../stages/stages.json';
@@ -15,7 +23,7 @@ import { fitView, pinch, resizeView, toWorld, type View } from './view';
 
 /**
  * 모바일 웹 스테이지 에디터 (docs/plans/stage-editor.md). 배포 웹의 /editor/ 에만 있고 앱 빌드에는 없다.
- * 게임 저장 · 지표는 쓰지 않는다. 초안만 따로 저장한다. 검증은 아직 없다 (CI가 판정).
+ * 게임 저장 · 지표는 쓰지 않는다. 초안만 따로 저장한다.
  */
 const originals = raw as unknown as RawStage[];
 const SNAP = 10;
@@ -43,6 +51,60 @@ let scene: EditorScene;
 /** 끌기 중의 미리보기 (손을 떼면 기록에 넣는다) */
 let preview: RawStage | null = null;
 let lastGood: StageDef;
+
+let notesDraft = loadNotes(storage());
+const notes = (): StageNotes => notesDraft?.notes ?? STAGE_NOTES;
+
+/** 배포 때 만든 난도 보고서 (main 기준). 없어도 에디터는 동작한다 */
+let deployed: readonly StageRow[] = [];
+
+/** 검증 결과는 그때의 전체 초안에만 유효하다 */
+let checked: { key: string; id: number; result: CheckResult | null; error: string } | null = null;
+let worker: Worker | null = null;
+
+const draftStages = (): RawStage[] => originals.map((s) => (s.id === id ? history().present : (drafts[s.id]?.stage ?? s)));
+const checkKey = (): string => JSON.stringify([id, draftStages()]);
+const isRunning = (): boolean => worker !== null;
+const checkResult = (): CheckResult | null => (checked && checked.key === checkKey() ? checked.result : null);
+
+const runCheck = (): void => {
+  worker?.terminate();
+  const key = checkKey();
+  const forId = id;
+  const w = new Worker(new URL('./check.worker.ts', import.meta.url), { type: 'module' });
+  worker = w;
+  const done = (result: CheckResult | null, error: string) => {
+    if (worker !== w) return;
+    w.terminate();
+    worker = null;
+    checked = { key, id: forId, result, error };
+    refresh();
+  };
+  w.onmessage = ({ data }: MessageEvent<CheckReply>) => (data.ok ? done(data.result, '') : done(null, data.error));
+  w.onerror = (e) => done(null, e.message || '분석을 시작하지 못했습니다');
+  w.postMessage({ stages: draftStages(), id: forId, fencePending: [...FENCE_REWORK_PENDING] } satisfies CheckRequest);
+  refresh();
+};
+
+const difficulty = (): { row: StageRow | null; rowSource: string } => {
+  const result = checkResult();
+  if (result) return { row: stageRow(parseStage(history().present), result.analysis, notes(), FENCE_REWORK_PENDING), rowSource: '지금 초안' };
+  if (drafts[id]) return { row: null, rowSource: '' };
+  return { row: deployed.find((r) => r.id === id) ?? null, rowSource: '배포 보고서' };
+};
+
+const exportText = (text: string, what: string): void => {
+  const area = document.querySelector<HTMLTextAreaElement>('#export')!;
+  area.value = text;
+  area.hidden = false;
+  navigator.clipboard.writeText(text).then(
+    () => message(`${what}을 복사했습니다`),
+    () => {
+      area.select();
+      message('자동 복사가 안 됩니다. 아래 글을 길게 눌러 복사하세요');
+    },
+  );
+};
 
 const original = (): RawStage => originals[id - 1]!;
 const history = (): History<RawStage> => {
@@ -105,9 +167,11 @@ const draw = (): void => {
   $<HTMLButtonElement>('redo').disabled = h.future.length === 0;
   const changed = drafts[id] !== undefined;
   const count = Object.keys(drafts).length;
+  const result = checkResult();
+  const state = isRunning() ? '분석 중' : result ? (result.problems.length ? `✖ 위반 ${result.problems.length}` : '✔ 통과') : '미검증';
   $('status').textContent = [
     !saved ? '⚠ 저장 실패' : changed ? '초안 저장됨' : '원본과 같음',
-    isOutdated(drafts[id], original()) ? '⚠ 원본이 바뀜' : count ? `수정 ${count}판 · 미검증` : '',
+    isOutdated(drafts[id], original()) ? '⚠ 원본이 바뀜' : `${count ? `수정 ${count}판 · ` : ''}${state}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -162,6 +226,26 @@ const drawSheet = (): void => {
       refresh();
     },
     notify: message,
+    check: {
+      id,
+      running: isRunning(),
+      result: checkResult(),
+      error: checked && checked.key === checkKey() ? checked.error : '',
+      ...difficulty(),
+      notes: notes(),
+      notesChanged: notesDraft !== null,
+      notesOutdated: notesDraft !== null && notesDraft.base !== JSON.stringify(STAGE_NOTES),
+      fencePending: FENCE_REWORK_PENDING.has(id),
+      run: runCheck,
+      editNotes: (next) => {
+        const out = saveNotes(storage(), STAGE_NOTES, notesDraft, next);
+        notesDraft = out.draft;
+        refresh();
+        if (!out.saved) message('문구를 저장하지 못했습니다');
+      },
+      copyNotes: () => exportText(notesText(notes()), 'stageNotes.json'),
+      copyFence: () => exportText(fenceText([...FENCE_REWORK_PENDING].filter((x) => x !== id)), 'fenceRework.json'),
+    },
   });
 };
 
@@ -342,6 +426,35 @@ const start = (): void => {
     snap = !snap;
     $('snap').setAttribute('aria-pressed', String(snap));
   };
+  const closeTrial = () => {
+    $('trial').querySelector('iframe')?.remove();
+    $('trial').hidden = true;
+  };
+  $('play').onclick = () => {
+    try {
+      parseStage(history().present);
+    } catch (e) {
+      message(`시험할 수 없는 값입니다: ${(e as Error).message}`);
+      return;
+    }
+    (window as Window & TrialHost).editorTrial = history().present;
+    const frame = document.createElement('iframe');
+    frame.title = '시험 플레이';
+    frame.src = './play.html';
+    $('trial').append(frame);
+    $('trial').hidden = false;
+  };
+  $('trialclose').onclick = closeTrial;
+  window.addEventListener('message', (e) => {
+    if (e.origin === window.location.origin && e.data === TRIAL_CLOSE) closeTrial();
+  });
+  void fetch('../difficulty/difficulty.json')
+    .then((r) => (r.ok ? (r.json() as Promise<{ rows: StageRow[] }>) : Promise.reject(new Error())))
+    .then((report) => {
+      deployed = report.rows;
+      if (sheet === 'check') drawSheet();
+    })
+    .catch(() => undefined);
   document.querySelectorAll<HTMLButtonElement>('[data-sheet]').forEach((b) => {
     b.onclick = () => {
       const name = b.dataset.sheet as SheetName;

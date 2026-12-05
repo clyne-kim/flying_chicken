@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { vec } from '../src/core/vector';
+import { checkStage } from '../src/editor/check';
+import { loadNotes, saveNotes, setPlayCheck, setUnplayed } from '../src/editor/notes';
+import { FENCE_REWORK_PENDING } from '../src/stages/fenceRework';
+import fenceRaw from '../src/stages/fenceRework.json';
+import { fenceText, notesText } from '../src/stages/serialize.mjs';
+import { STAGE_NOTES } from '../src/stages/stageNotes';
 import { DRAFT_KEY, isOutdated, loadDrafts, mergedText, parsePasted, saveDrafts, withDraft } from '../src/editor/drafts';
 import { newHistory, push, redo, undo } from '../src/editor/history';
 import { hitTest } from '../src/editor/hit';
@@ -119,5 +125,49 @@ describe('editor view', () => {
     expect(resizeView(v, 390, 300)).toEqual(fitView(390, 300));
     const zoomed = { ...v, scale: v.scale * 3 };
     expect(resizeView(zoomed, 390, 300)).toMatchObject({ scale: zoomed.scale, center: zoomed.center, height: 300 });
+  });
+});
+
+describe('editor check', () => {
+  const edit = (id: number, patch: Partial<RawStage>) => originals.map((s) => (s.id === id ? { ...s, ...patch } : s));
+
+  it('passes untouched stages, including a pending fence stage', () => {
+    expect(checkStage(originals, 5, FENCE_REWORK_PENDING).problems).toEqual([]);
+    const fence = checkStage(originals, 32, FENCE_REWORK_PENDING);
+    expect(fence.problems).toEqual([]);
+    expect(fence.notices).toHaveLength(1);
+  }, 60_000);
+
+  it('reports the same violations as CI', () => {
+    expect(checkStage(edit(35, { egg: [360, 1100] }), 35, FENCE_REWORK_PENDING).problems.length).toBeGreaterThan(0);
+    // 대기 목록에 없으면 같은 울타리 판이 위반이 된다
+    expect(checkStage(originals, 32, new Set()).problems.join()).toContain('울타리');
+  }, 60_000);
+});
+
+describe('editor notes', () => {
+  const read = (name: string) => readFileSync(new URL(`../src/stages/${name}`, import.meta.url), 'utf8');
+
+  it('writes the data files byte for byte when nothing changed', () => {
+    expect(notesText(STAGE_NOTES)).toBe(read('stageNotes.json'));
+    expect(fenceText(fenceRaw)).toBe(read('fenceRework.json'));
+  });
+
+  it('edits a note and the unplayed mark', () => {
+    const next = setUnplayed(setPlayCheck(STAGE_NOTES, 7, ' 어렵다 '), 31, false);
+    expect(next.playCheck['7']).toBe('어렵다');
+    expect(next.unplayed.ids).not.toContain(31);
+    expect(JSON.parse(notesText(next))).toEqual(next);
+    expect(setPlayCheck(next, 7, '').playCheck['7']).toBeUndefined();
+    expect(setPlayCheck(STAGE_NOTES, 7, '')).toBe(STAGE_NOTES);
+  });
+
+  it('keeps a notes draft only while it differs', () => {
+    const store = memory();
+    const changed = setPlayCheck(STAGE_NOTES, 7, '메모');
+    const { draft } = saveNotes(store, STAGE_NOTES, null, changed);
+    expect(loadNotes(store)).toEqual(draft);
+    expect(saveNotes(store, STAGE_NOTES, draft, STAGE_NOTES).draft).toBeNull();
+    expect(loadNotes(store)).toBeNull();
   });
 });
