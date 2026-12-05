@@ -3,7 +3,7 @@ import { HEN_RADIUS, MAX_BOUNCE_LIMIT, curveSegments, type GimmickId, type Stage
 import { length, sub, vec, type Vec2 } from '../core/vector';
 
 /**
- * 스테이지 설계 규칙 (GDD 4.2, 5.3, 5.5). 테스트(CI)와 에디터가 같은 판정을 쓴다.
+ * 스테이지 설계 규칙 (GDD 4.2, 5.3, 5.5). 작업본과 게시본의 검증(CI)이 같은 판정을 쓴다.
  * 각 함수는 어긴 규칙을 문장으로 돌려주며, 빈 배열이면 통과다.
  * 풀이기를 쓰므로 게임 장면에서는 불러오지 않는다.
  */
@@ -89,10 +89,10 @@ export const bounceMarginProblems = (s: StageDef): string[] => {
 };
 
 /** 울타리 스테이지는 울타리를 부숴야 ★3 (GDD 5.3 규칙 5). 울타리를 일반 벽으로 세면 ★3이 안 되어야 한다 */
-export const fenceBreakNeeded = (s: StageDef, a: StageAnalysis): boolean =>
-  a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > s.designMinBounces;
-
-export const needsFenceBreak = (s: StageDef): boolean => fenceBreakNeeded(s, analyzeStage(s, ANALYSIS_STEP_DEG));
+export const needsFenceBreak = (s: StageDef): boolean => {
+  const a = analyzeStage(s, ANALYSIS_STEP_DEG);
+  return a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > s.designMinBounces;
+};
 
 export const hasFence = (s: StageDef): boolean => s.blocks.some((b) => b.type === 'fence');
 

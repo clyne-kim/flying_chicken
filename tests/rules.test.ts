@@ -9,7 +9,7 @@ import {
   numberingProblems,
 } from '../src/stages/rules';
 
-/** 설계 규칙이 어긴 입력을 실제로 잡는지 (테스트와 에디터가 같이 쓰는 함수) */
+/** 설계 규칙이 어긴 입력을 실제로 잡는지 */
 const withStage = (id: number, patch: Partial<StageDef>): StageDef[] => STAGES.map((s) => (s.id === id ? { ...s, ...patch } : s));
 const first = STAGES[0]!;
 

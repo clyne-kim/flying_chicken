@@ -11,7 +11,7 @@ import { STAGE_NOTES } from '../src/stages/stageNotes';
 /**
  * 난도 보고서 생성기 (src/stages/difficulty.ts).
  *   npm run docs:difficulty            docs/STAGE_DIFFICULTY.md를 다시 쓴다 (STAGE_DOC=1)
- *   STAGE_REPORT=dir                   dir에 difficulty.json · STAGE_DIFFICULTY.md를 만든다 (배포)
+ *   STAGE_REPORT=dir                   dir에 STAGE_DIFFICULTY.md를 만든다 (배포)
  * 둘 다 없으면 건너뛴다.
  */
 const doc = Boolean(process.env.STAGE_DOC);
@@ -35,10 +35,7 @@ it.skipIf(!doc && !reportDir)(
     const report = difficultyReport(STAGES.map((s) => stageRow(s, analyzeStage(s, ANALYSIS_STEP_DEG), STAGE_NOTES, FENCE_REWORK_PENDING)));
     const markdown = renderMarkdown(report, STAGE_NOTES, FENCE_REWORK_PENDING);
     if (doc) write('docs/STAGE_DIFFICULTY.md', REPO_NOTICE + markdown);
-    if (reportDir) {
-      write(`${reportDir}/STAGE_DIFFICULTY.md`, markdown);
-      write(`${reportDir}/difficulty.json`, JSON.stringify({ ...report, notes: STAGE_NOTES, fencePending: [...FENCE_REWORK_PENDING] }));
-    }
+    if (reportDir) write(`${reportDir}/STAGE_DIFFICULTY.md`, markdown);
   },
   600_000,
 );
