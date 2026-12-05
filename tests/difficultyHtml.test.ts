@@ -30,7 +30,7 @@ describe('mobile difficulty page', () => {
     expect(html).toContain('<b>굵게</b> <code>코드</code>');
   });
 
-  it('shows the same remaining tasks as the markdown report', () => {
+  it('shows the remaining tasks', () => {
     const tasks = remainingTasks(report, STAGE_NOTES, new Set([31]));
     expect(tasks.length).toBeGreaterThanOrEqual(3);
     expect(html).toContain('<b>울타리 재배치</b>');
