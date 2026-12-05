@@ -74,7 +74,7 @@ npm run typecheck  # 타입 검사
 - `LEVEL_LAB=candidates.json npm run level:lab`: 후보 스테이지를 분석해 `candidates.out.json`에 최소 튕김과 대표 해법 경로를 저장 (레벨 디자인용)
 - `LEVEL_SEARCH=templates.json npm run level:search`: 스테이지 틀의 좌표를 무작위로 바꿔 목표(B, N, ★3 각도 폭, ★3에 옥수수 필요, 물체 간격)를 만족하는 배치를 찾아 `templates.out.json`에 저장 (형식은 `tests/levelSearch.test.ts` 주석)
 - **앱에 게시**: `npm run stages:publish` → `public/stages/v1.json`과 `src/stages/publishedRev.json`을 PR로 올려 `main`에 머지하면 앱이 받습니다. `stages.json`만 바꾸면 앱에는 원격 반영되지 않습니다 ([절차](docs/plans/stage-loader.md)). 게시하지 않은 변경이 있으면 `app:build`가 실패합니다
-- **설계 규칙**은 `src/stages/rules.ts`, 난도 보고서의 손글 문구는 `src/stages/stageNotes.json`, 울타리 재배치 대기 목록은 `src/stages/fenceRework.json`입니다. 최신 난도 보고서는 배포할 때 [웹](https://clyne-kim.github.io/flying_chicken/difficulty/STAGE_DIFFICULTY.md)에 만들어집니다. 저장소의 `docs/STAGE_DIFFICULTY.md`는 보관용 사본입니다
+- **설계 규칙**은 `src/stages/rules.ts`, 난도 보고서의 손글 문구는 `src/stages/stageNotes.json`, 울타리 재배치 대기 목록은 `src/stages/fenceRework.json`입니다. 최신 난도 보고서는 배포할 때 [웹](https://clyne-kim.github.io/flying_chicken/difficulty/)에 만들어집니다 (휴대폰용 화면, 글 형식은 [STAGE_DIFFICULTY.md](https://clyne-kim.github.io/flying_chicken/difficulty/STAGE_DIFFICULTY.md)) (저장소에는 두지 않습니다. 머지 전에 보려면 `npm run docs:difficulty` → `dist/difficulty/`)
 - B와 ★3 판정은 0.3° 이상 이어진 각도 범위만 셉니다 (사람이 노릴 수 없는 틈 제외)
 
 ## 구조
