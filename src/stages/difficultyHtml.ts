@@ -10,7 +10,7 @@ const FARM1_LAST = 30;
 const BAR_FULL_DEG = 20;
 
 const escape = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-/** 문구에 쓰는 markdown은 **굵게**와 `코드`뿐 */
+/** 문구에 쓰는 표시는 **굵게**와 `코드`뿐 */
 const inline = (text: string): string =>
   escape(text)
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
@@ -29,6 +29,7 @@ const card = (r: StageRow, fencePending: ReadonlySet<number>): string => {
 <header><h3>${r.id}번</h3><span class="badge ${r.level}">${mark} ${name}</span></header>
 <p class="meta">N ${r.bounceLimit} · B ${r.minBounces} · 여유 ${r.bounceLimit - r.minBounces} · ${escape(r.gimmicks)}</p>
 ${bar('★3', r.star3Deg, 'star')}${bar('클리어', r.clearDeg, 'clear')}
+<p class="meta">★3/클리어 ${r.clearDeg > 0 ? `${Math.round((r.star3Deg / r.clearDeg) * 100)}%` : '-'}</p>
 ${r.reasons.length ? `<details><summary>확인할 것 ${r.reasons.length}개</summary>${list(r.reasons)}</details>` : ''}
 </article>`;
 };

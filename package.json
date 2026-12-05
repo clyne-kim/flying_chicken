@@ -19,7 +19,7 @@
     "level:search": "vitest run tests/levelSearch.test.ts",
     "stages:publish": "node tools/publish-stages.mjs",
     "stages:check": "node tools/publish-stages.mjs --check",
-    "docs:difficulty": "STAGE_REPORT=dist/difficulty vitest run tests/stageDifficultyDoc.test.ts",
+    "docs:difficulty": "STAGE_REPORT=dist/difficulty STAGE_REPORT_DATA=1 vitest run tests/stageDifficultyDoc.test.ts",
     "app:build": "npm run stages:check && tsc --noEmit && VITE_PLATFORM=app vite build && cap sync",
     "app:ios": "npm run app:build && cap run ios",
     "app:android": "npm run app:build && cap run android"

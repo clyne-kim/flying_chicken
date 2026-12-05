@@ -4,7 +4,7 @@ import { ANALYSIS_STEP_DEG, WIDTH_FLOOR, gimmicksOf } from './rules';
 import type { StageNotes } from './stageNotes';
 
 /**
- * 스테이지 난도 보고서 (배포할 때 웹에 만든다).
+ * 스테이지 난도 보고서 (배포할 때 웹에 만들고, 화면은 difficultyHtml.ts).
  * 수치는 분석 결과에서 나오고, 손으로 쓰는 문구는 stageNotes.json에 있다.
  */
 const STEP_DEG = ANALYSIS_STEP_DEG;
@@ -44,7 +44,6 @@ const HARD_STAR3 = 15;
 const isHard = (star3: number, level: Level): boolean => level !== 'ok' || star3 < HARD_STAR3;
 const COOL_DOWN = 2;
 
-const LEVEL_MARK: Record<Level, string> = { ok: '✔', target: '△', floor: '✖' };
 
 const GIMMICK_NAMES: Record<GimmickId, string> = {
   trampoline: '트램펄린',
@@ -124,12 +123,7 @@ export const difficultyReport = (rows: readonly StageRow[]): DifficultyReport =>
   return { rows, farm1Floor: farm1('floor'), farm1Target: farm1('target'), streaks };
 };
 
-const tableRow = (r: StageRow): string => {
-  const ratio = r.clearDeg > 0 ? `${Math.round((Math.round(r.star3Deg / STEP_DEG) / Math.round(r.clearDeg / STEP_DEG)) * 100)}%` : '-';
-  return `| ${r.id} | ${r.gimmicks} | ${r.bounceLimit} | ${r.minBounces} | ${r.bounceLimit - r.minBounces} | ${fmt(r.star3Deg)} | ${fmt(r.clearDeg)} | ${ratio} | ${LEVEL_MARK[r.level]} | ${r.reasons.length ? '확인' : ''} |`;
-};
-
-/** "남은 작업" 항목 (markdown의 **굵게** · `코드`를 쓴다) */
+/** "남은 작업" 항목 (**굵게** · `코드` 표시를 쓴다) */
 export const remainingTasks = (report: DifficultyReport, notes: StageNotes, fencePending: ReadonlySet<number>): string[] => [
   `**울타리 재배치** (GDD 5.3 규칙 5): ${[...fencePending].sort((a, b) => a - b).join(' · ')}번. 울타리를 부숴야 ★3이 되도록 새 배치를 찾는다. 고친 스테이지는 \`src/stages/fenceRework.json\`에서 지운다. ${notes.fenceTaskNote}`,
   ...notes.tasks,
@@ -141,43 +135,10 @@ export const remainingTasks = (report: DifficultyReport, notes: StageNotes, fenc
 export const CRITERIA: readonly string[] = [
   `✔ 목표 충족: 클리어 ${fmt(deg(TARGET.clear))} 이상 · ★3의 ${TARGET.clearOverStar3}배 이상, ★3 ${fmt(deg(TARGET.star3))} 이상`,
   '△ 목표 미달: 가이드일 뿐이라 허용',
+  '자동 검증은 31스테이지부터 하한만 확인하고, 1농장은 플레이 피드백을 보고 따로 조정한다',
+  '확인할 것: 직접 플레이로 난이도를 확인하면 좋은 이유. 하한 미달이면 자동으로 붙는다',
+  '★3/클리어: ★3 폭이 클리어 폭의 몇 %인지. 낮을수록 "클리어는 쉽고 ★3은 어렵다"',
   `✖ 하한 미달: 클리어 ${fmt(deg(FLOOR.clear))} 이상 · ★3의 ${FLOOR.clearOverStar3}배 이상, ★3 ${fmt(deg(FLOOR.star3))} 이상을 못 넘음`,
   `★3 폭 · 클리어 폭: 발사 각도를 ${STEP_DEG}° 간격으로 쏴서 성공한 각도의 합 (0.3° 미만의 틈은 제외, 클리어 폭은 ★3 포함)`,
 ];
 export const HARD_RULE = `어려운 판 = ★3 ${fmt(deg(HARD_STAR3))} 미만이거나 기준 △ · ✖. 어려운 판 다음 ${COOL_DOWN}판은 어려운 판이 아니어야 한다 (가이드).`;
-
-export const renderMarkdown = (report: DifficultyReport, notes: StageNotes, fencePending: ReadonlySet<number>): string => {
-  const checks = report.rows.filter((r) => r.reasons.length);
-  const lines = [
-    '# 스테이지 난도',
-    '',
-    '> 이 문서는 배포할 때 자동 생성한다 (`src/stages/difficulty.ts`).',
-    '> 확인 이유와 남은 작업 문구는 `src/stages/stageNotes.json`에서 고친다.',
-    '',
-    '- **N**: 튕김 횟수 한도, **B**: ★3 튕김 수(별점 튕김 수 기준), **S**: 여유(N − B). 용어는 [GDD](https://github.com/clyne-kim/flying_chicken/blob/main/docs/GDD.md) 5장 참고.',
-    `- **★3 폭 · 클리어 폭**: 발사 각도를 ${STEP_DEG}° 간격으로 쏴서 ★3 · 클리어가 되는 각도를 합친 값이다. 사람이 조준할 수 없는 0.3° 미만의 좁은 틈은 세지 않는다. 클리어 폭에는 ★3 각도도 포함된다.`,
-    '- **★3/클리어**: ★3 폭이 클리어 폭의 몇 %인지. 낮을수록 "클리어는 쉽고 ★3은 어렵다".',
-    `- **기준** ([GDD 5.3 규칙 8](https://github.com/clyne-kim/flying_chicken/blob/main/docs/GDD.md)): ✔ 목표 충족 (클리어 ${fmt(deg(TARGET.clear))} 이상 · ★3의 ${TARGET.clearOverStar3}배 이상, ★3 ${fmt(deg(TARGET.star3))} 이상) / △ 목표 미달 (가이드일 뿐이라 허용) / ✖ 하한 미달 (클리어 ${fmt(deg(FLOOR.clear))} 이상 · ★3의 ${FLOOR.clearOverStar3}배 이상, ★3 ${fmt(deg(FLOOR.star3))} 이상을 못 넘음). 자동 검증은 31스테이지부터 하한만 확인하고, 1농장은 플레이 피드백을 보고 따로 조정한다.`,
-    '- **확인**: 직접 플레이로 난이도를 확인하면 좋은 스테이지. 하한 미달이면 자동으로 붙고, 그 밖의 이유는 아래 목록에 적는다.',
-    '',
-    '| 스테이지 | 기믹 | N | B | S | ★3 폭 | 클리어 폭 | ★3/클리어 | 기준 | 확인 |',
-    '|---|---|---|---|---|---|---|---|---|---|',
-    ...report.rows.map(tableRow),
-    '',
-    '## 남은 작업',
-    '',
-    ...remainingTasks(report, notes, fencePending).map((task) => `- [ ] ${task}`),
-    '',
-    '## 어려운 판 간격 점검 (GDD 5.3 규칙 9)',
-    '',
-    `어려운 판 = ★3 ${fmt(deg(HARD_STAR3))} 미만이거나 기준 △ · ✖. 어려운 판 다음 ${COOL_DOWN}판은 어려운 판이 아니어야 한다. 가이드라 어겨도 허용하지만, 새로 만들 때는 지킨다.`,
-    '',
-    ...(report.streaks.length ? report.streaks.map((x) => `- ${x}`) : ['- 위반 없음']),
-    '',
-    '## 플레이로 확인하면 좋은 스테이지',
-    '',
-    ...(checks.length ? checks.map((c) => `- **${c.id}**: ${c.reasons.join(' / ')}`) : ['- 없음']),
-    '',
-  ];
-  return lines.join('\n');
-};
