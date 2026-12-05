@@ -11,7 +11,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 2000,
     // 스테이지 에디터(/editor/)는 웹 배포에만 넣는다 (docs/plans/stage-editor.md)
     ...(process.env.VITE_PLATFORM !== 'app' && {
-      rolldownOptions: { input: { main: page('./index.html'), editor: page('./editor/index.html') } },
+      rolldownOptions: { input: { main: page('./index.html'), editor: page('./editor/index.html'), play: page('./editor/play.html') } },
     }),
   },
   test: {

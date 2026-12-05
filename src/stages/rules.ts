@@ -89,10 +89,10 @@ export const bounceMarginProblems = (s: StageDef): string[] => {
 };
 
 /** 울타리 스테이지는 울타리를 부숴야 ★3 (GDD 5.3 규칙 5). 울타리를 일반 벽으로 세면 ★3이 안 되어야 한다 */
-export const needsFenceBreak = (s: StageDef): boolean => {
-  const a = analyzeStage(s, ANALYSIS_STEP_DEG);
-  return a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > s.designMinBounces;
-};
+export const fenceBreakNeeded = (s: StageDef, a: StageAnalysis): boolean =>
+  a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > s.designMinBounces;
+
+export const needsFenceBreak = (s: StageDef): boolean => fenceBreakNeeded(s, analyzeStage(s, ANALYSIS_STEP_DEG));
 
 export const hasFence = (s: StageDef): boolean => s.blocks.some((b) => b.type === 'fence');
 

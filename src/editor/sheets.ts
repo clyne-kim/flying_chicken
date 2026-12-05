@@ -1,14 +1,19 @@
 import { ARENA, MAX_BOUNCE_LIMIT, type GimmickId } from '../core/stage';
 import type { RawCurve, RawStage } from '../stages/loadStages';
+import { checkSheet, type CheckContext } from './checkSheet';
+import { button, field, h } from './dom';
 import { anchorOf, canRemove, moveTo, setBlock, setCurve, type Addable, type BlockKind, type Ref } from './model';
 
 /** 아래에서 올라오는 시트 (추가 · 속성 · 메뉴) */
-export type SheetName = 'add' | 'props' | 'menu';
+export type SheetName = 'add' | 'props' | 'menu' | 'check';
 
 export interface SheetContext {
   readonly stage: RawStage;
   readonly selected: Ref | null;
   readonly outdated: boolean;
+  /** 초안이 있는 판 수와, 그중 지금 내용으로 검증을 통과한 판 수 */
+  readonly drafted: number;
+  readonly verified: number;
   commit(next: RawStage): void;
   select(ref: Ref | null): void;
   add(what: Addable): void;
@@ -18,21 +23,13 @@ export interface SheetContext {
   allText(): string;
   discard(): void;
   notify(text: string): void;
+  readonly check: CheckContext;
 }
 
 const BLOCKS: Record<BlockKind, string> = { wall: '벽', trampoline: '트램펄린', straw: '지푸라기', fence: '울타리' };
 const ADDABLE: Record<Addable, string> = { ...BLOCKS, circle: '원 기둥', bump: '볼록', dent: '오목', portal: '포탈 쌍', corn: '옥수수', fox: '여우' };
 const GIMMICKS: Record<GimmickId, string> = { trampoline: '트램펄린', straw: '지푸라기', fence: '울타리', portal: '포탈', corn: '옥수수', fox: '여우' };
 const SIDES = { top: '위', bottom: '아래', left: '왼쪽', right: '오른쪽' } as const;
-
-type Child = Node | string;
-const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]): HTMLElementTagNameMap[K] => {
-  const el = Object.assign(document.createElement(tag), props);
-  el.append(...children);
-  return el;
-};
-const button = (text: string, onclick: () => void, className = ''): HTMLButtonElement => h('button', { type: 'button', onclick, className }, text);
-const field = (name: string, control: HTMLElement, wide = false): HTMLLabelElement => h('label', { className: wide ? 'wide' : '' }, name, control);
 
 const numberInput = (value: number, apply: (v: number) => void): HTMLInputElement => {
   const input = h('input', { type: 'number', inputMode: 'numeric', value: String(value) });
@@ -205,7 +202,8 @@ const menu = (c: SheetContext): HTMLElement[] => {
     );
   };
   return [
-    h('p', { className: 'note' }, '검증은 아직 없습니다. 저장소에 올리면 CI가 판정합니다.'),
+    h('p', { className: 'note' }, '게시 기능은 아직 없습니다. 복사해 GitHub에 올리면 CI가 판정합니다.'),
+    ...(c.drafted > c.verified ? [h('p', { className: 'note danger' }, `수정한 ${c.drafted}판 중 ${c.drafted - c.verified}판은 지금 내용으로 검증을 통과하지 않았습니다.`)] : []),
     ...(c.outdated ? [h('p', { className: 'note danger' }, '이 초안을 만든 뒤 원본이 바뀌었습니다. 확인 후 초안을 버리거나 이어서 고치세요.')] : []),
     h(
       'div',
@@ -229,6 +227,11 @@ export const renderSheet = (el: HTMLElement, name: SheetName, c: SheetContext): 
   if (name === 'add') {
     el.replaceChildren(h('h2', {}, '화면 가운데에 추가'), h('div', { className: 'grid' }, ...(Object.entries(ADDABLE) as [Addable, string][]).map(([k, text]) => button(text, () => c.add(k)))));
   } else if (name === 'props') el.replaceChildren(...props(c));
+  else if (name === 'check') {
+    const open = el.querySelector('details')?.open ?? false;
+    el.replaceChildren(...checkSheet(c.check));
+    el.querySelector('details')!.open = open;
+  }
   else {
     // 다시 그려도 붙여넣던 글은 남긴다
     const typed = el.querySelector('textarea')?.value ?? '';
