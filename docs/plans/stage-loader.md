@@ -47,7 +47,7 @@
 
 ## 게시 절차
 1. `stages.json`을 고치는 PR: CI 통과 → 머지 → 배포 웹에서 확인. **기본 미리보기만으로 직접 클리어** ([원칙 1](../PRINCIPLES.md)).
-2. `npm run docs:difficulty`로 난도 문서를 갱신한다.
+2. 배포 후 [난도 보고서](https://clyne-kim.github.io/flying_chicken/difficulty/STAGE_DIFFICULTY.md)에서 수치를 확인한다 (머지 전에는 `npm run docs:difficulty` → `dist/difficulty/`).
 3. `npm run stages:publish` → 게시본 · `publishedRev.json`을 PR로 올려 머지한다.
 4. 배포 후 최대 10분쯤(Pages 캐시) 지나면 앱이 받고, 그다음 실행부터 쓴다.
 

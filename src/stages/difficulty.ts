@@ -4,7 +4,7 @@ import { ANALYSIS_STEP_DEG, WIDTH_FLOOR, gimmicksOf } from './rules';
 import type { StageNotes } from './stageNotes';
 
 /**
- * 스테이지 난도 보고서 (저장소의 사본과 배포 보고서가 같은 계산 · 문구를 쓴다).
+ * 스테이지 난도 보고서 (배포할 때 웹에 만든다).
  * 수치는 분석 결과에서 나오고, 손으로 쓰는 문구는 stageNotes.json에 있다.
  */
 const STEP_DEG = ANALYSIS_STEP_DEG;
@@ -134,13 +134,13 @@ export const renderMarkdown = (report: DifficultyReport, notes: StageNotes, fenc
   const lines = [
     '# 스테이지 난도',
     '',
-    '> 이 문서는 `npm run docs:difficulty`로 자동 생성한다 (`src/stages/difficulty.ts`). 직접 고치지 말고, 스테이지를 바꾼 뒤 다시 생성한다.',
+    '> 이 문서는 배포할 때 자동 생성한다 (`src/stages/difficulty.ts`).',
     '> 확인 이유와 남은 작업 문구는 `src/stages/stageNotes.json`에서 고친다.',
     '',
-    '- **N**: 튕김 횟수 한도, **B**: ★3 튕김 수(별점 튕김 수 기준), **S**: 여유(N − B). 용어는 [GDD](GDD.md) 5장 참고.',
+    '- **N**: 튕김 횟수 한도, **B**: ★3 튕김 수(별점 튕김 수 기준), **S**: 여유(N − B). 용어는 [GDD](https://github.com/clyne-kim/flying_chicken/blob/main/docs/GDD.md) 5장 참고.',
     `- **★3 폭 · 클리어 폭**: 발사 각도를 ${STEP_DEG}° 간격으로 쏴서 ★3 · 클리어가 되는 각도를 합친 값이다. 사람이 조준할 수 없는 0.3° 미만의 좁은 틈은 세지 않는다. 클리어 폭에는 ★3 각도도 포함된다.`,
     '- **★3/클리어**: ★3 폭이 클리어 폭의 몇 %인지. 낮을수록 "클리어는 쉽고 ★3은 어렵다".',
-    `- **기준** ([GDD 5.3 규칙 8](GDD.md)): ✔ 목표 충족 (클리어 ${fmt(deg(TARGET.clear))} 이상 · ★3의 ${TARGET.clearOverStar3}배 이상, ★3 ${fmt(deg(TARGET.star3))} 이상) / △ 목표 미달 (가이드일 뿐이라 허용) / ✖ 하한 미달 (클리어 ${fmt(deg(FLOOR.clear))} 이상 · ★3의 ${FLOOR.clearOverStar3}배 이상, ★3 ${fmt(deg(FLOOR.star3))} 이상을 못 넘음). 자동 검증은 31스테이지부터 하한만 확인하고, 1농장은 플레이 피드백을 보고 따로 조정한다.`,
+    `- **기준** ([GDD 5.3 규칙 8](https://github.com/clyne-kim/flying_chicken/blob/main/docs/GDD.md)): ✔ 목표 충족 (클리어 ${fmt(deg(TARGET.clear))} 이상 · ★3의 ${TARGET.clearOverStar3}배 이상, ★3 ${fmt(deg(TARGET.star3))} 이상) / △ 목표 미달 (가이드일 뿐이라 허용) / ✖ 하한 미달 (클리어 ${fmt(deg(FLOOR.clear))} 이상 · ★3의 ${FLOOR.clearOverStar3}배 이상, ★3 ${fmt(deg(FLOOR.star3))} 이상을 못 넘음). 자동 검증은 31스테이지부터 하한만 확인하고, 1농장은 플레이 피드백을 보고 따로 조정한다.`,
     '- **확인**: 직접 플레이로 난이도를 확인하면 좋은 스테이지. 하한 미달이면 자동으로 붙고, 그 밖의 이유는 아래 목록에 적는다.',
     '',
     '| 스테이지 | 기믹 | N | B | S | ★3 폭 | 클리어 폭 | ★3/클리어 | 기준 | 확인 |',
