@@ -129,6 +129,23 @@ const tableRow = (r: StageRow): string => {
   return `| ${r.id} | ${r.gimmicks} | ${r.bounceLimit} | ${r.minBounces} | ${r.bounceLimit - r.minBounces} | ${fmt(r.star3Deg)} | ${fmt(r.clearDeg)} | ${ratio} | ${LEVEL_MARK[r.level]} | ${r.reasons.length ? '확인' : ''} |`;
 };
 
+/** "남은 작업" 항목 (markdown의 **굵게** · `코드`를 쓴다) */
+export const remainingTasks = (report: DifficultyReport, notes: StageNotes, fencePending: ReadonlySet<number>): string[] => [
+  `**울타리 재배치** (GDD 5.3 규칙 5): ${[...fencePending].sort((a, b) => a - b).join(' · ')}번. 울타리를 부숴야 ★3이 되도록 새 배치를 찾는다. 고친 스테이지는 \`src/stages/fenceRework.json\`에서 지운다. ${notes.fenceTaskNote}`,
+  ...notes.tasks,
+  `**직접 플레이 확인**: ${idList(notes.unplayed.ids)}번. 아래 "확인" 목록의 스테이지부터.`,
+  `**1농장 일부 폭 조정 여부**: 하한 미달(${report.farm1Floor.join(' · ') || '없음'})과 목표 미달(${report.farm1Target.join(' · ') || '없음'})을 플레이 피드백을 보고 조정할지 정한다.`,
+];
+
+/** 기준과 어려운 판의 설명 (화면용) */
+export const CRITERIA: readonly string[] = [
+  `✔ 목표 충족: 클리어 ${fmt(deg(TARGET.clear))} 이상 · ★3의 ${TARGET.clearOverStar3}배 이상, ★3 ${fmt(deg(TARGET.star3))} 이상`,
+  '△ 목표 미달: 가이드일 뿐이라 허용',
+  `✖ 하한 미달: 클리어 ${fmt(deg(FLOOR.clear))} 이상 · ★3의 ${FLOOR.clearOverStar3}배 이상, ★3 ${fmt(deg(FLOOR.star3))} 이상을 못 넘음`,
+  `★3 폭 · 클리어 폭: 발사 각도를 ${STEP_DEG}° 간격으로 쏴서 성공한 각도의 합 (0.3° 미만의 틈은 제외, 클리어 폭은 ★3 포함)`,
+];
+export const HARD_RULE = `어려운 판 = ★3 ${fmt(deg(HARD_STAR3))} 미만이거나 기준 △ · ✖. 어려운 판 다음 ${COOL_DOWN}판은 어려운 판이 아니어야 한다 (가이드).`;
+
 export const renderMarkdown = (report: DifficultyReport, notes: StageNotes, fencePending: ReadonlySet<number>): string => {
   const checks = report.rows.filter((r) => r.reasons.length);
   const lines = [
@@ -149,10 +166,7 @@ export const renderMarkdown = (report: DifficultyReport, notes: StageNotes, fenc
     '',
     '## 남은 작업',
     '',
-    `- [ ] **울타리 재배치** (GDD 5.3 규칙 5): ${[...fencePending].sort((a, b) => a - b).join(' · ')}번. 울타리를 부숴야 ★3이 되도록 새 배치를 찾는다. 고친 스테이지는 \`src/stages/fenceRework.json\`에서 지운다. ${notes.fenceTaskNote}`,
-    ...notes.tasks.map((task) => `- [ ] ${task}`),
-    `- [ ] **직접 플레이 확인**: ${idList(notes.unplayed.ids)}번. 아래 "확인" 목록의 스테이지부터.`,
-    `- [ ] **1농장 일부 폭 조정 여부**: 하한 미달(${report.farm1Floor.join(' · ') || '없음'})과 목표 미달(${report.farm1Target.join(' · ') || '없음'})을 플레이 피드백을 보고 조정할지 정한다.`,
+    ...remainingTasks(report, notes, fencePending).map((task) => `- [ ] ${task}`),
     '',
     '## 어려운 판 간격 점검 (GDD 5.3 규칙 9)',
     '',
