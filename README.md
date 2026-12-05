@@ -67,7 +67,7 @@ npm run typecheck  # 타입 검사
 `stage`를 주면 타이틀을 건너뛰고 그 스테이지로 바로 들어갑니다 (잠금 무시). 진행 상황은 브라우저 localStorage(`flyingChicken.save`)에 저장됩니다.
 
 ## 스테이지 데이터 · 검증
-- **에디터** (휴대폰 브라우저용, [계획](docs/plans/stage-editor.md)): 배포 웹의 [/editor/](https://clyne-kim.github.io/flying_chicken/editor/). 편집 · 초안 · 시험 플레이(저장 안 됨) · 설계 규칙 검증 · 난도 문구 수정 · JSON 복사까지이며 게시는 아직 없습니다. 앱 빌드에는 넣지 않습니다
+- **스테이지 수정**: `stages.json`을 고치는 PR → 머지 후 배포 웹에서 확인 → 앱 게시 PR (아래). 스테이지 에디터는 두지 않습니다
 - 스테이지는 `src/stages/stages.json`에 있습니다 (좌표는 논리 해상도 720×1560 기준).
 - 곡면 지형은 `curves` 배열: 원형 기둥 `{ "shape": "circle", "c": [x, y], "r": 60 }`, 테두리 볼록 · 오목 `{ "shape": "bump" | "dent", "side": "left", "from": 700, "to": 1000, "depth": 80 }` (GDD 4.2.3)
 - `npm run validate:stages`: 모든 스테이지 자동 검증 (최소 별점 튕김 수 = 설계값 B, ★3 해법 존재, N ≥ B + 2, 클리어 각도가 ★3보다 넓음, 직선 명중 불가, ★3에 옥수수 필요, 기믹 등장 순서, 곡면 지형 간격)

@@ -4,7 +4,7 @@ import { ANALYSIS_STEP_DEG, WIDTH_FLOOR, gimmicksOf } from './rules';
 import type { StageNotes } from './stageNotes';
 
 /**
- * 스테이지 난도 보고서 (docs/STAGE_DIFFICULTY.md와 에디터가 같은 계산 · 문구를 쓴다).
+ * 스테이지 난도 보고서 (저장소의 사본과 배포 보고서가 같은 계산 · 문구를 쓴다).
  * 수치는 분석 결과에서 나오고, 손으로 쓰는 문구는 stageNotes.json에 있다.
  */
 const STEP_DEG = ANALYSIS_STEP_DEG;
