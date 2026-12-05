@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COLORS, CSS } from '../config';
+import { COLORS } from '../config';
 import { nextMirrored } from '../core/heading';
 import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
 import { palette } from '../theme';
@@ -80,11 +80,40 @@ export const createChick = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjec
   return a.container(x, y, [tuft, head, eyeL, eyeR, beak, shell]);
 };
 
-export const createPortal = (scene: Phaser.Scene, x: number, y: number, label: string): Phaser.GameObjects.Container => {
-  const nest = scene.add.ellipse(0, 0, PORTAL_RADIUS * 2.3, PORTAL_RADIUS * 1.5, 0xc08a4e).setStrokeStyle(4, COLORS.ink);
-  const hole = scene.add.ellipse(0, 0, PORTAL_RADIUS * 1.5, PORTAL_RADIUS * 0.9, COLORS.portal).setStrokeStyle(3, COLORS.ink);
-  const text = scene.add.text(0, 0, label, { fontFamily: font(), fontSize: '24px', fontStyle: 'bold', color: CSS.ink }).setOrigin(0.5);
-  return scene.add.container(x, y, [nest, hole, text]);
+/** 우물 소용돌이가 한 바퀴 도는 시간 (ms) */
+const WELL_SPIN_MS = 4000;
+
+/** 포탈: 위에서 본 마법 우물. 돌 테두리 바깥 지름은 판정 반지름(PORTAL_RADIUS)보다 조금 크다 */
+export const createPortal = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
+  const rim = PORTAL_RADIUS + 7;
+  const waterR = 29;
+  const stones = scene.add.graphics();
+  stones.fillStyle(0xbdb6aa).fillCircle(0, 0, rim);
+  stones.lineStyle(4, COLORS.ink).strokeCircle(0, 0, rim);
+  const step = Math.PI / 4;
+  for (let i = 0; i < 8; i++) {
+    const t = i * step + 0.2;
+    // 한 칸 걸러 밝은 돌
+    if (i % 2 === 0) stones.fillStyle(0xd8d2c7).slice(0, 0, rim - 2, t, t + step, false).fillPath();
+    stones.lineStyle(3, COLORS.ink).lineBetween(Math.cos(t) * waterR, Math.sin(t) * waterR, Math.cos(t) * (rim - 1), Math.sin(t) * (rim - 1));
+  }
+  stones.fillStyle(COLORS.portal).fillCircle(0, 0, waterR);
+  stones.lineStyle(4, COLORS.ink).strokeCircle(0, 0, waterR);
+
+  const swirl = scene.add.graphics();
+  swirl.lineStyle(4, 0xffffff);
+  for (const offset of [0, Math.PI]) {
+    const points = Array.from({ length: 25 }, (_, i) => {
+      const k = i / 24;
+      const t = offset + k * Math.PI * 1.6;
+      const r = 4 + 17 * k;
+      return V(Math.cos(t) * r, Math.sin(t) * r);
+    });
+    swirl.strokePoints(points, false);
+  }
+  const spin = scene.tweens.add({ targets: swirl, angle: -360, duration: WELL_SPIN_MS, repeat: -1 });
+  swirl.once(Phaser.GameObjects.Events.DESTROY, () => spin.remove());
+  return scene.add.container(x, y, [stones, swirl]);
 };
 
 export const createCorn = (scene: Phaser.Scene, x: number, y: number, withLabel = true): Phaser.GameObjects.Container => {
@@ -364,8 +393,8 @@ export const createGimmickIcon = (scene: Phaser.Scene, x: number, y: number, g: 
       extent = CORN_RADIUS * 2.4;
       break;
     case 'portal':
-      fig = createPortal(scene, 0, 0, '');
-      extent = PORTAL_RADIUS * 2.4;
+      fig = createPortal(scene, 0, 0);
+      extent = PORTAL_RADIUS * 2.5;
       break;
     default: {
       const gr = scene.add.graphics();

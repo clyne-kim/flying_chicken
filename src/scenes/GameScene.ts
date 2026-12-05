@@ -293,7 +293,7 @@ export class GameScene extends Phaser.Scene {
     g.lineStyle(3, t.launchRing).strokeCircle(this.stage.launch.x, this.stage.launch.y, HEN_RADIUS + 10);
 
     this.stage.portals.forEach((p) => {
-      this.gimmickObjects.push(createPortal(this, p.a.x, p.a.y, 'A'), createPortal(this, p.b.x, p.b.y, 'B'));
+      this.gimmickObjects.push(createPortal(this, p.a.x, p.a.y), createPortal(this, p.b.x, p.b.y));
     });
     this.stage.corns.forEach((c) => {
       const corn = createCorn(this, c.x, c.y);
@@ -787,7 +787,7 @@ export class GameScene extends Phaser.Scene {
       drawBlock(art, { x: ax - 120, y: ay - 22, w: 240, h: 44, type: g });
       parts.push(art);
     } else if (g === 'portal') {
-      parts.push(createPortal(this, ax - 90, ay, 'A'), createPortal(this, ax + 90, ay, 'B'));
+      parts.push(createPortal(this, ax - 90, ay), createPortal(this, ax + 90, ay));
     } else if (g === 'corn') {
       parts.push(createCorn(this, ax - 10, ay).setScale(1.6));
     } else {
