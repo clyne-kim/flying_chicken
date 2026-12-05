@@ -9,7 +9,7 @@ import { areaOf, areaTint, palette } from '../theme';
 import { HEN_RADIUS } from '../core/stage';
 import { CHICK_BOTTOM, CHICK_LINE, createChick, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
-import { button, drawCard, drawGoldenFeed, drawStar, label, fitWidth, starLineWidth } from '../ui/widgets';
+import { button, drawCard, drawGoldenFeed, drawStar, label, fitWidth, inkBounds, starLineWidth } from '../ui/widgets';
 
 const HEN_SCALE = 2.2;
 const CHICK_SCALE = 1.7;
@@ -20,6 +20,14 @@ const BUTTON_GAP = 20;
 /** 버튼 아래 그림자 높이와 외곽선 굵기 (ui/widgets의 button) */
 const BUTTON_SHADOW = 7;
 const BUTTON_LINE = 5;
+/** 보상 · 최고 기록 카드 크기 */
+const CARD_W = 340;
+const CARD_H = 76;
+/** 최고 기록 카드의 별 반지름, 별-글자 간격, 좌우 여백 (별 쪽을 좁게) */
+const BEST_STAR = 22;
+const BEST_GAP = 12;
+const BEST_PAD_LEFT = 25;
+const BEST_PAD_RIGHT = 35;
 
 export interface ResultData {
   readonly stageId: number;
@@ -111,17 +119,25 @@ export class ResultScene extends Phaser.Scene {
 
     // 최초 클리어 보상 / 최고 기록
     const cardY = 1070;
-    if (r.reward > 0 || r.improved) {
+    if (r.reward > 0) {
       const cg = this.add.graphics();
-      drawCard(cg, cx, cardY, 340, 76, t.surface, 38, 0);
-      if (r.reward > 0) {
-        drawGoldenFeed(cg, cx - 120, cardY, 46);
-        label(this, cx - 66, cardY, `+${r.reward}`, { size: 32 }).setOrigin(0, 0.5);
-        fitWidth(label(this, cx + 10, cardY, tr('result.firstClear'), { size: 26, color: t.css.muted }).setOrigin(0, 0.5), 150);
-      } else {
-        drawStar(cg, cx - 120, cardY, 22, true);
-        fitWidth(label(this, cx - 86, cardY, tr('result.newBest'), { size: 30 }).setOrigin(0, 0.5), 240);
-      }
+      drawCard(cg, cx, cardY, CARD_W, CARD_H, t.surface, CARD_H / 2, 0);
+      drawGoldenFeed(cg, cx - 120, cardY, 46);
+      label(this, cx - 66, cardY, `+${r.reward}`, { size: 32 }).setOrigin(0, 0.5);
+      fitWidth(label(this, cx + 10, cardY, tr('result.firstClear'), { size: 26, color: t.css.muted }).setOrigin(0, 0.5), 150);
+    } else if (r.improved) {
+      // 카드는 별 + 글자 너비에 맞춘다. 글자는 칠해진 영역으로 잰다
+      const cg = this.add.graphics();
+      const text = fitWidth(label(this, 0, cardY, tr('result.newBest'), { size: 30 }).setOrigin(0, 0.5), 220);
+      const starW = 2 * BEST_STAR * Math.sin((2 * Math.PI) / 5);
+      const ink = inkBounds(text);
+      const contentW = starW + BEST_GAP + (ink.right - ink.left) * text.scaleX;
+      const cardW = BEST_PAD_LEFT + contentW + BEST_PAD_RIGHT;
+      const left = cx - cardW / 2 + BEST_PAD_LEFT;
+      drawCard(cg, cx, cardY, cardW, CARD_H, t.surface, CARD_H / 2, 0);
+      // 별은 위아래가 비대칭이라 보이는 중심이 글자와 맞게 조금 내린다
+      drawStar(cg, left + starW / 2, cardY + BEST_STAR * (1 - Math.cos(Math.PI / 5)) / 2, BEST_STAR, true);
+      text.setPosition(left + starW + BEST_GAP - ink.left * text.scaleX, cardY + (text.height / 2 - (ink.top + ink.bottom) / 2) * text.scaleY);
     }
 
     const next = () => this.scene.start('Game', { stageId: r.stageId + 1 });

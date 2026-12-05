@@ -30,6 +30,31 @@ export const fitWidth = <T extends Phaser.GameObjects.Text>(text: T, maxWidth: n
   return text;
 };
 
+/**
+ * 글자에서 실제로 칠해진 영역 (글자 상자 왼쪽 위 기준, 배율 적용 전).
+ * 글꼴의 위아래 여백과 글자 옆 빈칸(!, 전각 ！) 때문에 글자 상자의 중앙은 눈에 보이는 중앙과 다르다.
+ */
+export const inkBounds = (text: Phaser.GameObjects.Text): { left: number; right: number; top: number; bottom: number } => {
+  const { width: w, height: h } = text.canvas;
+  const data = text.context.getImageData(0, 0, w, h).data;
+  let left = w;
+  let right = 0;
+  let top = h;
+  let bottom = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3]! < 128) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y + 1);
+    }
+  }
+  const k = text.width / w;
+  if (right === 0) return { left: 0, right: text.width, top: 0, bottom: text.height };
+  return { left: left * k, right: right * k, top: top * k, bottom: bottom * k };
+};
+
 export const label = (scene: Phaser.Scene, x: number, y: number, text: string, o: TextOpts = {}): Phaser.GameObjects.Text => {
   const obj = scene.add
     .text(x, y, text, {
