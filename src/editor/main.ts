@@ -13,11 +13,12 @@ import type { KeyValueStore } from '../meta/save';
 import { parseStage, type RawStage } from '../stages/loadStages';
 import raw from '../stages/stages.json';
 import { initTheme, palette } from '../theme';
-import { isOutdated, loadDrafts, mergedText, parsePasted, saveDrafts, withDraft, type Drafts } from './drafts';
+import { isOutdated, loadDrafts, mergedText, parsePasted, pruneDrafts, saveDrafts, withDraft, type Drafts } from './drafts';
 import { newHistory, push, redo, undo, type History } from './history';
 import { MIN_TOUCH_PX, hitTest } from './hit';
 import { addItem, anchorOf, canRemove, moveTo, normalize, removeItem, resizeBlock, sameRef, type Point, type Ref } from './model';
 import { EditorScene, type Selection } from './scene';
+import { updateResults, type CheckContext } from './checkSheet';
 import { renderSheet, type SheetName } from './sheets';
 import { fitView, pinch, resizeView, toWorld, type View } from './view';
 
@@ -39,7 +40,8 @@ const storage = (): KeyValueStore | null => {
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-let drafts: Drafts = loadDrafts(storage());
+let drafts: Drafts = pruneDrafts(loadDrafts(storage()), originals);
+saveDrafts(storage(), drafts);
 let id = Math.min(originals.length, Math.max(1, Number(new URLSearchParams(location.search).get('stage')) || 1));
 const histories = new Map<number, History<RawStage>>();
 let selected: Ref | null = null;
@@ -52,7 +54,7 @@ let scene: EditorScene;
 let preview: RawStage | null = null;
 let lastGood: StageDef;
 
-let notesDraft = loadNotes(storage());
+let notesDraft = loadNotes(storage(), STAGE_NOTES);
 const notes = (): StageNotes => notesDraft?.notes ?? STAGE_NOTES;
 
 /** 배포 때 만든 난도 보고서 (main 기준). 없어도 에디터는 동작한다 */
@@ -61,6 +63,9 @@ let deployed: readonly StageRow[] = [];
 /** 검증 결과는 그때의 전체 초안에만 유효하다 */
 let checked: { key: string; id: number; result: CheckResult | null; error: string } | null = null;
 let worker: Worker | null = null;
+/** 검증을 통과한 판의 그때 내용 */
+const passed = new Map<number, string>();
+const verifiedCount = (): number => Object.entries(drafts).filter(([k, d]) => passed.get(Number(k)) === JSON.stringify(d.stage)).length;
 
 const draftStages = (): RawStage[] => originals.map((s) => (s.id === id ? history().present : (drafts[s.id]?.stage ?? s)));
 const checkKey = (): string => JSON.stringify([id, draftStages()]);
@@ -71,6 +76,7 @@ const runCheck = (): void => {
   worker?.terminate();
   const key = checkKey();
   const forId = id;
+  const content = JSON.stringify(history().present);
   const w = new Worker(new URL('./check.worker.ts', import.meta.url), { type: 'module' });
   worker = w;
   const done = (result: CheckResult | null, error: string) => {
@@ -78,7 +84,12 @@ const runCheck = (): void => {
     w.terminate();
     worker = null;
     checked = { key, id: forId, result, error };
-    refresh();
+    if (result && result.problems.length === 0) passed.set(forId, content);
+    else passed.delete(forId);
+    draw();
+    // 문구를 치는 중이면 시트를 다시 만들지 않는다
+    if (sheet === 'check' && document.activeElement instanceof HTMLTextAreaElement) updateResults($('sheet'), checkContext());
+    else drawSheet();
   };
   w.onmessage = ({ data }: MessageEvent<CheckReply>) => (data.ok ? done(data.result, '') : done(null, data.error));
   w.onerror = (e) => done(null, e.message || '분석을 시작하지 못했습니다');
@@ -171,7 +182,8 @@ const draw = (): void => {
   const state = isRunning() ? '분석 중' : result ? (result.problems.length ? `✖ 위반 ${result.problems.length}` : '✔ 통과') : '미검증';
   $('status').textContent = [
     !saved ? '⚠ 저장 실패' : changed ? '초안 저장됨' : '원본과 같음',
-    isOutdated(drafts[id], original()) ? '⚠ 원본이 바뀜' : `${count ? `수정 ${count}판 · ` : ''}${state}`,
+    isOutdated(drafts[id], original()) ? '⚠ 원본이 바뀜' : `이 판 ${state}`,
+    count ? `수정 ${count}판 중 ${verifiedCount()}판 통과` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -179,6 +191,26 @@ const draw = (): void => {
   const anchor = selected ? anchorOf(current(), selected) : null;
   $('hint').textContent = anchor ? `x ${anchor[0]}  y ${anchor[1]}` : '';
 };
+
+const checkContext = (): CheckContext => ({
+  id,
+  running: isRunning(),
+  result: checkResult(),
+  error: checked && checked.key === checkKey() ? checked.error : '',
+  ...difficulty(),
+  notes: notes(),
+  notesOutdated: notesDraft !== null && notesDraft.base !== JSON.stringify(STAGE_NOTES),
+  fencePending: FENCE_REWORK_PENDING.has(id),
+  run: runCheck,
+  editNotes: (change) => {
+    const out = saveNotes(storage(), STAGE_NOTES, notesDraft, change(notes()));
+    notesDraft = out.draft;
+    updateResults($('sheet'), checkContext());
+    if (!out.saved) message('문구를 저장하지 못했습니다');
+  },
+  copyNotes: () => exportText(notesText(notes()), 'stageNotes.json'),
+  copyFence: () => exportText(fenceText([...FENCE_REWORK_PENDING].filter((x) => x !== id)), 'fenceRework.json'),
+});
 
 const drawSheet = (): void => {
   const el = $('sheet');
@@ -226,26 +258,9 @@ const drawSheet = (): void => {
       refresh();
     },
     notify: message,
-    check: {
-      id,
-      running: isRunning(),
-      result: checkResult(),
-      error: checked && checked.key === checkKey() ? checked.error : '',
-      ...difficulty(),
-      notes: notes(),
-      notesChanged: notesDraft !== null,
-      notesOutdated: notesDraft !== null && notesDraft.base !== JSON.stringify(STAGE_NOTES),
-      fencePending: FENCE_REWORK_PENDING.has(id),
-      run: runCheck,
-      editNotes: (next) => {
-        const out = saveNotes(storage(), STAGE_NOTES, notesDraft, next);
-        notesDraft = out.draft;
-        refresh();
-        if (!out.saved) message('문구를 저장하지 못했습니다');
-      },
-      copyNotes: () => exportText(notesText(notes()), 'stageNotes.json'),
-      copyFence: () => exportText(fenceText([...FENCE_REWORK_PENDING].filter((x) => x !== id)), 'fenceRework.json'),
-    },
+    drafted: Object.keys(drafts).length,
+    verified: verifiedCount(),
+    check: checkContext(),
   });
 };
 

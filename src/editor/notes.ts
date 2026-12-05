@@ -25,10 +25,11 @@ const isNotes = (n: Partial<StageNotes> | undefined): n is StageNotes =>
   Array.isArray(n.tasks) &&
   n.tasks.every(isText);
 
-export const loadNotes = (store: KeyValueStore | null): NotesDraft | null => {
+/** 원본과 같아진 초안(직접 올려 반영됨)은 읽지 않는다 */
+export const loadNotes = (store: KeyValueStore | null, original: StageNotes): NotesDraft | null => {
   try {
     const d = JSON.parse(store?.getItem(NOTES_KEY) ?? '') as Partial<NotesDraft>;
-    return isText(d.base) && isNotes(d.notes) ? { base: d.base, notes: d.notes } : null;
+    return isText(d.base) && isNotes(d.notes) && JSON.stringify(d.notes) !== JSON.stringify(original) ? { base: d.base, notes: d.notes } : null;
   } catch {
     return null;
   }

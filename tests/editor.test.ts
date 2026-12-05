@@ -7,7 +7,7 @@ import { FENCE_REWORK_PENDING } from '../src/stages/fenceRework';
 import fenceRaw from '../src/stages/fenceRework.json';
 import { fenceText, notesText } from '../src/stages/serialize.mjs';
 import { STAGE_NOTES } from '../src/stages/stageNotes';
-import { DRAFT_KEY, isOutdated, loadDrafts, mergedText, parsePasted, saveDrafts, withDraft } from '../src/editor/drafts';
+import { DRAFT_KEY, isOutdated, loadDrafts, mergedText, parsePasted, pruneDrafts, saveDrafts, withDraft } from '../src/editor/drafts';
 import { newHistory, push, redo, undo } from '../src/editor/history';
 import { hitTest } from '../src/editor/hit';
 import { addItem, moveTo, normalize, removeItem, resizeBlock, setCurve, type Addable } from '../src/editor/model';
@@ -93,6 +93,13 @@ describe('editor drafts', () => {
     expect(isOutdated(drafts[2], originals[1]!)).toBe(false);
   });
 
+  it('drops drafts that the original has caught up with', () => {
+    const edited = moveTo(originals[0]!, { kind: 'egg' }, [200, 400]);
+    const drafts = withDraft({}, originals[0]!, edited);
+    expect(pruneDrafts(drafts, originals)).toEqual(drafts);
+    expect(pruneDrafts(drafts, [edited, ...originals.slice(1)])).toEqual({});
+  });
+
   it('saves and loads, skipping broken drafts', () => {
     const store = memory();
     const drafts = withDraft({}, originals[0]!, moveTo(originals[0]!, { kind: 'egg' }, [200, 400]));
@@ -166,8 +173,9 @@ describe('editor notes', () => {
     const store = memory();
     const changed = setPlayCheck(STAGE_NOTES, 7, '메모');
     const { draft } = saveNotes(store, STAGE_NOTES, null, changed);
-    expect(loadNotes(store)).toEqual(draft);
+    expect(loadNotes(store, STAGE_NOTES)).toEqual(draft);
+    expect(loadNotes(store, changed)).toBeNull();
     expect(saveNotes(store, STAGE_NOTES, draft, STAGE_NOTES).draft).toBeNull();
-    expect(loadNotes(store)).toBeNull();
+    expect(loadNotes(store, STAGE_NOTES)).toBeNull();
   });
 });

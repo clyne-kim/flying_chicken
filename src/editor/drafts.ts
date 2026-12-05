@@ -32,6 +32,10 @@ export const loadDrafts = (store: KeyValueStore | null): Drafts => {
   return out;
 };
 
+/** 원본과 같아진 초안(직접 올려 반영된 판)은 버린다 */
+export const pruneDrafts = (drafts: Drafts, originals: readonly RawStage[]): Drafts =>
+  Object.fromEntries(Object.entries(drafts).filter(([id, d]) => JSON.stringify(d.stage) !== JSON.stringify(originals[Number(id) - 1])));
+
 /** 저장하지 못하면 false (저장 공간 부족 · 사생활 보호 모드) */
 export const saveDrafts = (store: KeyValueStore | null, drafts: Drafts): boolean => {
   try {

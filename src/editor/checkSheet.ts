@@ -15,11 +15,11 @@ export interface CheckContext {
   readonly row: StageRow | null;
   readonly rowSource: string;
   readonly notes: StageNotes;
-  readonly notesChanged: boolean;
   readonly notesOutdated: boolean;
   readonly fencePending: boolean;
   run(): void;
-  editNotes(next: StageNotes): void;
+  /** 지금 문구에 변경을 적용한다. 시트는 다시 그리지 않는다 */
+  editNotes(change: (notes: StageNotes) => StageNotes): void;
   copyNotes(): void;
   copyFence(): void;
 }
@@ -28,9 +28,10 @@ const LEVEL = { ok: '✔ 목표 충족', target: '△ 목표 미달', floor: '�
 const list = (items: readonly string[], className = ''): HTMLElement => h('ul', { className }, ...items.map((t) => h('li', {}, t)));
 const note = (text: string, className = ''): HTMLElement => h('p', { className: `note ${className}` }, text);
 
+/** 치는 대로 저장한다: 포커스가 빠질 때 화면을 바꾸면 누르려던 버튼이 사라진다 */
 const textArea = (value: string, apply: (v: string) => void): HTMLTextAreaElement => {
   const el = h('textarea', { value });
-  el.onchange = () => apply(el.value);
+  el.oninput = () => apply(el.value);
   return el;
 };
 
@@ -61,7 +62,9 @@ const numbers = (c: CheckContext): HTMLElement[] => {
 const notesEditor = (c: CheckContext): HTMLElement[] => {
   const n = c.notes;
   const unplayed = h('input', { type: 'checkbox', checked: n.unplayed.ids.includes(c.id) });
-  unplayed.onchange = () => c.editNotes(setUnplayed(n, c.id, unplayed.checked));
+  unplayed.onchange = () => c.editNotes((cur) => setUnplayed(cur, c.id, unplayed.checked));
+  const text = (name: string, value: string, change: (cur: StageNotes, v: string) => StageNotes) =>
+    field(name, textArea(value, (v) => c.editNotes((cur) => change(cur, v))), true);
   const common = h(
     'details',
     {},
@@ -70,30 +73,42 @@ const notesEditor = (c: CheckContext): HTMLElement[] => {
       'div',
       { className: 'fields' },
       ...n.ranges.map((range, i) =>
-        field(`${range.from}~${range.to}번 확인 이유`, textArea(range.note, (v) => c.editNotes({ ...n, ranges: n.ranges.map((r, k) => (k === i ? { ...r, note: v.trim() } : r)) })), true),
+        text(`${range.from}~${range.to}번 확인 이유`, range.note, (cur, v) => ({ ...cur, ranges: cur.ranges.map((r, k) => (k === i ? { ...r, note: v.trim() } : r)) })),
       ),
-      field('미플레이 표시 문구', textArea(n.unplayed.note, (v) => c.editNotes({ ...n, unplayed: { ...n.unplayed, note: v.trim() } })), true),
-      field('울타리 작업에 덧붙이는 말', textArea(n.fenceTaskNote, (v) => c.editNotes({ ...n, fenceTaskNote: v.trim() })), true),
-      field('남은 작업 (한 줄에 하나)', textArea(n.tasks.join('\n'), (v) => c.editNotes({ ...n, tasks: v.split('\n').map((t) => t.trim()).filter(Boolean) })), true),
+      text('미플레이 표시 문구', n.unplayed.note, (cur, v) => ({ ...cur, unplayed: { ...cur.unplayed, note: v.trim() } })),
+      text('울타리 작업에 덧붙이는 말', n.fenceTaskNote, (cur, v) => ({ ...cur, fenceTaskNote: v.trim() })),
+      text('남은 작업 (한 줄에 하나)', n.tasks.join('\n'), (cur, v) => ({ ...cur, tasks: v.split('\n').map((t) => t.trim()).filter(Boolean) })),
     ),
   );
   return [
     h('h2', {}, '문구 수정'),
     ...(c.notesOutdated ? [note('문구 초안을 만든 뒤 원본이 바뀌었습니다.', 'danger')] : []),
-    h('div', { className: 'fields' }, field(`${c.id}번 확인 이유`, textArea(n.playCheck[String(c.id)] ?? '', (v) => c.editNotes(setPlayCheck(n, c.id, v))), true), field('아직 직접 플레이 안 함', unplayed, true)),
-    common,
     h(
       'div',
-      { className: 'row' },
-      button(c.notesChanged ? 'stageNotes.json 복사 (수정됨)' : 'stageNotes.json 복사', () => c.copyNotes()),
-      ...(c.fencePending ? [button('이 번호를 뺀 울타리 목록 복사', () => c.copyFence())] : []),
+      { className: 'fields' },
+      text(`${c.id}번 확인 이유`, n.playCheck[String(c.id)] ?? '', (cur, v) => setPlayCheck(cur, c.id, v)),
+      field('아직 직접 플레이 안 함', unplayed, true),
     ),
+    common,
+    h('div', { className: 'row' }, button('stageNotes.json 복사', () => c.copyNotes()), ...(c.fencePending ? [button('이 번호를 뺀 울타리 목록 복사', () => c.copyFence())] : [])),
     h('textarea', { id: 'export', hidden: true, readOnly: true }),
   ];
 };
 
+/** 입력란은 두고 검증 결과 · 난도만 바꾼다 */
+export const updateResults = (el: HTMLElement, c: CheckContext): void => {
+  el.querySelector('#verdict')?.replaceChildren(...verdict(c));
+  el.querySelector('#numbers')?.replaceChildren(...numbers(c));
+  const run = el.querySelector<HTMLButtonElement>('#run');
+  if (run) {
+    run.disabled = c.running;
+    run.textContent = c.running ? '분석 중…' : '검증 실행';
+  }
+};
+
 export const checkSheet = (c: CheckContext): HTMLElement[] => {
   const run = button(c.running ? '분석 중…' : '검증 실행', () => c.run());
+  run.id = 'run';
   run.disabled = c.running;
-  return [h('div', { className: 'row' }, run), ...verdict(c), ...numbers(c), ...notesEditor(c)];
+  return [h('div', { className: 'row' }, run), h('div', { id: 'verdict' }, ...verdict(c)), h('div', { id: 'numbers' }, ...numbers(c)), ...notesEditor(c)];
 };

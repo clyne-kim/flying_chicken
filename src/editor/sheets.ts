@@ -11,6 +11,9 @@ export interface SheetContext {
   readonly stage: RawStage;
   readonly selected: Ref | null;
   readonly outdated: boolean;
+  /** 초안이 있는 판 수와, 그중 지금 내용으로 검증을 통과한 판 수 */
+  readonly drafted: number;
+  readonly verified: number;
   commit(next: RawStage): void;
   select(ref: Ref | null): void;
   add(what: Addable): void;
@@ -200,6 +203,7 @@ const menu = (c: SheetContext): HTMLElement[] => {
   };
   return [
     h('p', { className: 'note' }, '게시 기능은 아직 없습니다. 복사해 GitHub에 올리면 CI가 판정합니다.'),
+    ...(c.drafted > c.verified ? [h('p', { className: 'note danger' }, `수정한 ${c.drafted}판 중 ${c.drafted - c.verified}판은 지금 내용으로 검증을 통과하지 않았습니다.`)] : []),
     ...(c.outdated ? [h('p', { className: 'note danger' }, '이 초안을 만든 뒤 원본이 바뀌었습니다. 확인 후 초안을 버리거나 이어서 고치세요.')] : []),
     h(
       'div',
