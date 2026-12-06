@@ -66,6 +66,8 @@ export const es: Messages = {
   'gimmick.corn.text': "Cómelo: +1 rebote\nen este tiro.",
   'gimmick.fox.title': "Zorro",
   'gimmick.fox.text': "¡Aléjate del zorro!\nSi lo tocas, el vuelo termina.",
+  'gimmick.snow.title': "Abrigo de nieve",
+  'gimmick.snow.text': "Cruza la nieve para abrigarte.\n¡Te protege una vez del zorro o la paja!",
   'result.stage': "NIVEL {n}",
   'result.hatched': "¡Eclosionó!",
   'result.allHatched': "¡Todos eclosionaron!",

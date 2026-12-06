@@ -17,6 +17,7 @@ export interface RawStage {
   portals?: { a: [number, number]; b: [number, number] }[];
   corns?: [number, number][];
   foxes?: [number, number][];
+  snows?: [number, number][];
 }
 
 /** 곡면 지형: 원형 기둥 { shape: "circle", c: [x, y], r } / 테두리 { shape: "bump" | "dent", side, from, to, depth } */
@@ -62,6 +63,7 @@ export const parseStage = (r: RawStage): StageDef => {
     portals,
     corns: (r.corns ?? []).map(toVec),
     foxes: (r.foxes ?? []).map(toVec),
+    snows: (r.snows ?? []).map(toVec),
   };
 };
 

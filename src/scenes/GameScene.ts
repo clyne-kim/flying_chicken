@@ -32,7 +32,7 @@ import { passAvailable } from '../purchases';
 import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
-import { createChick, createCorn, createEgg, createFox, createHen, createPortal, drawBlock, drawCurve, drawEggCrack, type HenFigure } from '../ui/figures';
+import { createChick, createCorn, createEgg, createFox, createHen, createPortal, createSnowCoat, createSnowPile, createSnowman, drawBlock, drawCurve, drawEggCrack, type HenFigure } from '../ui/figures';
 import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
 import { createFarmIntro } from '../ui/farm';
 import { createPassCard } from '../ui/passCard';
@@ -105,6 +105,12 @@ export class GameScene extends Phaser.Scene {
   private fenceLayer!: Phaser.GameObjects.Graphics;
   private gimmickObjects: Phaser.GameObjects.GameObject[] = [];
   private cornObjects: Phaser.GameObjects.Container[] = [];
+  private foxObjects: Phaser.GameObjects.Container[] = [];
+  private snowObjects: Phaser.GameObjects.Container[] = [];
+  /** 이번 비행에서 여우 자리에 세운 눈사람 */
+  private snowmanObjects: Phaser.GameObjects.Container[] = [];
+  /** 엄마닭이 입은 눈옷 (입었을 때만 보인다) */
+  private snowCoat: Phaser.GameObjects.Graphics[] = [];
   private previewGfx!: Phaser.GameObjects.Graphics;
   private bounceLabels: Phaser.GameObjects.Text[] = [];
   private hen!: Phaser.GameObjects.Container;
@@ -149,6 +155,7 @@ export class GameScene extends Phaser.Scene {
     this.bounceLabels = [];
     this.gimmickObjects = [];
     this.cornObjects = [];
+    this.snowmanObjects = [];
     this.chip = null;
     this.emptyCard = null;
     this.emptyTimer = null;
@@ -188,6 +195,10 @@ export class GameScene extends Phaser.Scene {
     const hen = createHen(this);
     this.hen = hen.root.setDepth(4);
     this.henFigure = hen;
+    const coat = createSnowCoat(this);
+    hen.root.addAt(coat.back, 0);
+    hen.root.add(coat.front);
+    this.snowCoat = [coat.back, coat.front];
     this.createHud();
     this.placeEdges(v);
     beginStage(this.stage.id, layoutKey(this.stage), this.basePreview(), isCleared(store.progress, this.stage.id));
@@ -269,6 +280,15 @@ export class GameScene extends Phaser.Scene {
     }
     // 옥수수는 발사마다 다시 나타난다
     this.cornObjects.forEach((o) => o.setVisible(true).setScale(1));
+    // 눈옷 · 눈더미 · 눈사람도 발사마다 처음으로 돌아간다
+    this.wearSnow(false);
+    this.snowObjects.forEach((o) => o.setVisible(true).setScale(1));
+    this.foxObjects.forEach((o) => o.setVisible(true));
+    this.snowmanObjects.forEach((o) => {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    });
+    this.snowmanObjects = [];
     this.updateHud(this.bounceLimit());
     this.updateEmptyCard();
   }
@@ -280,6 +300,8 @@ export class GameScene extends Phaser.Scene {
     this.gimmickObjects.forEach((o) => o.destroy());
     this.gimmickObjects = [];
     this.cornObjects = [];
+    this.foxObjects = [];
+    this.snowObjects = [];
 
     const area = areaOf(this.stage.id);
     g.fillStyle(areaTint(area, t).playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
@@ -300,7 +322,20 @@ export class GameScene extends Phaser.Scene {
       this.cornObjects.push(corn);
       this.gimmickObjects.push(corn);
     });
-    this.stage.foxes.forEach((f) => this.gimmickObjects.push(createFox(this, f.x, f.y)));
+    this.stage.foxes.forEach((f) => {
+      const fox = createFox(this, f.x, f.y);
+      this.foxObjects.push(fox);
+      this.gimmickObjects.push(fox);
+    });
+    this.stage.snows.forEach((s) => {
+      const pile = createSnowPile(this, s.x, s.y);
+      this.snowObjects.push(pile);
+      this.gimmickObjects.push(pile);
+    });
+  }
+
+  private wearSnow(on: boolean): void {
+    this.snowCoat.forEach((g) => g.setVisible(on));
   }
 
   private drawFences(): void {
@@ -763,6 +798,12 @@ export class GameScene extends Phaser.Scene {
       store.markFarmSeen(farm);
       this.introLayer?.destroy();
       this.introLayer = null;
+      const g = this.stage.newGimmick;
+      // 농장 첫 판이 새 기믹 소개 판이면 전환 연출에 이어 기믹을 소개한다
+      if (g && !store.progress.seenIntros.includes(g)) {
+        this.showIntro(g);
+        return;
+      }
       this.phase = 'ready';
       this.updateEmptyCard();
       this.showGoal();
@@ -790,6 +831,10 @@ export class GameScene extends Phaser.Scene {
       parts.push(createPortal(this, ax - 90, ay), createPortal(this, ax + 90, ay));
     } else if (g === 'corn') {
       parts.push(createCorn(this, ax - 10, ay).setScale(1.6));
+    } else if (g === 'snow') {
+      parts.push(createSnowPile(this, ax - 110, ay + 8).setScale(1.2));
+      parts.push(label(this, ax, ay + 8, '→', { size: 46 }));
+      parts.push(createSnowman(this, ax + 110, ay + 8).setScale(1.2));
     } else {
       parts.push(createFox(this, ax, ay + 10).setScale(1.4));
     }
@@ -1126,6 +1171,29 @@ export class GameScene extends Phaser.Scene {
         if (f) this.updateHud(f.bounceLimit - f.bounces, f.bounceLimit);
         break;
       }
+      case 'snow': {
+        const pile = this.snowObjects[ev.index];
+        if (pile) this.tweens.add({ targets: pile, scale: 0.2, duration: 120, onComplete: () => pile.setVisible(false) });
+        this.wearSnow(true);
+        audio.play('snow');
+        break;
+      }
+      case 'snowman': {
+        const fox = this.stage.foxes[ev.index]!;
+        this.foxObjects[ev.index]?.setVisible(false);
+        const man = createSnowman(this, fox.x, fox.y).setScale(0.4);
+        this.snowmanObjects.push(man);
+        this.tweens.add({ targets: man, scale: 1, duration: 260, ease: 'Back.Out' });
+        this.wearSnow(false);
+        audio.play('snowman');
+        audio.vibrate(25);
+        break;
+      }
+      case 'shield':
+        this.wearSnow(false);
+        audio.play('snowman');
+        audio.vibrate(25);
+        break;
       case 'portal':
         this.tweens.add({ targets: this.hen, scale: 0.6, duration: 70, yoyo: true });
         audio.play('portal');

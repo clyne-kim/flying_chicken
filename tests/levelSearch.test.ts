@@ -83,6 +83,7 @@ const wellSpaced = (r: RawStage, stage: StageDef): boolean => {
     ]),
     ...(r.corns ?? []).map((p) => ({ p, r: 30 })),
     ...(r.foxes ?? []).map((p) => ({ p, r: 50 })),
+    ...(r.snows ?? []).map((p) => ({ p, r: 40 })),
   ];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i]!;

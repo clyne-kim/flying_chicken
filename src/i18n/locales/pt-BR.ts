@@ -66,6 +66,8 @@ export const ptBR: Messages = {
   'gimmick.corn.text': "Coma para ganhar +1 quicada\nneste tiro.",
   'gimmick.fox.title': "Raposa",
   'gimmick.fox.text': "Fique longe da raposa!\nEncostou, o voo acaba.",
+  'gimmick.snow.title': "Casaco de neve",
+  'gimmick.snow.text': "Passe pela neve para vestir o casaco.\nEle protege uma vez da raposa ou palha!",
   'result.stage': "FASE {n}",
   'result.hatched': "Chocou!",
   'result.allHatched': "Todos chocaram!",

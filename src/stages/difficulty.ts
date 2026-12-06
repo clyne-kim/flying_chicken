@@ -52,6 +52,7 @@ const GIMMICK_NAMES: Record<GimmickId, string> = {
   portal: '포탈',
   corn: '옥수수',
   fox: '여우',
+  snow: '눈더미',
 };
 
 const gimmickNames = (s: StageDef): string => {

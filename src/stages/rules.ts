@@ -17,6 +17,7 @@ export const GIMMICK_INTROS: readonly (readonly [number, GimmickId])[] = [
   [13, 'portal'],
   [16, 'corn'],
   [19, 'fox'],
+  [31, 'snow'],
 ];
 
 /** 31스테이지부터의 각도 폭 하한 (GDD 5.3 규칙 8). 0.1° 간격 칸 수 */
@@ -29,6 +30,7 @@ export const gimmicksOf = (s: StageDef): Set<GimmickId> => {
   if (s.portals.length) set.add('portal');
   if (s.corns.length) set.add('corn');
   if (s.foxes.length) set.add('fox');
+  if (s.snows.length) set.add('snow');
   return set;
 };
 
@@ -69,7 +71,7 @@ const distanceToSegment = (p: Vec2, a: Vec2, b: Vec2): number => {
 
 /** 곡면 지형은 발사 위치 · 알 · 기믹과 떨어져 있다 (GDD 4.2.4) */
 export const curveSpacingProblems = (s: StageDef): string[] => {
-  const things = [s.launch, s.egg, ...s.portals.flatMap((p) => [p.a, p.b]), ...s.corns, ...s.foxes];
+  const things = [s.launch, s.egg, ...s.portals.flatMap((p) => [p.a, p.b]), ...s.corns, ...s.foxes, ...s.snows];
   const tooClose = s.curves.some((cv) =>
     things.some(
       (p) =>
@@ -107,11 +109,12 @@ export const analysisProblems = (s: StageDef, a: StageAnalysis): string[] => {
     if (a.clearAngles < WIDTH_FLOOR.clearOverStar3 * a.star3Angles) out.push(`클리어 폭이 ★3 폭의 ${WIDTH_FLOOR.clearOverStar3}배 미만`);
     if (a.star3Angles < WIDTH_FLOOR.star3) out.push('★3 각도 폭이 하한보다 좁음');
   }
-  // 튜토리얼(1~3) 외에는 직선으로 바로 맞힐 수 없음
-  if (s.id > 3 && a.directHit) out.push('직선으로 바로 맞힐 수 있음');
+  // 튜토리얼(1~3)과 눈옷 소개 판(눈더미를 지나 곧장 가는 모습을 보여준다) 외에는 직선으로 바로 맞힐 수 없음
+  if (s.id > 3 && s.newGimmick !== 'snow' && a.directHit) out.push('직선으로 바로 맞힐 수 있음');
   if (s.requiresCorn && a.star3AnglesWithoutCorn !== 0) out.push('옥수수 없이도 ★3이 됨');
   if (s.newGimmick === 'trampoline' && !(a.minBouncesTrampolineAsWall !== null && a.minBouncesTrampolineAsWall > s.designMinBounces)) {
     out.push('트램펄린 없이도 ★3이 됨');
   }
+  if (s.newGimmick === 'snow' && a.clearAnglesWithoutSnow !== 0) out.push('눈더미 없이도 클리어됨');
   return out;
 };

@@ -66,6 +66,8 @@ export const ko: Messages = {
   'gimmick.corn.text': "먹으면 이번 발사에서\n튕김 +1!",
   'gimmick.fox.title': "여우",
   'gimmick.fox.text': "여우를 조심하세요!\n닿으면 비행이 끝나요.",
+  'gimmick.snow.title': "눈옷",
+  'gimmick.snow.text': "눈더미를 지나면 눈옷을 입어요.\n여우나 지푸라기를 한 번 막아 줘요!",
   'result.stage': "스테이지 {n}",
   'result.hatched': "부화 성공!",
   'result.allHatched': "모두 부화했어요!",

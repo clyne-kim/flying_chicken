@@ -66,6 +66,8 @@ export const zhHans: Messages = {
   'gimmick.corn.text': "吃掉它，本次发射\n弹跳 +1。",
   'gimmick.fox.title': "狐狸",
   'gimmick.fox.text': "离狐狸远一点！\n碰到就结束飞行。",
+  'gimmick.snow.title': "雪衣",
+  'gimmick.snow.text': "穿过雪堆就能穿上雪衣。\n可以挡住一次狐狸或稻草！",
   'result.stage': "第 {n} 关",
   'result.hatched': "孵化成功！",
   'result.allHatched': "全部孵化！",

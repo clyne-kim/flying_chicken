@@ -5,6 +5,7 @@ import {
   FOX_RADIUS,
   HEN_RADIUS,
   PORTAL_RADIUS,
+  SNOW_RADIUS,
   type SmoothArc,
   type SurfaceKind,
   type World,
@@ -68,6 +69,12 @@ export interface Flight {
   readonly brokenBlocks: readonly number[];
   /** 이번 발사에서 먹은 옥수수 인덱스 */
   readonly cornsTaken: readonly number[];
+  /** 눈옷을 입고 있는지. 여우 · 지푸라기를 한 번 막아 주고 벗겨진다 (GDD 4.2.2) */
+  readonly coated: boolean;
+  /** 이번 발사에서 지나간 눈더미 인덱스 */
+  readonly snowsTaken: readonly number[];
+  /** 이번 발사에서 눈사람이 된 여우 인덱스. 비행이 끝날 때까지 닿아도 아무 일 없다 */
+  readonly snowmen: readonly number[];
 }
 
 export type FlightEvent =
@@ -85,6 +92,11 @@ export type FlightEvent =
   | { readonly kind: 'break'; readonly point: Vec2; readonly block: number }
   | { readonly kind: 'portal'; readonly from: Vec2; readonly to: Vec2 }
   | { readonly kind: 'corn'; readonly point: Vec2; readonly index: number }
+  | { readonly kind: 'snow'; readonly point: Vec2; readonly index: number }
+  /** 눈옷이 여우를 눈사람으로 만들었다 */
+  | { readonly kind: 'snowman'; readonly point: Vec2; readonly index: number }
+  /** 눈옷이 지푸라기를 막았다 (바로 이어서 bounce가 온다) */
+  | { readonly kind: 'shield'; readonly point: Vec2 }
   | { readonly kind: 'cleared'; readonly point: Vec2 }
   | { readonly kind: 'vanished'; readonly point: Vec2; readonly cause: VanishCause };
 
@@ -103,6 +115,9 @@ export const createFlight = (
   status: 'flying',
   brokenBlocks: [],
   cornsTaken: [],
+  coated: false,
+  snowsTaken: [],
+  snowmen: [],
 });
 
 type Contact =
@@ -116,14 +131,15 @@ type Contact =
     }
   | { readonly type: 'portal'; readonly hit: RayHit; readonly exit: Vec2 }
   | { readonly type: 'corn'; readonly hit: RayHit; readonly index: number }
-  | { readonly type: 'fox'; readonly hit: RayHit };
+  | { readonly type: 'fox'; readonly hit: RayHit; readonly index: number }
+  | { readonly type: 'snow'; readonly hit: RayHit; readonly index: number };
 
-/** 같은 거리면 알 > 여우 > 벽 > 포탈 > 옥수수 순서로 처리 (플레이어에게 유리한 쪽 우선) */
-const PRIORITY: Record<Contact['type'], number> = { egg: 0, fox: 1, wall: 2, portal: 3, corn: 4 };
+/** 같은 거리면 알 > 여우 > 벽 > 포탈 > 옥수수 > 눈더미 순서로 처리 (플레이어에게 유리한 쪽 우선) */
+const PRIORITY: Record<Contact['type'], number> = { egg: 0, fox: 1, wall: 2, portal: 3, corn: 4, snow: 5 };
 
 const earliestContact = (
   world: World,
-  flight: Pick<Flight, 'brokenBlocks' | 'cornsTaken'>,
+  flight: Pick<Flight, 'brokenBlocks' | 'cornsTaken' | 'coated' | 'snowsTaken' | 'snowmen'>,
   pos: Vec2,
   dir: Vec2,
   maxDist: number,
@@ -162,9 +178,19 @@ const earliestContact = (
     if (hit) consider({ type: 'corn', hit, index });
   });
 
-  for (const f of stage.foxes) {
+  stage.foxes.forEach((f, index) => {
+    if (flight.snowmen.includes(index)) return;
     const hit = raycastCircle(pos, dir, maxDist, f, HEN_RADIUS + FOX_RADIUS);
-    if (hit) consider({ type: 'fox', hit });
+    if (hit) consider({ type: 'fox', hit, index });
+  });
+
+  // 눈옷을 입은 동안에는 다른 눈더미를 건드리지 않는다 (남겨 두었다가 다시 입을 수 있다)
+  if (!flight.coated) {
+    stage.snows.forEach((s, index) => {
+      if (flight.snowsTaken.includes(index)) return;
+      const hit = raycastCircle(pos, dir, maxDist, s, HEN_RADIUS + SNOW_RADIUS);
+      if (hit) consider({ type: 'snow', hit, index });
+    });
   }
 
   return best;
@@ -204,12 +230,12 @@ export const moveBy = (
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return { flight, events };
 
-  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken } = flight;
+  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen } = flight;
   let status: FlightStatus = 'flying';
   let remaining = distance;
 
   for (let i = 0; i < MAX_HITS_PER_MOVE && remaining > 0; i++) {
-    const contact = earliestContact(world, { brokenBlocks, cornsTaken }, pos, dir, remaining);
+    const contact = earliestContact(world, { brokenBlocks, cornsTaken, coated, snowsTaken, snowmen }, pos, dir, remaining);
 
     if (!contact) {
       pos = add(pos, scale(dir, remaining));
@@ -226,8 +252,24 @@ export const moveBy = (
       break;
     }
 
+    if (contact.type === 'snow') {
+      pos = add(pos, scale(dir, hit.t));
+      coated = true;
+      snowsTaken = [...snowsTaken, contact.index];
+      events.push({ kind: 'snow', point: pos, index: contact.index });
+      if (stopOnEvent) break;
+      continue;
+    }
+
     if (contact.type === 'fox') {
       pos = add(pos, scale(dir, hit.t));
+      if (coated) {
+        coated = false;
+        snowmen = [...snowmen, contact.index];
+        events.push({ kind: 'snowman', point: pos, index: contact.index });
+        if (stopOnEvent) break;
+        continue;
+      }
       status = 'vanished';
       events.push({ kind: 'vanished', point: pos, cause: 'fox' });
       break;
@@ -269,7 +311,7 @@ export const moveBy = (
     const contactCenter = add(pos, scale(dir, hit.t));
     pos = add(contactCenter, scale(hit.normal, SKIN));
 
-    if (contact.kind === 'straw') {
+    if (contact.kind === 'straw' && !coated) {
       status = 'vanished';
       events.push({ kind: 'vanished', point: pos, cause: 'straw' });
       break;
@@ -280,6 +322,12 @@ export const moveBy = (
       status = 'vanished';
       events.push({ kind: 'vanished', point: pos, cause: 'limit' });
       break;
+    }
+
+    // 눈옷이 지푸라기를 막으면 일반 벽처럼 튕긴다 (N을 쓴다)
+    if (contact.kind === 'straw') {
+      coated = false;
+      events.push({ kind: 'shield', point: pos });
     }
 
     dir = bounceDir(dir, hit, contactCenter, contact.smooth);
@@ -294,7 +342,7 @@ export const moveBy = (
   }
 
   return {
-    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken },
+    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen },
     events,
   };
 };
@@ -358,7 +406,7 @@ const MAX_PREVIEW_EVENTS = 48;
  * N을 쓰는 튕김 previewBounces번까지 보여주고 (트램펄린 튕김은 세지 않음), 그 뒤는 짧은 꼬리만 그린다.
  * previewBounces가 Infinity면 알에 닿거나 사라질 때까지 끝까지 그린다 (경로보기 아이템, GDD 4.3.1).
  * 그 전에 알에 닿거나 사라지면 거기서 끝난다.
- * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우)은 모두 반영된다 (GDD 4.2.1-1).
+ * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우, 눈더미)은 모두 반영된다 (GDD 4.2.1-1).
  */
 export const previewPath = (
   world: World,
@@ -392,6 +440,8 @@ export const previewPath = (
           legs.push([ev.to]);
           break;
         case 'corn':
+        case 'snow':
+        case 'snowman':
           leg().push(ev.point);
           break;
         case 'cleared':
@@ -399,6 +449,7 @@ export const previewPath = (
           leg().push(ev.point);
           return { legs, bounces, freeBounces, end: ev.kind, endPoint: ev.point };
         case 'break':
+        case 'shield':
           break;
       }
     }

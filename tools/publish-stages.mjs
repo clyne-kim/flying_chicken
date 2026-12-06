@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { publishedText, revText } from '../src/stages/serialize.mjs';
 
-const SCHEMA = 1;
+const SCHEMA = 2;
 const root = new URL('../', import.meta.url);
 const source = new URL('src/stages/stages.json', root);
 const target = new URL(`public/stages/v${SCHEMA}.json`, root);
