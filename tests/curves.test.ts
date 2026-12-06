@@ -28,6 +28,7 @@ const stageWith = (curves: Curve[], launch = vec(360, 1200)): StageDef => ({
   portals: [],
   corns: [],
   foxes: [],
+  snows: [],
 });
 
 /** 점과 선분 사이 거리 */

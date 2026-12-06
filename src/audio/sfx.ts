@@ -139,6 +139,21 @@ export const SFX = {
     osc(ctx, env(ctx, out, t + 0.08, 0.18, 0.004, 0.18), 'triangle', t + 0.08, 0.18, 1975.5);
   },
 
+  /** 눈옷 입기: '뽀득' */
+  snow: (ctx, out) => {
+    const t = ctx.currentTime;
+    for (const dt of [0, 0.07]) noise(ctx, filter(ctx, env(ctx, out, t + dt, 0.22, 0.005, 0.07), 'bandpass', 1800, 1.5), t + dt, 0.09);
+    osc(ctx, env(ctx, out, t + 0.05, 0.08, 0.004, 0.14), 'sine', t + 0.05, 0.15, 880, 1320);
+  },
+
+  /** 눈옷이 막아 줌: '퍽' 하고 반짝 */
+  snowman: (ctx, out) => {
+    const t = ctx.currentTime;
+    noise(ctx, filter(ctx, env(ctx, out, t, 0.26, 0.004, 0.18), 'lowpass', 900), t, 0.2);
+    osc(ctx, env(ctx, out, t + 0.06, 0.14, 0.004, 0.16), 'triangle', t + 0.06, 0.18, 1046.5);
+    osc(ctx, env(ctx, out, t + 0.15, 0.14, 0.004, 0.24), 'triangle', t + 0.15, 0.26, 1568);
+  },
+
   /** 사라짐 (튕김 한도 · 지푸라기 · 여우): '푸슝' 내려가는 소리 */
   vanish: (ctx, out) => {
     const t = ctx.currentTime;

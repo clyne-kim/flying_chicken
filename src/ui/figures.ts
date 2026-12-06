@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS } from '../config';
 import { nextMirrored } from '../core/heading';
-import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
+import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
 import { palette } from '../theme';
 import { font } from './widgets';
 
@@ -144,6 +144,73 @@ export const createFox = (scene: Phaser.Scene, x: number, y: number): Phaser.Gam
   const eyeR = scene.add.circle(r * 0.38, -r * 0.1, 4, COLORS.ink);
   const nose = scene.add.ellipse(0, r * 0.3, 10, 7, COLORS.ink);
   return scene.add.container(x, y, [ears, head, muzzle, eyeL, eyeR, nose]);
+};
+
+/** 눈 색. 눈 덮인 바탕에서도 보이게 진한 외곽선과 빨간 목도리를 함께 쓴다 */
+const SNOW = 0xffffff;
+const SNOW_SHADE = 0xd9e6f5;
+const SCARF = 0xd93a3a;
+
+/** 울퉁불퉁한 덩어리의 외곽점. 원형 기둥과 헷갈리지 않게 혹을 크게 준다 */
+const lumps = (rx: number, ry: number, bumps: number, depth: number, cy = 0): Phaser.Math.Vector2[] =>
+  Array.from({ length: bumps * 6 }, (_, i) => {
+    const t = (i / (bumps * 6)) * Math.PI * 2;
+    const k = 1 - depth + depth * Math.abs(Math.sin((t * bumps) / 2));
+    return V(Math.cos(t) * rx * k, cy + Math.sin(t) * ry * k);
+  });
+
+const fillLumps = (g: Phaser.GameObjects.Graphics, pts: Phaser.Math.Vector2[], color: number): void => {
+  g.fillStyle(color).fillPoints(pts, true);
+  g.lineStyle(4, COLORS.ink).strokePoints(pts, true);
+};
+
+const drawScarf = (g: Phaser.GameObjects.Graphics, y: number, w: number): void => {
+  for (const [x, top, width, height] of [[w * 0.12, y + 6, 11, 20], [-w / 2, y, w, 11]] as const) {
+    g.fillStyle(SCARF).fillRoundedRect(x, top, width, height, 5);
+    g.lineStyle(3, COLORS.ink).strokeRoundedRect(x, top, width, height, 5);
+  }
+};
+
+/** 눈더미: 바닥이 평평하고 위가 울퉁불퉁한 눈 무더기에 빨간 목도리가 둘려 있다 (구름처럼 보이지 않게) */
+export const createSnowPile = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
+  const r = SNOW_RADIUS;
+  const base = r * 0.75;
+  const dome = Array.from({ length: 31 }, (_, i) => {
+    const t = Math.PI * (1 + i / 30);
+    const k = 0.82 + 0.18 * Math.abs(Math.sin((i / 30) * Math.PI * 4));
+    return V(Math.cos(t) * r * 1.35 * k, base + Math.sin(t) * r * 1.75 * k);
+  });
+  const g = scene.add.graphics();
+  fillLumps(g, [V(-r * 1.35, base), ...dome.slice(1, -1), V(r * 1.35, base)], SNOW);
+  g.fillStyle(SNOW_SHADE).fillEllipse(0, base - 8, r * 1.9, 9);
+  drawScarf(g, -r * 0.2, r * 1.5);
+  return scene.add.container(x, y, [g]);
+};
+
+/** 엄마닭이 입는 눈옷: 몸 둘레의 눈 테두리 + 목도리. back은 몸통 뒤, front는 몸통 앞에 둔다 */
+export const createSnowCoat = (scene: Phaser.Scene): { back: Phaser.GameObjects.Graphics; front: Phaser.GameObjects.Graphics } => {
+  const back = scene.add.graphics();
+  fillLumps(back, lumps(HEN_RADIUS + 18, HEN_RADIUS + 18, 9, 0.16), SNOW_SHADE);
+  const front = scene.add.graphics();
+  drawScarf(front, HEN_RADIUS * 0.45, HEN_RADIUS * 1.7);
+  return { back, front };
+};
+
+/** 눈옷에 맞아 눈사람이 된 여우. 주황 귀를 남겨 여우였음을 알아보게 한다 */
+export const createSnowman = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
+  const r = FOX_RADIUS;
+  const g = scene.add.graphics();
+  for (const side of [-1, 1]) {
+    const pts = [V(side * r * 0.75, -r * 0.65), V(side * r * 0.6, -r * 1.4), V(side * r * 0.12, -r * 0.95)];
+    g.fillStyle(COLORS.fox).fillPoints(pts, true);
+    g.lineStyle(4, COLORS.ink).strokePoints(pts, true);
+  }
+  fillLumps(g, lumps(r * 1.1, r * 0.8, 8, 0.1, r * 0.4), SNOW);
+  fillLumps(g, lumps(r * 0.82, r * 0.72, 7, 0.1, -r * 0.45), SNOW);
+  g.fillStyle(COLORS.ink).fillCircle(-r * 0.28, -r * 0.55, 4).fillCircle(r * 0.28, -r * 0.55, 4);
+  g.fillStyle(COLORS.accent).fillTriangle(-4, -r * 0.4, 4, -r * 0.4, 0, -r * 0.18);
+  drawScarf(g, -r * 0.1, r * 1.2);
+  return scene.add.container(x, y, [g]);
 };
 
 export type WallKind = 'wall' | 'trampoline' | 'straw' | 'fence';
@@ -391,6 +458,10 @@ export const createGimmickIcon = (scene: Phaser.Scene, x: number, y: number, g: 
     case 'corn':
       fig = createCorn(scene, 0, 0, false);
       extent = CORN_RADIUS * 2.4;
+      break;
+    case 'snow':
+      fig = createSnowPile(scene, 0, 0);
+      extent = SNOW_RADIUS * 2.7;
       break;
     case 'portal':
       fig = createPortal(scene, 0, 0);

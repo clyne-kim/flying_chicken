@@ -73,6 +73,8 @@ export const en = {
   'gimmick.corn.text': 'Eat it for +1 bounce\non this shot.',
   'gimmick.fox.title': 'Fox',
   'gimmick.fox.text': 'Keep away from the fox!\nTouching it ends the flight.',
+  'gimmick.snow.title': "Snow Coat",
+  'gimmick.snow.text': "Fly through snow to wear a coat.\nIt blocks a fox or straw once!",
 
   'result.stage': 'STAGE {n}',
   'result.hatched': 'Hatched!',

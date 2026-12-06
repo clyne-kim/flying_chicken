@@ -66,6 +66,8 @@ export const ja: Messages = {
   'gimmick.corn.text': "食べるとこの発射で\nバウンド+1！",
   'gimmick.fox.title': "キツネ",
   'gimmick.fox.text': "キツネに気をつけて！\n触れると飛行終了。",
+  'gimmick.snow.title': "雪の服",
+  'gimmick.snow.text': "雪山を通ると雪の服を着ます。\nキツネやわらを1回ふせぎます！",
   'result.stage': "ステージ {n}",
   'result.hatched': "ふ化した！",
   'result.allHatched': "ぜんぶふ化した！",

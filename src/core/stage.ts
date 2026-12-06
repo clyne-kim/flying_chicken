@@ -13,6 +13,8 @@ export const EGG_RADIUS = 30;
 export const PORTAL_RADIUS = 40;
 export const CORN_RADIUS = 18;
 export const FOX_RADIUS = 36;
+/** 눈더미 반지름. 초보도 쉽게 지나가도록 다른 줍는 기믹보다 넉넉하다 */
+export const SNOW_RADIUS = 32;
 
 /**
  * 벽 종류 (GDD 4.2.2)
@@ -161,7 +163,7 @@ export interface PortalPair {
   readonly b: Vec2;
 }
 
-export type GimmickId = 'trampoline' | 'straw' | 'fence' | 'portal' | 'corn' | 'fox';
+export type GimmickId = 'trampoline' | 'straw' | 'fence' | 'portal' | 'corn' | 'fox' | 'snow';
 
 /** 스테이지 데이터 (GDD 5.5) */
 export interface StageDef {
@@ -182,6 +184,8 @@ export interface StageDef {
   readonly portals: readonly PortalPair[];
   readonly corns: readonly Vec2[];
   readonly foxes: readonly Vec2[];
+  /** 눈더미: 지나가면 눈옷을 입는다 (GDD 4.2.2) */
+  readonly snows: readonly Vec2[];
 }
 
 export type SurfaceKind = 'wall' | BlockType;

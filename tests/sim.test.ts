@@ -28,6 +28,7 @@ const stageWith = (over: Partial<StageDef>): StageDef => ({
   portals: [],
   corns: [],
   foxes: [],
+  snows: [],
   ...over,
 });
 
@@ -213,6 +214,42 @@ describe('gimmicks', () => {
     expect(events[0]).toMatchObject({ kind: 'corn', index: 0 });
     expect(flight.bounceLimit).toBe(2);
     expect(events.filter((e) => e.kind === 'bounce')).toHaveLength(2);
+  });
+
+  describe('snow coat', () => {
+    const run = (patch: Partial<StageDef>, limit = 3) => {
+      const stage = stageWith(patch);
+      return moveBy(createFlight(stage.launch, vec(0, -1), limit), buildWorld(stage), 1500);
+    };
+    const kinds = (events: readonly FlightEvent[]) => events.map((e) => e.kind);
+
+    it('turns the fox into a snowman once and flies on', () => {
+      const { flight, events } = run({ snows: [vec(360, 1050)], foxes: [vec(360, 800)], egg: vec(360, 400) });
+      expect(kinds(events)).toEqual(['snow', 'snowman', 'cleared']);
+      expect(flight).toMatchObject({ coated: false, bounces: 0, snowmen: [0] });
+    });
+
+    it('only blocks one fox', () => {
+      const { events } = run({ snows: [vec(360, 1050)], foxes: [vec(360, 800), vec(360, 500)] });
+      expect(events.at(-1)).toMatchObject({ kind: 'vanished', cause: 'fox' });
+    });
+
+    it('bounces off straw like a wall, using one bounce', () => {
+      const { flight, events } = run({ snows: [vec(360, 1050)], blocks: [{ x: 260, y: 700, w: 200, h: 40, type: 'straw' }] });
+      expect(kinds(events).slice(0, 3)).toEqual(['snow', 'shield', 'bounce']);
+      expect(flight).toMatchObject({ coated: false, bounces: expect.any(Number) });
+      expect(flight.bounces).toBeGreaterThan(0);
+    });
+
+    it('keeps a second pile for later while already coated', () => {
+      const { flight } = run({ snows: [vec(360, 1100), vec(360, 950)] });
+      expect(flight.snowsTaken).toEqual([0]);
+    });
+
+    it('is reflected in the aim preview', () => {
+      const stage = stageWith({ snows: [vec(360, 1050)], foxes: [vec(360, 800)], egg: vec(360, 400) });
+      expect(previewPath(buildWorld(stage), stage.launch, vec(0, -1), 3, 1).end).toBe('cleared');
+    });
   });
 
   it('fox makes the hen vanish', () => {
