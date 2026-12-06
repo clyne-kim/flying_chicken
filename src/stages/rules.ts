@@ -23,6 +23,9 @@ export const GIMMICK_INTROS: readonly (readonly [number, GimmickId])[] = [
 /** 31스테이지부터의 각도 폭 하한 (GDD 5.3 규칙 8). 0.1° 간격 칸 수 */
 export const WIDTH_FLOOR = { fromStage: 31, clear: 40, clearOverStar3: 1.5, star3: 8 } as const;
 
+/** 우물(포탈)이 없으면 클리어되지 않아야 하는 스테이지. 나머지 우물 판은 아직 이 규칙을 따르지 않는다 */
+export const PORTAL_REQUIRED: ReadonlySet<number> = new Set([56]);
+
 /** 스테이지에 쓰인 기믹 */
 export const gimmicksOf = (s: StageDef): Set<GimmickId> => {
   const set = new Set<GimmickId>();
@@ -117,6 +120,8 @@ export const analysisProblems = (s: StageDef, a: StageAnalysis): string[] => {
   }
   // 눈더미가 있는 판은 눈옷을 써야 ★3 (GDD 5.3 규칙 10)
   if (s.snows.length > 0 && a.star3AnglesWithoutSnow !== 0) out.push('눈옷 없이도 ★3이 됨');
+  // 우물이 꼭 필요한 판은 우물 없이 클리어되지 않는다 (GDD 5.3 규칙 11)
+  if (PORTAL_REQUIRED.has(s.id) && a.clearAnglesWithoutPortal !== 0) out.push('우물 없이도 클리어됨');
   if (s.newGimmick === 'snow' && a.clearAnglesWithoutSnow !== 0) out.push('눈더미 없이도 클리어됨');
   return out;
 };
