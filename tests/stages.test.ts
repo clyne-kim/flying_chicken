@@ -14,6 +14,13 @@ import {
   numberingProblems,
 } from '../src/stages/rules';
 
+/**
+ * 수정한 판만 먼저 검증하려면 STAGE_ONLY=56,57 처럼 번호를 준다 (로컬 전용, 기본 · CI는 전부).
+ * 전체 60판 검증은 100초가 넘게 걸리고, 판 하나는 길어야 몇 초다.
+ */
+const only = process.env.STAGE_ONLY?.split(',').map((n) => Number(n.trim()));
+const picked = (list: readonly (typeof STAGES)[number][]) => (only ? list.filter((s) => only.includes(s.id)) : list);
+
 /** 모든 스테이지에 규칙을 적용해, 어긴 것을 스테이지 번호와 함께 모은다 */
 const all = (rule: (s: (typeof STAGES)[number]) => string[]): string[] => STAGES.flatMap((s) => rule(s).map((p) => `stage ${s.id}: ${p}`));
 
@@ -40,7 +47,7 @@ describe('stage data', () => {
 });
 
 describe('fence stages need the fence broken for ★3 (GDD 5.3 rule 5)', () => {
-  for (const stage of STAGES.filter(hasFence)) {
+  for (const stage of picked(STAGES.filter(hasFence))) {
     const run = FENCE_REWORK_PENDING.has(stage.id) ? it.fails : it;
     run(`stage ${stage.id}`, () => {
       expect(needsFenceBreak(stage)).toBe(true);
@@ -49,7 +56,7 @@ describe('fence stages need the fence broken for ★3 (GDD 5.3 rule 5)', () => {
 });
 
 describe('auto validation (GDD 5.3, 5.5)', () => {
-  for (const stage of STAGES) {
+  for (const stage of picked(STAGES)) {
     it(`stage ${stage.id}`, () => {
       expect(analysisProblems(stage, analyzeStage(stage, ANALYSIS_STEP_DEG))).toEqual([]);
     }, 60_000);
