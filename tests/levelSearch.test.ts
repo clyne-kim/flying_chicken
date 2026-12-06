@@ -1,6 +1,6 @@
 import { it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { analyzeStage } from '../src/core/solver';
+import { CORE_ONLY, analyzeStage } from '../src/core/solver';
 import { curveOutline, curveSegments, type StageDef } from '../src/core/stage';
 import { parseStage, type RawStage } from '../src/stages/loadStages';
 
@@ -117,6 +117,11 @@ it.skipIf(!input)(
     const templates = JSON.parse(readFileSync(input!, 'utf8')) as Template[];
     const out = templates.map((t) => {
       const found: { raw: RawStage; star3: number; clear: number }[] = [];
+      /** 탈락 사유별 개수. 후보가 0개일 때 어느 조건에서 걸리는지 바로 보려는 것 (결과 JSON의 rejects) */
+      const rejects: Record<string, number> = {};
+      const reject = (why: string) => {
+        rejects[why] = (rejects[why] ?? 0) + 1;
+      };
       for (let k = 0; k < (t.tries ?? 300); k++) {
         const raw = JSON.parse(JSON.stringify(t.base)) as Record<string, unknown>;
         for (const [path, range] of Object.entries(t.vary)) {
@@ -136,25 +141,58 @@ it.skipIf(!input)(
         try {
           stage = parseStage(r);
         } catch {
+          reject('1 배치 오류(parse)');
           continue;
         }
-        if (!wellSpaced(r, stage)) continue;
-        const a = analyzeStage(stage, 0.25);
-        if (a.minBounces !== t.B || a.directHit || a.star3Angles === 0) continue;
-        if (a.clearAngles <= a.star3Angles) continue;
+        if (!wellSpaced(r, stage)) {
+          reject('2 물체 간격(wellSpaced)');
+          continue;
+        }
+        // 1단계: 핵심 스캔(free · real) 둘만 돌려 싸게 거른다. 우물 · 옥수수 · 울타리 스캔은 1단계를 통과한 후보에만 돌린다.
+        const a = analyzeStage(stage, 0.25, CORE_ONLY);
+        if (a.minBounces !== t.B) {
+          reject('3 최소 튕김이 B와 다름');
+          continue;
+        }
+        if (a.directHit) {
+          reject('4 직선으로 바로 맞힘');
+          continue;
+        }
+        if (a.star3Angles === 0 || a.clearAngles <= a.star3Angles) {
+          reject('5 ★3 없음 또는 클리어 폭이 ★3 폭 이하');
+          continue;
+        }
         // 난이도 폭 하한 (GDD 5.3 규칙 8, 엄격한 규칙이 아닌 안전선): 클리어 약 4° 이상 · ★3 폭의 1.5배 이상, ★3 약 0.75° 이상
-        if (a.clearAngles < (t.minClear ?? MIN_CLEAR_SAMPLES) || a.clearAngles < 1.5 * a.star3Angles || a.star3Angles < (t.minStar3 ?? MIN_STAR3_SAMPLES)) continue;
-        if (t.portalRequired && (a.clearAnglesWithoutPortal !== 0 || a.star3AnglesWithoutPortal !== 0)) continue;
-        if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
+        if (a.clearAngles < (t.minClear ?? MIN_CLEAR_SAMPLES) || a.clearAngles < 1.5 * a.star3Angles || a.star3Angles < (t.minStar3 ?? MIN_STAR3_SAMPLES)) {
+          reject('6 각도 폭 하한 미달');
+          continue;
+        }
+        // 2단계: 1단계를 통과한 후보만 필요한 추가 스캔을 돌린다.
+        const checkFence = !t.skipFenceRule && stage.blocks.some((b) => b.type === 'fence');
+        const x =
+          t.portalRequired || t.requiresCorn || checkFence
+            ? analyzeStage(stage, 0.25, { ...CORE_ONLY, portal: !!t.portalRequired, corn: !!t.requiresCorn, fenceAsWall: checkFence })
+            : a;
+        if (t.portalRequired && (x.clearAnglesWithoutPortal !== 0 || x.star3AnglesWithoutPortal !== 0)) {
+          reject('7 우물 없이도 클리어됨');
+          continue;
+        }
+        if (t.requiresCorn && x.star3AnglesWithoutCorn !== 0) {
+          reject('8 옥수수 없이도 ★3');
+          continue;
+        }
         // 울타리 스테이지: 울타리를 부숴야만 ★3 (GDD 5.3 규칙 5)
-        if (!t.skipFenceRule && a.minBouncesFenceAsWall !== null && a.minBouncesFenceAsWall <= t.B) continue;
+        if (checkFence && x.minBouncesFenceAsWall !== null && x.minBouncesFenceAsWall <= t.B) {
+          reject('9 울타리를 안 부숴도 ★3 (규칙 5)');
+          continue;
+        }
         found.push({ raw: r, star3: a.star3Angles, clear: a.clearAngles });
       }
       found.sort((x, y) => Math.abs(x.star3 - t.want) - Math.abs(y.star3 - t.want));
       const top = found
         .slice(0, 3)
         .map((f) => ({ raw: { ...f.raw, newGimmick: t.newGimmick ?? null, note: t.note } as RawStage, star3: f.star3, clear: f.clear }));
-      return { id: t.id, candidates: found.length, top };
+      return { id: t.id, candidates: found.length, rejects: Object.fromEntries(Object.entries(rejects).sort()), top };
     });
     writeFileSync(input!.replace(/\.json$/, '.out.json'), JSON.stringify(out, null, 1));
   },
