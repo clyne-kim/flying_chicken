@@ -118,4 +118,9 @@ export const ja: Messages = {
   'settings.vibration': "振動",
   'settings.on': "オン",
   'settings.off': "オフ",
+  'update.title': "新しいバージョンがあります！",
+  'update.text': "アップデートして\n新しい内容を楽しもう。",
+  'update.go': "アップデート",
+  'update.later': "あとで",
+  'update.allClear': "新バージョン · 更新",
 };

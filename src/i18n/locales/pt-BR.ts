@@ -118,4 +118,9 @@ export const ptBR: Messages = {
   'settings.vibration': "Vibração",
   'settings.on': "Sim",
   'settings.off': "Não",
+  'update.title': "Há uma nova versão!",
+  'update.text': "Atualize para curtir\nas novidades.",
+  'update.go': "Atualizar",
+  'update.later': "Depois",
+  'update.allClear': "Nova versão · Atualizar",
 };

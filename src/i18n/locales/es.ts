@@ -118,4 +118,9 @@ export const es: Messages = {
   'settings.vibration': "Vibración",
   'settings.on': "Sí",
   'settings.off': "No",
+  'update.title': "¡Hay una nueva versión!",
+  'update.text': "Actualiza para disfrutar\ndel contenido nuevo.",
+  'update.go': "Actualizar",
+  'update.later': "Más tarde",
+  'update.allClear': "Nueva versión · Actualizar",
 };

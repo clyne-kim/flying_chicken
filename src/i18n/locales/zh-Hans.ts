@@ -118,4 +118,9 @@ export const zhHans: Messages = {
   'settings.vibration': "振动",
   'settings.on': "开",
   'settings.off': "关",
+  'update.title': "有新版本啦！",
+  'update.text': "更新后即可体验\n新的内容。",
+  'update.go': "更新",
+  'update.later': "以后再说",
+  'update.allClear': "新版本 · 更新",
 };
