@@ -7,7 +7,7 @@ import { markLightNudgeDone, needsLightNudge, palette, setThemePref, type ThemeN
 import { createEgg, createHen } from '../ui/figures';
 import { createThemeNudge } from '../ui/themeNudge';
 import { createUpdateCard } from '../ui/updateCard';
-import { dismissUpdate, onUpdateFound, openStore, updateToPrompt } from '../update';
+import { availableUpdate, dismissUpdate, onUpdateFound, openStore, updateToPrompt } from '../update';
 import { redrawOnResize } from '../ui/viewport';
 import { button, icons, label } from '../ui/widgets';
 
@@ -16,6 +16,7 @@ export class TitleScene extends Phaser.Scene {
   /** 라이트모드 권유 팝업이 떠 있음. init에서 지우지 않아 장면이 다시 만들어져도 남는다 */
   private nudging = false;
   private updateCard: Phaser.GameObjects.Container | null = null;
+  private updateButton: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super('Title');
@@ -85,9 +86,20 @@ export class TitleScene extends Phaser.Scene {
 
     // 새 버전 안내. 확인이 늦게 끝나면 그때 띄운다
     this.updateCard = null;
-    this.showUpdate();
-    const off = onUpdateFound(() => this.showUpdate());
+    this.updateButton = null;
+    const offer = () => {
+      this.showUpdateButton();
+      this.showUpdate();
+    };
+    offer();
+    const off = onUpdateFound(offer);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+  }
+
+  /** 새 버전이 있는 동안 타이틀에 남는 버튼. 팝업을 닫았어도 언제든 업데이트할 수 있다 */
+  private showUpdateButton(): void {
+    if (this.updateButton || !availableUpdate()) return;
+    this.updateButton = button(this, { x: GAME_WIDTH / 2, y: GAME_HEIGHT - 150, w: 420, h: 92, text: t('update.allClear'), textWidth: 380, size: 28, onTap: openStore }).root;
   }
 
   private showUpdate(): void {
