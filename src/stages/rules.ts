@@ -115,6 +115,8 @@ export const analysisProblems = (s: StageDef, a: StageAnalysis): string[] => {
   if (s.newGimmick === 'trampoline' && !(a.minBouncesTrampolineAsWall !== null && a.minBouncesTrampolineAsWall > s.designMinBounces)) {
     out.push('트램펄린 없이도 ★3이 됨');
   }
+  // 눈더미가 있는 판은 눈옷을 써야 ★3 (GDD 5.3 규칙 10)
+  if (s.snows.length > 0 && a.star3AnglesWithoutSnow !== 0) out.push('눈옷 없이도 ★3이 됨');
   if (s.newGimmick === 'snow' && a.clearAnglesWithoutSnow !== 0) out.push('눈더미 없이도 클리어됨');
   return out;
 };
