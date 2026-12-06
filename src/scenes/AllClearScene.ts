@@ -11,6 +11,7 @@ import { launchConfetti } from '../ui/confetti';
 import { createChick, createEgg, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, drawStar, label } from '../ui/widgets';
+import { availableUpdate, onUpdateFound, openStore } from '../update';
 
 export interface AllClearData {
   /** 연출을 이미 보여줬는지. 창 크기 · 테마가 바뀌어 다시 그릴 때는 반복하지 않는다 */
@@ -110,6 +111,18 @@ export class AllClearScene extends Phaser.Scene {
       notice.setAlpha(0);
       this.tweens.add({ targets: notice, alpha: 1, duration: 400, delay: 1300 });
     }
+
+    // 새 버전이 있으면 안내 카드 자리에 업데이트 버튼 (docs/plans/update-link.md)
+    const offerUpdate = () => {
+      if (!availableUpdate()) return;
+      this.tweens.killTweensOf(notice);
+      notice.setVisible(false);
+      button(this, { x: cx, y: 1105, w: 600, h: 116, text: tr('update.allClear'), textWidth: 540, size: 32, onTap: openStore }).root.setDepth(3);
+      off();
+    };
+    const off = onUpdateFound(offerUpdate);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+    offerUpdate();
 
     // 버튼 (연출을 기다리지 않고 바로 누를 수 있다)
     const stages = () => this.scene.start('StageSelect', { focusId: total });

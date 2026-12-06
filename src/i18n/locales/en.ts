@@ -127,6 +127,11 @@ export const en = {
   'settings.vibration': 'Vibration',
   'settings.on': 'On',
   'settings.off': 'Off',
+  'update.title': "A new version is out!",
+  'update.text': "Update to get new stages\nand improvements.",
+  'update.go': "Update",
+  'update.later': "Later",
+  'update.allClear': "New version · Update",
 } as const;
 
 export type MessageKey = keyof typeof en;

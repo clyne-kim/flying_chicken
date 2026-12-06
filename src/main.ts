@@ -19,6 +19,7 @@ import { locale, readLangPref, resolveLocale } from './i18n';
 import { loadFontsFor } from './i18n/fonts';
 import { initTheme, palette } from './theme';
 import { refreshStages } from './stages/catalog';
+import { checkForUpdate } from './update';
 
 // 언어를 정하고 (GDD 9.3) 그 언어의 글꼴을 기다린 뒤 시작한다. 늦으면 대체 글꼴로 바로 시작
 resolveLocale();
@@ -27,6 +28,8 @@ audio.installUnlock();
 initAnalytics(() => USES_GOLDEN_FEED && !store.canLaunch(), { max_stage: maxCleared(store.progress), ad_free: flag(store.adFree) });
 // 원격 스테이지 받기 (docs/plans/stage-loader.md). 기다리지 않는다: 받은 것은 다음 실행부터 쓴다
 void refreshStages();
+// 새 버전 확인 (docs/plans/update-link.md). 기다리지 않는다
+void checkForUpdate();
 // 구매 상태 확인 (GDD 9.7). 기다리지 않는다: 확인 전에는 저장해 둔 값을 쓴다
 void initPurchases();
 

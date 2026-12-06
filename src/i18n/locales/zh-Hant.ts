@@ -118,4 +118,9 @@ export const zhHant: Messages = {
   'settings.vibration': "震動",
   'settings.on': "開",
   'settings.off': "關",
+  'update.title': "有新版本囉！",
+  'update.text': "更新後即可體驗\n新的內容。",
+  'update.go': "更新",
+  'update.later': "稍後再說",
+  'update.allClear': "新版本 · 更新",
 };

@@ -6,6 +6,8 @@ import { onBack } from '../native';
 import { markLightNudgeDone, needsLightNudge, palette, setThemePref, type ThemeName } from '../theme';
 import { createEgg, createHen } from '../ui/figures';
 import { createThemeNudge } from '../ui/themeNudge';
+import { createUpdateCard } from '../ui/updateCard';
+import { dismissUpdate, onUpdateFound, openStore, updateToPrompt } from '../update';
 import { redrawOnResize } from '../ui/viewport';
 import { button, icons, label } from '../ui/widgets';
 
@@ -13,6 +15,7 @@ import { button, icons, label } from '../ui/widgets';
 export class TitleScene extends Phaser.Scene {
   /** 라이트모드 권유 팝업이 떠 있음. init에서 지우지 않아 장면이 다시 만들어져도 남는다 */
   private nudging = false;
+  private updateCard: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super('Title');
@@ -68,7 +71,7 @@ export class TitleScene extends Phaser.Scene {
     });
 
     this.input.on('pointerup', () => {
-      if (this.nudging) return;
+      if (this.nudging || this.updateCard) return;
       audio.play('ui');
       if (needsLightNudge()) this.showNudge();
       else this.start();
@@ -79,6 +82,29 @@ export class TitleScene extends Phaser.Scene {
       this.nudging = false;
       if (needsLightNudge()) this.showNudge();
     }
+
+    // 새 버전 안내. 확인이 늦게 끝나면 그때 띄운다
+    this.updateCard = null;
+    this.showUpdate();
+    const off = onUpdateFound(() => this.showUpdate());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+  }
+
+  private showUpdate(): void {
+    if (this.nudging || this.updateCard || !updateToPrompt()) return;
+    const back = () => close();
+    const close = () => {
+      dismissUpdate();
+      this.events.off('back', back);
+      // 닫는 탭이 타이틀의 "탭하여 시작"으로 이어지지 않게 다음 프레임에 치운다
+      this.time.delayedCall(0, () => {
+        this.updateCard?.destroy();
+        this.updateCard = null;
+      });
+    };
+    this.updateCard = createUpdateCard(this, openStore, close);
+    // Android 뒤로 가기: 나중에
+    onBack(this, back);
   }
 
   private showNudge(): void {

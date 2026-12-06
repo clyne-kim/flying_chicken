@@ -118,4 +118,9 @@ export const ko: Messages = {
   'settings.vibration': "진동",
   'settings.on': "켬",
   'settings.off': "끔",
+  'update.title': "새 버전이 나왔어요!",
+  'update.text': "업데이트하면 새로운 내용을\n만날 수 있어요.",
+  'update.go': "업데이트",
+  'update.later': "나중에",
+  'update.allClear': "새 버전 · 업데이트",
 };
