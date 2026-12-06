@@ -24,6 +24,10 @@ export interface StageAnalysis {
   readonly clearAnglesWithoutSnow: number;
   /** 눈더미를 모두 없앴을 때 ★3 클리어되는 각도 수 (눈옷을 써야 ★3인지 확인용). 눈더미가 없으면 star3Angles와 같다 */
   readonly star3AnglesWithoutSnow: number;
+  /** 우물(포탈)을 모두 없앴을 때 실제 N으로 클리어되는 각도 수 (우물이 꼭 필요한지 확인용). 우물이 없으면 clearAngles와 같다 */
+  readonly clearAnglesWithoutPortal: number;
+  /** 우물을 모두 없앴을 때 ★3 클리어되는 각도 수. 우물이 없으면 star3Angles와 같다 */
+  readonly star3AnglesWithoutPortal: number;
   /** 트램펄린을 일반 벽으로 셌을 때의 최소 별점 튕김 수 (트램펄린이 ★3에 필요한지 확인용) */
   readonly minBouncesTrampolineAsWall: number | null;
   /** 울타리를 부서지지 않는 일반 벽으로 셌을 때의 최소 별점 튕김 수 (울타리를 부숴야 ★3인지 확인용, GDD 5.3 규칙 5) */
@@ -113,6 +117,10 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => 
   const hasCorn = stage.corns.length > 0;
   const worldNoSnow = buildWorld({ ...stage, snows: [] });
   const hasSnow = stage.snows.length > 0;
+  const worldNoPortal = buildWorld({ ...stage, portals: [] });
+  const hasPortal = stage.portals.length > 0;
+  const clearNoPortal: boolean[] = [];
+  const star3NoPortal: boolean[] = [];
   const clearNoSnow: boolean[] = [];
   const star3NoSnow: boolean[] = [];
   const b3 = stage.designMinBounces;
@@ -138,6 +146,9 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => 
     clearNoSnow.push(realNoSnow !== null);
     star3NoSnow.push(realNoSnow !== null && realNoSnow <= b3);
     star3.push(real !== null && real <= b3);
+    const realNoPortal = hasPortal ? clearScore(fly(worldNoPortal, rad, stage.bounceLimit)) : real;
+    clearNoPortal.push(realNoPortal !== null);
+    star3NoPortal.push(realNoPortal !== null && realNoPortal <= b3);
     const realNoCorn = hasCorn ? clearScore(fly(worldNoCorn, rad, stage.bounceLimit)) : real;
     star3NoCorn.push(realNoCorn !== null && realNoCorn <= b3);
   }
@@ -149,6 +160,8 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05): StageAnalysis => 
     star3Angles: countInRuns(star3, need),
     clearAnglesWithoutSnow: countInRuns(clearNoSnow, need),
     star3AnglesWithoutSnow: countInRuns(star3NoSnow, need),
+    clearAnglesWithoutPortal: countInRuns(clearNoPortal, need),
+    star3AnglesWithoutPortal: countInRuns(star3NoPortal, need),
     star3AnglesWithoutCorn: countInRuns(star3NoCorn, need),
     minBouncesTrampolineAsWall: minBouncesAsWall(stage, 'trampoline', stepDeg),
     minBouncesFenceAsWall: minBouncesAsWall(stage, 'fence', stepDeg),

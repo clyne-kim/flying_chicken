@@ -26,6 +26,8 @@ interface Template {
   /** 이 틀만 하한을 더 높인다 (0.25° 간격 칸 수). 쉬운 판을 찾을 때 */
   /** true면 울타리 규칙(규칙 5)을 확인하지 않는다. 재배치 대기 목록에 남겨 둘 쉬운 판용 */
   skipFenceRule?: boolean;
+  /** true면 우물(포탈)을 없앴을 때 클리어도 ★3도 안 되는 배치만 찾는다 */
+  portalRequired?: boolean;
   minClear?: number;
   minStar3?: number;
   newGimmick?: string | null;
@@ -142,6 +144,7 @@ it.skipIf(!input)(
         if (a.clearAngles <= a.star3Angles) continue;
         // 난이도 폭 하한 (GDD 5.3 규칙 8, 엄격한 규칙이 아닌 안전선): 클리어 약 4° 이상 · ★3 폭의 1.5배 이상, ★3 약 0.75° 이상
         if (a.clearAngles < (t.minClear ?? MIN_CLEAR_SAMPLES) || a.clearAngles < 1.5 * a.star3Angles || a.star3Angles < (t.minStar3 ?? MIN_STAR3_SAMPLES)) continue;
+        if (t.portalRequired && (a.clearAnglesWithoutPortal !== 0 || a.star3AnglesWithoutPortal !== 0)) continue;
         if (t.requiresCorn && a.star3AnglesWithoutCorn !== 0) continue;
         // 울타리 스테이지: 울타리를 부숴야만 ★3 (GDD 5.3 규칙 5)
         if (!t.skipFenceRule && a.minBouncesFenceAsWall !== null && a.minBouncesFenceAsWall <= t.B) continue;
