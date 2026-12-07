@@ -15,6 +15,9 @@ export const COLORS = {
   fence: 0xb07444,
   portal: 0x3fb8af,
   corn: 0xffd23f,
+  cornShade: 0xe0a81e,
+  husk: 0x7cb342,
+  huskLight: 0x9ccc55,
   fox: 0xf26b1d,
   gold: 0xffc531,
 } as const;

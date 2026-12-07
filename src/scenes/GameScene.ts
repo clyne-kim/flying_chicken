@@ -830,7 +830,7 @@ export class GameScene extends Phaser.Scene {
     } else if (g === 'portal') {
       parts.push(createPortal(this, ax - 90, ay), createPortal(this, ax + 90, ay));
     } else if (g === 'corn') {
-      parts.push(createCorn(this, ax - 10, ay).setScale(1.6));
+      parts.push(createCorn(this, ax, ay).setScale(1.6));
     } else if (g === 'snow') {
       parts.push(createSnowPile(this, ax - 110, ay + 8).setScale(1.2));
       parts.push(label(this, ax, ay + 8, '→', { size: 46 }));

@@ -3,7 +3,6 @@ import { COLORS } from '../config';
 import { nextMirrored } from '../core/heading';
 import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
 import { palette } from '../theme';
-import { font } from './widgets';
 
 /**
  * 캐릭터 · 기믹 그림 (플랫 벡터, GDD 8.1~8.3). 인게임과 메뉴 화면이 함께 쓴다.
@@ -116,18 +115,41 @@ export const createPortal = (scene: Phaser.Scene, x: number, y: number): Phaser.
   return scene.add.container(x, y, [stones, swirl]);
 };
 
-export const createCorn = (scene: Phaser.Scene, x: number, y: number, withLabel = true): Phaser.GameObjects.Container => {
-  const kernel = scene.add.ellipse(0, 0, CORN_RADIUS * 1.8, CORN_RADIUS * 2.2, COLORS.corn).setStrokeStyle(4, COLORS.ink);
-  const shine = scene.add.ellipse(-5, -7, 8, 5, 0xfff3b8);
-  const parts: Phaser.GameObjects.GameObject[] = [kernel, shine];
-  if (withLabel) {
-    parts.push(
-      scene.add
-        .text(CORN_RADIUS + 14, 0, '+1', { fontFamily: font(), fontSize: '22px', fontStyle: 'bold', color: palette().css.text })
-        .setOrigin(0.5),
-    );
+/** 위가 뾰족한 속대 윤곽. 가운데(0,0)가 판정 원의 중심이다 */
+const cobOutline = (): Phaser.Math.Vector2[] => {
+  const half = (side: 1 | -1) => [
+    new Phaser.Curves.CubicBezier(V(0, -25), V(side * 9, -25), V(side * 13, -12), V(side * 13, 0)),
+    new Phaser.Curves.CubicBezier(V(side * 13, 0), V(side * 13, 13), V(side * 8, 20), V(0, 20)),
+  ].flatMap((c) => c.getPoints(12));
+  return [...half(1), ...half(-1).reverse()];
+};
+
+/** 껍질 한 장의 윤곽. 밑동에서 벌어져 속대를 감싼다 */
+const huskOutline = (side: 1 | -1): Phaser.Math.Vector2[] =>
+  [
+    new Phaser.Curves.CubicBezier(V(0, 23), V(side * 14, 23), V(side * 21, 9), V(side * 18, -7)),
+    new Phaser.Curves.CubicBezier(V(side * 18, -7), V(side * 9, -2), V(side * 4, 9), V(0, 23)),
+  ].flatMap((c) => c.getPoints(12));
+
+export const createCorn = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
+  const g = scene.add.graphics();
+  const cob = cobOutline();
+  g.fillStyle(COLORS.corn).fillPoints(cob, true);
+
+  // 알갱이 줄
+  g.lineStyle(2, COLORS.cornShade);
+  for (const gx of [-4.5, 4.5]) g.lineBetween(gx, -22, gx, 18);
+  for (const [gy, w] of [[-16, 10], [-8, 12], [0, 13], [8, 11]] as const) {
+    g.strokePoints([V(-w, gy), V(0, gy + 1.5), V(w, gy)], false);
   }
-  return scene.add.container(x, y, parts);
+  g.lineStyle(4, COLORS.ink).strokePoints(cob, true);
+
+  for (const [side, color] of [[-1, COLORS.husk], [1, COLORS.huskLight]] as const) {
+    const husk = huskOutline(side);
+    g.fillStyle(color).fillPoints(husk, true);
+    g.lineStyle(4, COLORS.ink).strokePoints(husk, true);
+  }
+  return scene.add.container(x, y, [g]);
 };
 
 export const createFox = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
@@ -456,8 +478,8 @@ export const createGimmickIcon = (scene: Phaser.Scene, x: number, y: number, g: 
       extent = FOX_RADIUS * 2.6;
       break;
     case 'corn':
-      fig = createCorn(scene, 0, 0, false);
-      extent = CORN_RADIUS * 2.4;
+      fig = createCorn(scene, 0, 0);
+      extent = CORN_RADIUS * 2.9;
       break;
     case 'snow':
       fig = createSnowPile(scene, 0, 0);
