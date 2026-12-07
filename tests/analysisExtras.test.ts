@@ -5,7 +5,8 @@ import { STAGES } from '../src/stages/loadStages';
 const stage = (id: number) => STAGES.find((s) => s.id === id)!;
 const STEP = 1; // 빠르게 확인하려고 거칠게
 
-describe('analyzeStage 선택 분석', () => {
+// 기믹이 많은 판의 분석은 전체 테스트와 같이 돌면 기본 제한 5초를 넘는다
+describe('analyzeStage 선택 분석', { timeout: 60_000 }, () => {
   it('CORE_ONLY는 핵심 필드가 전체 분석과 같고 나머지는 SKIPPED다', () => {
     for (const id of [30, 56, 60]) {
       const full = analyzeStage(stage(id), STEP);
