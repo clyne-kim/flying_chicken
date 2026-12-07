@@ -810,6 +810,15 @@ export class GameScene extends Phaser.Scene {
     }).setDepth(20);
   }
 
+  /** 안내 카드 위쪽의 배지. 글자는 카드 제목보다 작게 두고 색 바탕으로 눈에 띄게 한다 */
+  private introBadge(x: number, y: number, text: string): Phaser.GameObjects.GameObject[] {
+    const tag = label(this, x, y, text, { size: 28, color: CSS.ink, maxWidth: 480 });
+    const w = tag.displayWidth + 56;
+    const bg = this.add.graphics();
+    bg.fillStyle(COLORS.accent).fillRoundedRect(x - w / 2, y - 28, w, 56, 28);
+    return [bg, tag];
+  }
+
   private showIntro(g: GimmickId): void {
     this.phase = 'intro';
     const info = gimmickInfo(g);
@@ -819,7 +828,7 @@ export class GameScene extends Phaser.Scene {
     const card = this.add.graphics();
     drawCard(card, cx, cy, 600, 560);
     parts.push(card);
-    parts.push(label(this, cx, cy - 214, tr('game.newGimmick'), { size: 24, color: palette().css.muted, maxWidth: 540 }));
+    parts.push(...this.introBadge(cx, cy - 214, tr('game.newGimmick')));
     // 기믹 그림
     const art = this.add.graphics();
     const ax = cx;
@@ -875,7 +884,7 @@ export class GameScene extends Phaser.Scene {
     const card = this.add.graphics();
     drawCard(card, cx, cy, 600, this.pathUsable() ? 640 : 560);
     parts.push(card);
-    parts.push(label(this, cx, cy - 214 - up, tr('game.previewDrop.tag'), { size: 24, color: palette().css.muted, maxWidth: 540 }));
+    parts.push(...this.introBadge(cx, cy - 228 - up, tr('game.previewDrop.tag')));
 
     // 그림: 지그재그 점선 + 보이는 튕김 번호 (그 뒤는 흐린 꼬리)
     const art = this.add.graphics();
