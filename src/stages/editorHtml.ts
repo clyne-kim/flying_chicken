@@ -21,6 +21,10 @@ const data = (stages: readonly StageDef[]) =>
 
 const STYLE = `
 *{box-sizing:border-box}
+/* 연타해도 확대되지 않게 (두 손가락 확대 · 스크롤은 그대로) */
+*{touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hold{touch-action:none}
 body{margin:0;background:#fff4e0;color:#3a2a1e;font:15px/1.4 system-ui,-apple-system,sans-serif}
 main{max-width:520px;margin:0 auto;padding:8px 10px calc(24px + env(safe-area-inset-bottom))}
 h1{font-size:19px;margin:4px 0}.sub{color:#7a6352;font-size:12px;margin:0 0 6px}
@@ -262,14 +266,33 @@ $('remove').onclick = removePicked;
 $('stage').onchange = () => open(Number($('stage').value));
 $('prev').onclick = () => open(stage.id - 1);
 $('next').onclick = () => open(Math.min(STAGES.length, stage.id + 1));
-$('left').onclick = () => nudge(-10, 0);
-$('right').onclick = () => nudge(10, 0);
-$('up').onclick = () => nudge(0, -10);
-$('down').onclick = () => nudge(0, 10);
-$('narrow').onclick = () => resize(-10, 0);
-$('wide').onclick = () => resize(10, 0);
-$('short').onclick = () => resize(0, -10);
-$('tall').onclick = () => resize(0, 10);
+/** 누르는 즉시 한 번, 계속 누르고 있으면 반복 */
+const hold = (id, action) => {
+  const button = $(id);
+  let timer = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  const repeat = (wait) => { timer = setTimeout(() => { action(); repeat(80); }, wait); };
+  button.classList.add('hold');
+  button.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    stop();
+    action();
+    repeat(400);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) button.addEventListener(type, stop);
+  window.addEventListener('blur', stop);
+  button.addEventListener('contextmenu', (e) => e.preventDefault());
+  // 키보드로 누른 경우만 (손가락 · 마우스는 위의 pointerdown에서 이미 처리했다)
+  button.onclick = (e) => { if (e.detail === 0) action(); };
+};
+hold('left', () => nudge(-10, 0));
+hold('right', () => nudge(10, 0));
+hold('up', () => nudge(0, -10));
+hold('down', () => nudge(0, 10));
+hold('narrow', () => resize(-10, 0));
+hold('wide', () => resize(10, 0));
+hold('short', () => resize(0, -10));
+hold('tall', () => resize(0, 10));
 $('undo').onclick = undo;
 $('reset').onclick = () => {
   if (!confirm('바꾼 것을 모두 되돌릴까요?')) return;
