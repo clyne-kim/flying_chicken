@@ -41,3 +41,18 @@ export const changeLine = (stage: number, name: string, from: readonly number[],
   }
   return line;
 };
+
+/** 새로 넣은 물체의 줄. state는 [x, y] 또는 블록의 [x, y, w, h], r은 원형 기둥의 반지름 */
+export const addedLine = (stage: number, name: string, state: readonly number[], r?: number): string => {
+  const [x, y, w, h] = state as [number, number, number?, number?];
+  let line = `${stage}번 ${name} 추가 (${x},${y})`;
+  if (w !== undefined && h !== undefined) line += ` 크기 ${w}×${h}`;
+  if (r !== undefined) line += ` 반지름 ${r}`;
+  return line;
+};
+
+/** 없앤 물체의 줄. 원래 좌표(블록은 크기도)를 적는다 */
+export const removedLine = (stage: number, name: string, original: readonly number[]): string => {
+  const [x, y, w, h] = original as [number, number, number?, number?];
+  return `${stage}번 ${name} (${x},${y})${w !== undefined && h !== undefined ? ` 크기 ${w}×${h}` : ''} 삭제`;
+};

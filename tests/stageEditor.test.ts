@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderEditorHtml } from '../src/stages/editorHtml';
-import { changeLine, movedPosition, resizedAxis } from '../src/stages/editorLogic';
+import { addedLine, changeLine, movedPosition, removedLine, resizedAxis } from '../src/stages/editorLogic';
 import { STAGES } from '../src/stages/loadStages';
 import { stageObjects } from '../src/stages/objects';
 import release from '../src/stages/publishedRev.json';
@@ -42,6 +42,14 @@ describe('stage editor', () => {
   it('writes the original and new size of a resized block', () => {
     expect(changeLine(33, '벽1', [320, 520, 370, 40], [320, 520, 350, 60])).toBe('33번 벽1 (320,520) 크기 370×40→350×60 [가로 -20, 세로 +20]');
     expect(changeLine(33, '벽1', [320, 520, 370, 40], [300, 520, 390, 40])).toBe('33번 벽1 (320,520)→(300,520) [왼쪽 20] 크기 370×40→390×40 [가로 +20]');
+  });
+
+  it('writes added and removed objects', () => {
+    expect(addedLine(33, '여우1', [360, 700])).toBe('33번 여우1 추가 (360,700)');
+    expect(addedLine(33, '벽2', [260, 700, 200, 40])).toBe('33번 벽2 추가 (260,700) 크기 200×40');
+    expect(addedLine(33, '기둥1', [360, 700], 50)).toBe('33번 기둥1 추가 (360,700) 반지름 50');
+    expect(removedLine(33, '옥수수1', [570, 870])).toBe('33번 옥수수1 (570,870) 삭제');
+    expect(removedLine(33, '벽1', [320, 520, 370, 40])).toBe('33번 벽1 (320,520) 크기 370×40 삭제');
   });
 
   it('resizes from the left/top, grows the other way at the arena edge and keeps a minimum size', () => {
