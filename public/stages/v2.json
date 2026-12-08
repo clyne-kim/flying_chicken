@@ -1,4 +1,4 @@
-{"schema":2,"rev":14,"stages":[
+{"schema":2,"rev":15,"stages":[
 {"id":1,"bounceLimit":3,"designMinBounces":0,"note":"튜토리얼: 바로 위의 알 (직선 허용)","egg":[360,520]},
 {"id":2,"bounceLimit":3,"designMinBounces":1,"note":"가운데 가로벽 → 옆벽 1번","egg":[360,460],"curves":[{"shape":"circle","c":[420,990],"r":60}],"blocks":[{"x":200,"y":760,"w":320,"h":40}]},
 {"id":3,"bounceLimit":4,"designMinBounces":2,"note":"왼쪽 선반 뒤 구석의 알","egg":[150,330],"blocks":[{"x":30,"y":560,"w":370,"h":40}]},
@@ -58,5 +58,5 @@
 {"id":57,"bounceLimit":5,"designMinBounces":3,"egg":[130,510],"foxes":[[530,900]],"curves":[{"shape":"bump","side":"right","from":990,"to":1230,"depth":70}],"blocks":[{"x":30,"y":820,"w":420,"h":40},{"x":510,"y":560,"w":180,"h":40,"type":"straw"},{"x":280,"y":190,"w":36,"h":350},{"x":654,"y":190,"w":36,"h":290,"type":"trampoline"}],"note":"눈옷 + 여우 + 지푸라기 + 트램펄린 + 볼록 벽","snows":[[350,1070]]},
 {"id":58,"bounceLimit":5,"designMinBounces":3,"egg":[540,690],"foxes":[[420,340]],"curves":[{"shape":"circle","c":[410,960],"r":50}],"blocks":[{"x":220,"y":780,"w":470,"h":40},{"x":30,"y":410,"w":190,"h":36,"type":"straw"}],"note":"눈옷 + 여우 + 지푸라기 + 원형 기둥","snows":[[100,890]]},
 {"id":59,"bounceLimit":5,"designMinBounces":3,"egg":[120,360],"blocks":[{"x":30,"y":790,"w":470,"h":40},{"x":270,"y":460,"w":370,"h":36,"type":"straw"},{"x":654,"y":1020,"w":36,"h":260,"type":"trampoline"}],"note":"눈옷 + 지푸라기 + 트램펄린","snows":[[590,800]]},
-{"id":60,"bounceLimit":4,"designMinBounces":2,"egg":[510,330],"portals":[{"a":[250,1020],"b":[470,760]}],"blocks":[{"x":30,"y":860,"w":660,"h":40},{"x":300,"y":370,"w":40,"h":490,"type":"straw"},{"x":654,"y":970,"w":36,"h":310,"type":"trampoline"},{"x":440,"y":190,"w":220,"h":36,"type":"straw"}],"note":"2농장 피날레: 눈옷 + 지푸라기 + 포탈 + 트램펄린","snows":[[210,1160]]}
+{"id":60,"bounceLimit":3,"designMinBounces":1,"egg":[510,330],"portals":[{"a":[210,1020],"b":[470,760]}],"blocks":[{"x":30,"y":860,"w":660,"h":40},{"x":300,"y":370,"w":40,"h":490,"type":"straw"},{"x":654,"y":970,"w":36,"h":310,"type":"trampoline"},{"x":440,"y":190,"w":220,"h":36,"type":"straw"}],"note":"2농장 피날레: 눈옷 + 지푸라기 + 포탈 + 트램펄린","snows":[[210,1160]]}
 ]}
