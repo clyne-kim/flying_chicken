@@ -82,8 +82,14 @@ export const createChick = (scene: Phaser.Scene, x = 0, y = 0): Phaser.GameObjec
 /** 우물 소용돌이가 한 바퀴 도는 시간 (ms) */
 const WELL_SPIN_MS = 4000;
 
-/** 포탈: 위에서 본 마법 우물. 돌 테두리 바깥 지름은 판정 반지름(PORTAL_RADIUS)보다 조금 크다 */
-export const createPortal = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
+/** 우물 쌍의 물 색. 한 판의 첫 쌍은 청록, 둘째 쌍은 보라 */
+export const portalColor = (pair: number): number => (pair % 2 === 0 ? COLORS.portal : COLORS.portalB);
+
+/**
+ * 포탈: 위에서 본 마법 우물. 돌 테두리 바깥 지름은 판정 반지름(PORTAL_RADIUS)보다 조금 크다.
+ * 짝(pair)마다 색과 물 무늬를 달리한다: 첫 쌍은 도는 소용돌이, 둘째 쌍은 퍼지는 동심원 (색약 배려).
+ */
+export const createPortal = (scene: Phaser.Scene, x: number, y: number, pair = 0): Phaser.GameObjects.Container => {
   const rim = PORTAL_RADIUS + 7;
   const waterR = 29;
   const stones = scene.add.graphics();
@@ -96,8 +102,16 @@ export const createPortal = (scene: Phaser.Scene, x: number, y: number): Phaser.
     if (i % 2 === 0) stones.fillStyle(0xd8d2c7).slice(0, 0, rim - 2, t, t + step, false).fillPath();
     stones.lineStyle(3, COLORS.ink).lineBetween(Math.cos(t) * waterR, Math.sin(t) * waterR, Math.cos(t) * (rim - 1), Math.sin(t) * (rim - 1));
   }
-  stones.fillStyle(COLORS.portal).fillCircle(0, 0, waterR);
+  stones.fillStyle(portalColor(pair)).fillCircle(0, 0, waterR);
   stones.lineStyle(4, COLORS.ink).strokeCircle(0, 0, waterR);
+
+  if (pair % 2 === 1) {
+    const rings = scene.add.graphics();
+    rings.lineStyle(4, 0xffffff).strokeCircle(0, 0, 10).strokeCircle(0, 0, 20);
+    const pulse = scene.tweens.add({ targets: rings, scale: 1.15, duration: WELL_SPIN_MS / 4, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    rings.once(Phaser.GameObjects.Events.DESTROY, () => pulse.remove());
+    return scene.add.container(x, y, [stones, rings]);
+  }
 
   const swirl = scene.add.graphics();
   swirl.lineStyle(4, 0xffffff);
