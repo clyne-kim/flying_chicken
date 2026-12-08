@@ -1,9 +1,9 @@
 import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type StageDef } from '../core/stage';
-import { changeLine, movedPosition, resizedAxis } from './editorLogic';
+import { addedLine, changeLine, movedPosition, removedLine, resizedAxis } from './editorLogic';
 import { stageObjects } from './objects';
 
 /**
- * 휴대폰에서 물체를 옮기거나 블록 크기를 바꾸고 수정 요청 문장을 복사하는 편집기 (배포 웹의 /editor/). 외부 파일 없이 한 장.
+ * 휴대폰에서 물체를 옮기거나 블록 크기를 바꾸거나 추가 · 삭제하고 수정 요청 문장을 복사하는 편집기 (배포 웹의 /editor/). 외부 파일 없이 한 장.
  * 파일은 고치지 않는다. 규칙 검증 · 각도 폭 계산도 하지 않는다 (요청을 받은 쪽이 한다).
  */
 export interface EditorMeta {
@@ -12,11 +12,12 @@ export interface EditorMeta {
 }
 
 const data = (stages: readonly StageDef[]) =>
-  stages.map((s) => ({
-    id: s.id,
-    objects: stageObjects(s),
-    curves: s.curves.flatMap((cv) => (cv.shape === 'circle' ? [] : [curveOutline(cv).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')])),
-  }));
+  stages.map((s) => {
+    // 테두리 곡면의 모양은 그 물체에 붙인다 (삭제하면 같이 사라지게). 순서는 stageObjects의 곡면 순서와 같다
+    const outlines = s.curves.filter((cv) => cv.shape !== 'circle').map((cv) => curveOutline(cv).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
+    let next = 0;
+    return { id: s.id, objects: stageObjects(s).map((o) => (o.fixed ? { ...o, points: outlines[next++] } : o)) };
+  });
 
 const STYLE = `
 *{box-sizing:border-box}
@@ -26,8 +27,9 @@ h1{font-size:19px;margin:4px 0}.sub{color:#7a6352;font-size:12px;margin:0 0 6px}
 .row{display:flex;gap:6px;align-items:center;margin:6px 0}
 button,select{min-height:44px;border-radius:12px;border:1px solid #e6d5b8;background:#fff;color:inherit;font:inherit;padding:0 12px}
 select{flex:1}
-svg{display:block;width:100%;height:auto;max-height:60vh;max-height:60dvh;touch-action:none;-webkit-user-select:none;user-select:none}
+svg{display:block;width:100%;height:auto;max-height:55vh;max-height:55dvh;touch-action:none;-webkit-user-select:none;user-select:none}
 #chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}#chips button{flex:none}
+button:disabled{opacity:.4}
 button[aria-pressed=true]{background:#e8762b;border-color:#e8762b;font-weight:700}
 #pad{position:sticky;bottom:0;background:#fff4e0;padding:6px 0 env(safe-area-inset-bottom);border-top:1px solid #e6d5b8}
 #pad .row button{flex:1;padding:0}
@@ -40,8 +42,16 @@ const SCRIPT = `
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const FILL = {wall:'#8d6e63',trampoline:'#29b6f6',straw:'#fbc02d',fence:'#d7b899',pillar:'#8d6e63',curve:'#8d6e63',portal:'#8e24aa',corn:'#ffd600',fox:'#ef6c00',snow:'#e3f2fd',egg:'#fff',launch:'#43a047'};
+/** 추가할 수 있는 것: [이름, 종류, 가로, 세로, 반지름] */
+const ADDABLE = [['벽','wall',200,40],['트램펄린','trampoline',200,40],['지푸라기','straw',200,40],['울타리','fence',200,40],['옥수수','corn'],['여우','fox'],['눈더미','snow'],['우물','portal'],['기둥','pillar',0,0,50]];
 /** 바꾼 것만: "스테이지:이름" → [x, y] 또는 블록의 [x, y, w, h] */
 const moved = new Map();
+/** 없앤 원래 물체: "스테이지:이름" */
+const removed = new Set();
+/** 새로 넣은 물체: 스테이지 번호 → 목록 */
+const added = new Map();
+/** 이름 번호는 삭제해도 다시 쓰지 않는다 */
+const issued = new Map();
 let stage = STAGES[0];
 let picked = null;
 
@@ -52,36 +62,89 @@ const el = (tag, attrs, parent, text) => {
   parent.appendChild(node);
   return node;
 };
+const keyOf = (o, s = stage) => s.id + ':' + o.name;
+const objectsOf = (s) => s.objects.concat(added.get(s.id) || []);
 const original = (o) => o.w ? [o.x, o.y, o.w, o.h] : [o.x, o.y];
-const stateOf = (o) => moved.get(stage.id + ':' + o.name) || original(o);
+const stateOf = (o, s = stage) => moved.get(keyOf(o, s)) || original(o);
 const set = (o, next) => {
-  const key = stage.id + ':' + o.name;
-  if (next.join() === original(o).join()) moved.delete(key);
-  else moved.set(key, next);
+  if (next.join() === original(o).join()) moved.delete(keyOf(o));
+  else moved.set(keyOf(o), next);
   render();
 };
+const editable = () => picked !== null && !picked.fixed && !removed.has(keyOf(picked));
 const moveTo = (o, x, y) => set(o, [x, y, ...stateOf(o).slice(2)]);
 const resize = (dw, dh) => {
-  if (!picked || !picked.w) return;
+  if (!editable() || !picked.w) return;
   let [x, y, w, h] = stateOf(picked);
   if (dw) [x, w] = resizedAxis(x, w, dw, ARENA.x, ARENA.x + ARENA.w);
   if (dh) [y, h] = resizedAxis(y, h, dh, ARENA.y, ARENA.y + ARENA.h);
   set(picked, [x, y, w, h]);
 };
 const nudge = (dx, dy) => {
-  if (!picked || picked.fixed) return;
+  if (!editable()) return;
   const [x, y, w, h] = stateOf(picked);
   const [nx, ny] = movedPosition(x, y, dx, dy, w || 0, h || 0);
   moveTo(picked, nx, ny);
 };
 
+/** 우물은 짝(A1 · A2)이 함께 움직여야 하는 단위라 삭제 · 되돌리기를 같이 한다 */
+const group = (o) => o.kind === 'portal' ? objectsOf(stage).filter((p) => p.kind === 'portal' && p.name.slice(0, -1) === o.name.slice(0, -1)) : [o];
+const nextNumber = (base, kind) => {
+  const key = stage.id + ':' + base;
+  const used = issued.has(key) ? issued.get(key) : kind === 'portal' ? stage.objects.filter((o) => o.kind === 'portal').length / 2 : stage.objects.filter((o) => o.name.startsWith(base)).length;
+  issued.set(key, used + 1);
+  return used + 1;
+};
+const add = ([base, kind, w, h, r]) => {
+  const list = added.get(stage.id) || [];
+  // 겹쳐 쌓이지 않게 조금씩 비껴 놓는다
+  const shift = (list.length % 8) * 40;
+  const n = nextNumber(base, kind);
+  let made;
+  if (kind === 'portal') {
+    const pair = String.fromCharCode(64 + n);
+    made = [{name: '우물' + pair + '1', kind, x: 200 + shift, y: 780, added: true}, {name: '우물' + pair + '2', kind, x: 520 - shift, y: 780, added: true}];
+  } else {
+    const o = {name: base + n, kind, x: 360 - (w || 0) / 2, y: 700 + shift, added: true};
+    if (w) { o.w = w; o.h = h; }
+    if (r) o.r = r;
+    made = [o];
+  }
+  added.set(stage.id, list.concat(made));
+  picked = made[0];
+  renderChips();
+  render();
+};
+const removePicked = () => {
+  if (!picked || picked.kind === 'egg' || picked.kind === 'launch') return;
+  for (const o of group(picked)) {
+    if (o.added) {
+      added.set(stage.id, added.get(stage.id).filter((x) => x !== o));
+      moved.delete(keyOf(o));
+    } else {
+      removed.add(keyOf(o));
+      moved.delete(keyOf(o));
+    }
+  }
+  if (picked.added) picked = null;
+  renderChips();
+  render();
+};
+const undo = () => {
+  if (!picked) return;
+  if (removed.has(keyOf(picked))) for (const o of group(picked)) removed.delete(keyOf(o));
+  else moved.delete(keyOf(picked));
+  render();
+};
+
 const shape = (svg, o, [x, y, w, h], ghost) => {
   const on = picked === o;
   const g = el('g', ghost ? {opacity: 0.3, 'pointer-events': 'none'} : {'data-name': o.name}, svg);
-  const stroke = on && !ghost ? '#d50000' : '#5d4037';
-  const sw = on && !ghost ? 8 : 3;
+  const stroke = on && !ghost ? '#d50000' : o.added ? '#2e7d32' : '#5d4037';
+  const sw = on && !ghost ? 8 : o.added ? 6 : 3;
   let cx = x, cy = y;
-  if (o.w) {
+  if (o.points) el('polygon', {points: o.points, fill: FILL.curve, stroke: on ? '#d50000' : 'none', 'stroke-width': 8}, g);
+  if (w) {
     el('rect', {x, y, width: w, height: h, rx: 6, fill: FILL[o.kind], stroke, 'stroke-width': sw}, g);
     if (!ghost) el('rect', {x: x - 14, y: y - 14, width: w + 28, height: h + 28, fill: 'transparent'}, g);
     cx = x + w / 2; cy = y + h / 2;
@@ -92,6 +155,36 @@ const shape = (svg, o, [x, y, w, h], ghost) => {
   }
   // 작은 물체는 이름이 덮지 않게 위에 쓴다
   if (!ghost) el('text', {x: cx, y: o.kind === 'corn' ? cy - 28 : cy + 8, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 700, fill: '#212121', stroke: '#fff', 'stroke-width': 5, 'paint-order': 'stroke', 'pointer-events': 'none'}, g, o.name);
+};
+
+const renderChips = () => {
+  const chips = $('chips');
+  chips.textContent = '';
+  for (const o of objectsOf(stage)) {
+    const b = document.createElement('button');
+    b.textContent = o.name;
+    b.dataset.name = o.name;
+    b.onclick = () => { picked = o; render(); };
+    chips.appendChild(b);
+  }
+};
+
+const describe = () => {
+  if (picked === null) return '물체를 눌러 고르세요';
+  if (removed.has(keyOf(picked))) return picked.name + ' 삭제됨 (되돌리기로 복구)';
+  if (picked.fixed) return picked.name + ' (테두리 곡면은 삭제만 가능)';
+  const [x, y, w, h] = stateOf(picked);
+  return picked.name + ' (' + x + ',' + y + ')' + (w ? ' 크기 ' + w + '×' + h : '');
+};
+
+const lines = () => {
+  const out = [];
+  for (const s of STAGES) for (const o of objectsOf(s)) {
+    if (removed.has(keyOf(o, s))) out.push(removedLine(s.id, o.name, original(o)));
+    else if (o.added) out.push(addedLine(s.id, o.name, stateOf(o, s), o.r));
+    else if (moved.has(keyOf(o, s))) out.push(changeLine(s.id, o.name, original(o), moved.get(keyOf(o, s))));
+  }
+  return out;
 };
 
 const render = () => {
@@ -106,20 +199,20 @@ const render = () => {
     el('line', {x1: ARENA.x, y1: y, x2: ARENA.x + ARENA.w, y2: y, stroke: '#d9c9a8', 'stroke-width': 2}, svg);
     el('text', {x: 18, y: y + 8, 'text-anchor': 'end', 'font-size': 22, fill: '#7a6352'}, svg, y);
   }
-  for (const points of stage.curves) el('polygon', {points, fill: FILL.curve}, svg);
-  for (const o of stage.objects) {
-    if (moved.has(stage.id + ':' + o.name)) shape(svg, o, original(o), true);
+  for (const o of objectsOf(stage)) {
+    if (removed.has(keyOf(o))) { shape(svg, o, original(o), true); continue; }
+    if (moved.has(keyOf(o)) && !o.added) shape(svg, o, original(o), true);
     shape(svg, o, stateOf(o), false);
   }
-  for (const b of $('chips').children) b.setAttribute('aria-pressed', String(picked !== null && b.textContent === picked.name));
-  $('info').textContent = picked === null ? '물체를 눌러 고르세요' : picked.fixed ? picked.name + ' (테두리 곡면은 옮길 수 없음)' : picked.name + ' (' + stateOf(picked).slice(0, 2).join(',') + ')' + (picked.w ? ' 크기 ' + stateOf(picked).slice(2).join('×') : '');
-  $('size').hidden = !(picked && picked.w);
-  const lines = [];
-  for (const s of STAGES) for (const o of s.objects) {
-    const to = moved.get(s.id + ':' + o.name);
-    if (to) lines.push(changeLine(s.id, o.name, original(o), to));
+  for (const b of $('chips').children) {
+    b.setAttribute('aria-pressed', String(picked !== null && b.dataset.name === picked.name));
+    b.style.textDecoration = removed.has(stage.id + ':' + b.dataset.name) ? 'line-through' : '';
   }
-  $('out').value = lines.length ? lines.concat('(편집기 기준: rev ' + META.rev + ', ' + META.commit + ')').join('\\n') : '';
+  $('info').textContent = describe();
+  $('size').hidden = !(editable() && picked.w);
+  $('remove').disabled = picked === null || picked.kind === 'egg' || picked.kind === 'launch' || removed.has(keyOf(picked));
+  const out = lines();
+  $('out').value = out.length ? out.concat('(편집기 기준: rev ' + META.rev + ', ' + META.commit + ')').join('\\n') : '';
 };
 
 const open = (id) => {
@@ -127,14 +220,7 @@ const open = (id) => {
   picked = null;
   $('stage').value = String(stage.id);
   history.replaceState(null, '', '#' + stage.id);
-  const chips = $('chips');
-  chips.textContent = '';
-  for (const o of stage.objects) {
-    const b = document.createElement('button');
-    b.textContent = o.name;
-    b.onclick = () => { picked = o; render(); };
-    chips.appendChild(b);
-  }
+  renderChips();
   render();
 };
 
@@ -143,7 +229,7 @@ let drag = null;
 $('board').addEventListener('pointerdown', (e) => {
   const hit = e.target.closest('[data-name]');
   if (!hit) return;
-  picked = stage.objects.find((o) => o.name === hit.getAttribute('data-name'));
+  picked = objectsOf(stage).find((o) => o.name === hit.getAttribute('data-name'));
   const p = toBoard(e);
   const [x, y] = stateOf(picked);
   drag = picked.fixed ? null : {o: picked, x, y, px: p.x, py: p.y};
@@ -153,7 +239,8 @@ $('board').addEventListener('pointerdown', (e) => {
 $('board').addEventListener('pointermove', (e) => {
   if (!drag) return;
   const p = toBoard(e);
-  const [x, y] = movedPosition(drag.x, drag.y, p.x - drag.px, p.y - drag.py, stateOf(drag.o)[2] || 0, stateOf(drag.o)[3] || 0);
+  const [, , w, h] = stateOf(drag.o);
+  const [x, y] = movedPosition(drag.x, drag.y, p.x - drag.px, p.y - drag.py, w || 0, h || 0);
   moveTo(drag.o, x, y);
 });
 for (const type of ['pointerup', 'pointercancel']) $('board').addEventListener(type, () => { drag = null; });
@@ -164,6 +251,14 @@ for (const s of STAGES) {
   o.textContent = s.id + '번 스테이지';
   $('stage').appendChild(o);
 }
+ADDABLE.forEach((a, i) => {
+  const o = document.createElement('option');
+  o.value = String(i);
+  o.textContent = a[0];
+  $('add').appendChild(o);
+});
+$('add').onchange = () => { if ($('add').value !== '') add(ADDABLE[Number($('add').value)]); $('add').value = ''; };
+$('remove').onclick = removePicked;
 $('stage').onchange = () => open(Number($('stage').value));
 $('prev').onclick = () => open(stage.id - 1);
 $('next').onclick = () => open(Math.min(STAGES.length, stage.id + 1));
@@ -175,8 +270,14 @@ $('narrow').onclick = () => resize(-10, 0);
 $('wide').onclick = () => resize(10, 0);
 $('short').onclick = () => resize(0, -10);
 $('tall').onclick = () => resize(0, 10);
-$('undo').onclick = () => { if (picked) set(picked, original(picked)); };
-$('reset').onclick = () => { if (confirm('옮긴 것을 모두 되돌릴까요?')) { moved.clear(); render(); } };
+$('undo').onclick = undo;
+$('reset').onclick = () => {
+  if (!confirm('바꾼 것을 모두 되돌릴까요?')) return;
+  moved.clear(); removed.clear(); added.clear(); issued.clear();
+  picked = null;
+  renderChips();
+  render();
+};
 $('copy').onclick = async () => {
   const out = $('out');
   if (!out.value) return;
@@ -203,7 +304,7 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <body>
 <main>
 <h1>배치 편집기</h1>
-<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 옮긴 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 여기서는 규칙 검증을 하지 않습니다.</p>
+<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 여기서는 규칙 검증을 하지 않습니다.</p>
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
 <div id="pad">
@@ -211,8 +312,9 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <div id="chips"></div>
 <div class="row"><button id="left">← 10</button><button id="up">↑ 10</button><button id="down">↓ 10</button><button id="right">→ 10</button><button id="undo">되돌리기</button></div>
 <div class="row" id="size" hidden><button id="narrow">가로 −10</button><button id="wide">가로 +10</button><button id="short">세로 −10</button><button id="tall">세로 +10</button></div>
+<div class="row"><select id="add" aria-label="추가"><option value="">＋ 추가…</option></select><button id="remove">삭제</button></div>
 </div>
-<textarea id="out" readonly placeholder="물체를 옮기면 수정 요청 문장이 여기에 생깁니다"></textarea>
+<textarea id="out" readonly placeholder="물체를 고치면 수정 요청 문장이 여기에 생깁니다"></textarea>
 <div class="row"><button id="copy">요청 복사</button><button id="reset">전체 되돌리기</button></div>
 </main>
 <script>
@@ -223,6 +325,8 @@ const RADIUS = ${json(radius)};
 const movedPosition = ${movedPosition.toString()};
 const resizedAxis = ${resizedAxis.toString()};
 const changeLine = ${changeLine.toString()};
+const addedLine = ${addedLine.toString()};
+const removedLine = ${removedLine.toString()};
 ${SCRIPT}
 </script>
 </body>
