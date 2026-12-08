@@ -12,10 +12,32 @@ export const movedPosition = (x: number, y: number, dx: number, dy: number, w: n
   return [nx, ny];
 };
 
-/** 프롬프트 한 줄. 원래 좌표를 같이 적어, 받는 쪽이 낡은 배치를 보고 고친 것인지 확인할 수 있게 한다 */
-export const moveLine = (stage: number, name: string, fromX: number, fromY: number, toX: number, toY: number): string => {
-  const parts: string[] = [];
-  if (toX !== fromX) parts.push(`${toX > fromX ? '오른쪽' : '왼쪽'} ${Math.abs(toX - fromX)}`);
-  if (toY !== fromY) parts.push(`${toY > fromY ? '아래' : '위'} ${Math.abs(toY - fromY)}`);
-  return `${stage}번 ${name} (${fromX},${fromY})→(${toX},${toY}) [${parts.join(', ')}]`;
+/**
+ * 블록 한 축의 크기를 d만큼 바꾼다 (왼쪽 · 위 좌표를 고정). 늘려서 벽 밖으로 나가면 반대쪽으로 늘어난다.
+ * start · size는 x · w 또는 y · h, lo · hi는 그 축의 플레이 영역. 최소 크기는 20
+ */
+export const resizedAxis = (start: number, size: number, d: number, lo: number, hi: number): [number, number] => {
+  const next = Math.max(Math.min(20, size), Math.min(hi - lo, size + d));
+  return [d > 0 ? Math.max(lo, Math.min(start, hi - next)) : start, next];
+};
+
+/**
+ * 프롬프트 한 줄. 원래 좌표(크기를 바꿨으면 원래 크기도)를 같이 적어, 받는 쪽이 낡은 배치를 보고 고친 것인지 확인할 수 있게 한다.
+ * from · to는 [x, y] 또는 블록의 [x, y, w, h]
+ */
+export const changeLine = (stage: number, name: string, from: readonly number[], to: readonly number[]): string => {
+  const [fx, fy, fw, fh] = from as [number, number, number?, number?];
+  const [tx, ty, tw, th] = to as [number, number, number?, number?];
+  const moves: string[] = [];
+  if (tx !== fx) moves.push(`${tx > fx ? '오른쪽' : '왼쪽'} ${Math.abs(tx - fx)}`);
+  if (ty !== fy) moves.push(`${ty > fy ? '아래' : '위'} ${Math.abs(ty - fy)}`);
+  let line = `${stage}번 ${name} (${fx},${fy})`;
+  if (moves.length) line += `→(${tx},${ty}) [${moves.join(', ')}]`;
+  if (fw !== undefined && fh !== undefined && tw !== undefined && th !== undefined && (tw !== fw || th !== fh)) {
+    const sizes: string[] = [];
+    if (tw !== fw) sizes.push(`가로 ${tw > fw ? '+' : '-'}${Math.abs(tw - fw)}`);
+    if (th !== fh) sizes.push(`세로 ${th > fh ? '+' : '-'}${Math.abs(th - fh)}`);
+    line += ` 크기 ${fw}×${fh}→${tw}×${th} [${sizes.join(', ')}]`;
+  }
+  return line;
 };

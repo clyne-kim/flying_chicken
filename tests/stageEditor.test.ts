@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderEditorHtml } from '../src/stages/editorHtml';
-import { moveLine, movedPosition } from '../src/stages/editorLogic';
+import { changeLine, movedPosition, resizedAxis } from '../src/stages/editorLogic';
 import { STAGES } from '../src/stages/loadStages';
 import { stageObjects } from '../src/stages/objects';
 import release from '../src/stages/publishedRev.json';
@@ -35,8 +35,21 @@ describe('stage editor', () => {
   });
 
   it('writes a line with the original and new position', () => {
-    expect(moveLine(33, '옥수수1', 160, 830, 160, 870)).toBe('33번 옥수수1 (160,830)→(160,870) [아래 40]');
-    expect(moveLine(54, '여우2', 540, 880, 500, 860)).toBe('54번 여우2 (540,880)→(500,860) [왼쪽 40, 위 20]');
+    expect(changeLine(33, '옥수수1', [160, 830], [160, 870])).toBe('33번 옥수수1 (160,830)→(160,870) [아래 40]');
+    expect(changeLine(54, '여우2', [540, 880], [500, 860])).toBe('54번 여우2 (540,880)→(500,860) [왼쪽 40, 위 20]');
+  });
+
+  it('writes the original and new size of a resized block', () => {
+    expect(changeLine(33, '벽1', [320, 520, 370, 40], [320, 520, 350, 60])).toBe('33번 벽1 (320,520) 크기 370×40→350×60 [가로 -20, 세로 +20]');
+    expect(changeLine(33, '벽1', [320, 520, 370, 40], [300, 520, 390, 40])).toBe('33번 벽1 (320,520)→(300,520) [왼쪽 20] 크기 370×40→390×40 [가로 +20]');
+  });
+
+  it('resizes from the left/top, grows the other way at the arena edge and keeps a minimum size', () => {
+    expect(resizedAxis(100, 200, 10, 30, 690)).toEqual([100, 210]);
+    expect(resizedAxis(320, 370, 10, 30, 690)).toEqual([310, 380]);
+    expect(resizedAxis(320, 370, -10, 30, 690)).toEqual([320, 360]);
+    expect(resizedAxis(100, 20, -10, 30, 690)).toEqual([100, 20]);
+    expect(resizedAxis(30, 660, 10, 30, 690)).toEqual([30, 660]);
   });
 
   it('snaps the movement to 10 and keeps objects inside the arena', () => {
