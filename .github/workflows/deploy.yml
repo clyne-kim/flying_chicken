@@ -34,6 +34,11 @@ jobs:
         continue-on-error: true
         env:
           STAGE_REPORT: dist/difficulty
+      # 배치 편집기도 배포할 때 만든다 (/editor/). 실패해도 게임과 스테이지 파일은 배포한다
+      - run: npx vitest run tests/stageEditor.test.ts
+        continue-on-error: true
+        env:
+          STAGE_EDITOR: dist/editor
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -75,3 +75,11 @@
 - 같이 갱신한다: `docs/GDD.md` 스테이지 표, `src/stages/stageNotes.json`(플레이로 확인할 이유), `docs/STAGE_DIFFICULTY.md`(`npm run docs:difficulty`), 해당 시 `fenceRework.json`.
 - 전체 테스트와 CI가 통과하면 PR → 머지 → 워크트리 · 브랜치 정리(루트 `CLAUDE.md`).
 - 머지하면 `publishedRev.json`의 rev가 올라가 앱 게시본이 바뀐다. 보고에 rev를 적는다.
+
+### 배치 편집기 (작은 이동 요청)
+
+사용자는 휴대폰 편집기 <https://clyne-kim.github.io/flying_chicken/editor/>에서 물체를 옮기고 요청 문장을 복사해 보낸다. `main`에 머지해 배포할 때 새로 만들어진다.
+
+- 줄 형식: `33번 옥수수1 (160,830)→(160,870) [아래 40]`. 좌표는 `stages.json` 값(블록은 왼쪽 위, 그 밖은 중심), 이름은 `src/stages/objects.ts`(배치 그림과 같다)를 따른다.
+- **앞의 좌표가 `origin/main`의 현재 값과 다르면 적용하지 말고 알린다** (낡은 배치를 보고 옮긴 것이다).
+- 편집기는 규칙을 검증하지 않는다. 적용한 뒤 검증(4)과 보고(5)를 한다.
