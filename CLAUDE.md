@@ -72,7 +72,7 @@
 
 ### 7. 마무리
 
-- 같이 갱신한다: `docs/GDD.md` 스테이지 표, `src/stages/stageNotes.json`(플레이로 확인할 이유), `docs/STAGE_DIFFICULTY.md`(`npm run docs:difficulty`), 해당 시 `fenceRework.json`.
+- 같이 갱신한다: `docs/GDD.md` 스테이지 표, `src/stages/stageNotes.json`(플레이로 확인할 이유), 해당 시 `fenceRework.json`.
 - 전체 테스트와 CI가 통과하면 PR → 머지 → 워크트리 · 브랜치 정리(루트 `CLAUDE.md`).
 - 머지하면 `publishedRev.json`의 rev가 올라가 앱 게시본이 바뀐다. 보고에 rev를 적는다.
 
