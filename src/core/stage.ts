@@ -163,6 +163,21 @@ export interface PortalPair {
   readonly b: Vec2;
 }
 
+/** 우물 위치에서 가장 가까운 우물 쌍의 번호. 화면에서 짝마다 모양을 달리할 때 쓴다 */
+export const portalPairAt = (portals: readonly PortalPair[], p: Vec2): number => {
+  const gap = (q: Vec2) => Math.hypot(q.x - p.x, q.y - p.y);
+  let best = 0;
+  let bestGap = Infinity;
+  portals.forEach((pair, i) => {
+    const g = Math.min(gap(pair.a), gap(pair.b));
+    if (g < bestGap) {
+      best = i;
+      bestGap = g;
+    }
+  });
+  return best;
+};
+
 export type GimmickId = 'trampoline' | 'straw' | 'fence' | 'portal' | 'corn' | 'fox' | 'snow';
 
 /** 스테이지 데이터 (GDD 5.5) */

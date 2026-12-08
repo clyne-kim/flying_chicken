@@ -14,6 +14,8 @@ export const COLORS = {
   straw: 0xf4c542,
   fence: 0xb07444,
   portal: 0x3fb8af,
+  /** 두 번째 우물 쌍. 첫 쌍(portal)과 색 · 물 무늬를 함께 달리해 짝을 알아본다 */
+  portalB: 0x9b5fd0,
   corn: 0xffd23f,
   cornShade: 0xe0a81e,
   husk: 0x7cb342,

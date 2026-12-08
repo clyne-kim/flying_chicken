@@ -17,7 +17,7 @@ import {
   type FlightEvent,
   type PreviewPath,
 } from '../core/sim';
-import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World } from '../core/stage';
+import { ARENA, HEN_RADIUS, buildWorld, type GimmickId, type StageDef, type World, portalPairAt } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
 import { formatCountdown } from '../meta/goldenFeed';
 import { PATH_ITEM, pathItemUseful, previewWithItem, shouldSuggestPathItem } from '../meta/pathItem';
@@ -32,7 +32,7 @@ import { passAvailable } from '../purchases';
 import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
-import { createChick, createCorn, createEgg, createFox, createHen, createPortal, createSnowCoat, createSnowPile, createSnowman, drawBlock, drawCurve, drawEggCrack, type HenFigure } from '../ui/figures';
+import { createChick, createCorn, createEgg, createFox, createHen, createPortal, createSnowCoat, createSnowPile, createSnowman, drawBlock, drawCurve, drawEggCrack, portalColor, type HenFigure } from '../ui/figures';
 import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
 import { createFarmIntro } from '../ui/farm';
 import { createPassCard } from '../ui/passCard';
@@ -314,8 +314,8 @@ export class GameScene extends Phaser.Scene {
     this.stage.curves.forEach((cv) => drawCurve(g, cv));
     g.lineStyle(3, t.launchRing).strokeCircle(this.stage.launch.x, this.stage.launch.y, HEN_RADIUS + 10);
 
-    this.stage.portals.forEach((p) => {
-      this.gimmickObjects.push(createPortal(this, p.a.x, p.a.y), createPortal(this, p.b.x, p.b.y));
+    this.stage.portals.forEach((p, i) => {
+      this.gimmickObjects.push(createPortal(this, p.a.x, p.a.y, i), createPortal(this, p.b.x, p.b.y, i));
     });
     this.stage.corns.forEach((c) => {
       const corn = createCorn(this, c.x, c.y);
@@ -1079,8 +1079,9 @@ export class GameScene extends Phaser.Scene {
     path.legs.forEach((leg, legIndex) => {
       if (legIndex > 0) {
         const entry = path.legs[legIndex - 1]!.at(-1)!;
-        g.lineStyle(4, COLORS.portal).strokeCircle(entry.x, entry.y, 24);
-        g.lineStyle(4, COLORS.portal).strokeCircle(leg[0]!.x, leg[0]!.y, 24);
+        const color = portalColor(portalPairAt(this.stage.portals, leg[0]!));
+        g.lineStyle(4, color).strokeCircle(entry.x, entry.y, 24);
+        g.lineStyle(4, color).strokeCircle(leg[0]!.x, leg[0]!.y, 24);
       }
       for (let s = 0; s < leg.length - 1; s++) {
         const a = leg[s]!;

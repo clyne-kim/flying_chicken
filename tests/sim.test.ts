@@ -11,7 +11,7 @@ import {
   MAX_FREE_BOUNCES,
   type FlightEvent,
 } from '../src/core/sim';
-import { ARENA, HEN_RADIUS, PORTAL_RADIUS, buildWorld, type StageDef } from '../src/core/stage';
+import { ARENA, HEN_RADIUS, PORTAL_RADIUS, buildWorld, portalPairAt, type StageDef } from '../src/core/stage';
 import { vec, type Vec2 } from '../src/core/vector';
 import { STAGES } from '../src/stages/loadStages';
 
@@ -314,5 +314,16 @@ describe('bounce event normal', () => {
     const r = moveBy(createFlight(stage.launch, vec(1, 0), 3), world, 100_000, true);
     const b = r.events.find((e) => e.kind === 'bounce');
     expect(b && b.kind === 'bounce' ? b.normal : null).toEqual(vec(-1, 0));
+  });
+});
+
+describe('portalPairAt', () => {
+  it('returns the pair whose well is nearest to the point', () => {
+    const portals = [
+      { a: { x: 100, y: 1000 }, b: { x: 100, y: 700 } },
+      { a: { x: 500, y: 700 }, b: { x: 500, y: 300 } },
+    ];
+    expect(portalPairAt(portals, { x: 110, y: 710 })).toBe(0);
+    expect(portalPairAt(portals, { x: 490, y: 320 })).toBe(1);
   });
 });
