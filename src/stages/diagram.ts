@@ -5,6 +5,7 @@ import type { Vec2 } from '../core/vector';
 import { STAGE_NOTES } from './stageNotes';
 import { FENCE_REWORK_PENDING } from './fenceRework';
 import { stageRow, type StageRow } from './difficulty';
+import { stageObjects } from './objects';
 import { ANALYSIS_STEP_DEG } from './rules';
 
 /**
@@ -134,23 +135,31 @@ const stageBody = (d: DiagramData): string => {
     out.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6" fill="${fill}"${extra}/>`);
   }
   for (const cv of s.curves) out.push(`<polygon points="${pts(curveOutline(cv))}" fill="${COLORS.wall}" stroke="#5d4037" stroke-width="3"/>`);
-  s.portals.forEach((p, i) => {
-    const name = String.fromCharCode(65 + i);
-    out.push(circle(p.a, PORTAL_RADIUS, COLORS.portal, '#4a148c'), label(p.a, `${name}1`, 28, '#fff'));
-    out.push(circle(p.b, PORTAL_RADIUS, COLORS.portal, '#4a148c'), label(p.b, `${name}2`, 28, '#fff'));
+  s.portals.forEach((p) => {
+    out.push(circle(p.a, PORTAL_RADIUS, COLORS.portal, '#4a148c'));
+    out.push(circle(p.b, PORTAL_RADIUS, COLORS.portal, '#4a148c'));
   });
   for (const c of s.corns) out.push(circle(c, CORN_RADIUS, COLORS.corn, '#f9a825'));
-  for (const f of s.foxes) out.push(circle(f, FOX_RADIUS, COLORS.fox, '#bf360c'), label(f, '여우', 24, '#fff'));
-  for (const f of s.snows) out.push(circle(f, SNOW_RADIUS, COLORS.snow, '#64b5f6'), label(f, '눈', 22, '#1565c0'));
-  out.push(circle(s.egg, EGG_RADIUS, COLORS.egg, '#ff8f00', 5), label(s.egg, '알', 24, '#e65100'));
-  out.push(circle(s.launch, HEN_RADIUS, COLORS.launch, '#1b5e20'), label(s.launch, '발사', 22, '#fff'));
+  for (const f of s.foxes) out.push(circle(f, FOX_RADIUS, COLORS.fox, '#bf360c'));
+  for (const f of s.snows) out.push(circle(f, SNOW_RADIUS, COLORS.snow, '#64b5f6'));
+  out.push(circle(s.egg, EGG_RADIUS, COLORS.egg, '#ff8f00', 5));
+  out.push(circle(s.launch, HEN_RADIUS, COLORS.launch, '#1b5e20'));
   const drawPath = (legs: Vec2[][] | null, color: string, dash: string): void => {
     if (!legs) return;
     for (const leg of legs) if (leg.length > 1) out.push(`<polyline points="${pts(leg)}" fill="none" stroke="${color}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"${dash}/>`);
   };
+  // 100 단위 눈금
+  for (let x = 100; x <= 600; x += 100) out.push(`<line x1="${x}" y1="${ARENA.y}" x2="${x}" y2="${ARENA.y + ARENA.h}" stroke="#000" opacity="0.1" stroke-width="2"/>`, label({ x, y: ARENA.y + ARENA.h - 18 }, String(x), 20, '#8d6e63'));
+  for (let y = 300; y <= 1300; y += 100) out.push(`<line x1="${ARENA.x}" y1="${y}" x2="${ARENA.x + ARENA.w}" y2="${y}" stroke="#000" opacity="0.1" stroke-width="2"/>`, label({ x: ARENA.x + 30, y: y - 12 }, String(y), 20, '#8d6e63'));
   drawPath(d.clearPath, COLORS.clear, ' stroke-dasharray="20 14" opacity="0.8"');
   drawPath(d.star3Path, COLORS.star3, '');
   d.star3Bounces.forEach((p, i) => out.push(circle(p, 16, '#fff', COLORS.star3, 5), label(p, String(i + 1), 20, COLORS.star3)));
+  // 물체 이름 (편집기와 같은 이름). 경로에 가리지 않게 마지막에 쓴다
+  for (const o of stageObjects(s)) {
+    const x = o.x + (o.w ?? 0) / 2;
+    const y = o.y + (o.h ?? 0) / 2;
+    out.push(`<text x="${r1(x)}" y="${r1(o.kind === 'corn' ? y - 28 : y + 8)}" font-size="24" font-weight="700" text-anchor="middle" fill="#212121" stroke="#fff" stroke-width="5" paint-order="stroke">${esc(o.name)}</text>`);
+  }
   return out.join('\n');
 };
 
