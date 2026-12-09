@@ -11,6 +11,7 @@ import { launchConfetti } from '../ui/confetti';
 import { createChick, createEgg, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, drawStar, label } from '../ui/widgets';
+import { applyNewStages, newStagesReady, onNewStages } from '../stageUpdate';
 import { availableUpdate, onUpdateFound, openStore } from '../update';
 
 export interface AllClearData {
@@ -112,17 +113,21 @@ export class AllClearScene extends Phaser.Scene {
       this.tweens.add({ targets: notice, alpha: 1, duration: 400, delay: 1300 });
     }
 
-    // 새 버전이 있으면 안내 카드 자리에 업데이트 버튼 (docs/plans/update-link.md)
-    const offerUpdate = () => {
-      if (!availableUpdate()) return;
+    // 안내 카드 자리: 새 버전(스토어) > 받아 둔 새 스테이지 > 기본 카드. 두 확인이 어느 순서로 끝나도 같은 모양이 된다
+    let action: Phaser.GameObjects.Container | null = null;
+    const render = () => {
+      const store = availableUpdate();
+      const text = store ? tr('update.allClear') : newStagesReady() ? tr('stageUpdate.go') : null;
+      action?.destroy();
+      action = null;
+      notice.setVisible(text === null);
+      if (text === null) return;
       this.tweens.killTweensOf(notice);
-      notice.setVisible(false);
-      button(this, { x: cx, y: 1105, w: 600, h: 116, text: tr('update.allClear'), textWidth: 540, size: 32, onTap: openStore }).root.setDepth(3);
-      off();
+      action = button(this, { x: cx, y: 1105, w: 600, h: 116, text, textWidth: 540, size: 32, onTap: store ? openStore : applyNewStages }).root.setDepth(3);
     };
-    const off = onUpdateFound(offerUpdate);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
-    offerUpdate();
+    const offs = [onUpdateFound(render), onNewStages(render)];
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
+    render();
 
     // 버튼 (연출을 기다리지 않고 바로 누를 수 있다)
     const stages = () => this.scene.start('StageSelect', { focusId: total });

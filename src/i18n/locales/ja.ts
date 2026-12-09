@@ -126,4 +126,5 @@ export const ja: Messages = {
   'update.go': "アップデート",
   'update.later': "あとで",
   'update.allClear': "新バージョン · 更新",
+  'stageUpdate.go': "新ステージが届きました · 適用",
 };

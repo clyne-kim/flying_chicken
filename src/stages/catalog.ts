@@ -1,5 +1,6 @@
 import type { KeyValueStore } from '../meta/save';
 import { PLATFORM } from '../platform';
+import { announceNewStages, hasNewStages } from '../stageUpdate';
 import { STAGES as BUNDLED } from './loadStages';
 import release from './publishedRev.json';
 import { refreshCache, selectStages, type Selection } from './remote';
@@ -41,5 +42,20 @@ const download = async (): Promise<string> => {
 export const refreshStages = async (): Promise<void> => {
   if (PLATFORM !== 'app') return;
   console.info(`[stages] using ${active.source} rev ${active.rev}`);
-  console.info(`[stages] refresh: ${await refreshCache(bundled, storage(), download)}`);
+  const result = await refreshCache(bundled, storage(), download);
+  console.info(`[stages] refresh: ${result}`);
+  if (result === 'saved') announceIfNewStages();
+};
+
+/**
+ * 저장된 캐시가 지금 쓰는 스테이지보다 늘었으면 화면에 알린다.
+ * 캐시가 이미 쓰이는 중이면(재실행) rev가 같아 알리지 않는다. 어떤 실패도 던지지 않는다.
+ */
+const announceIfNewStages = (): void => {
+  try {
+    const next = selectStages(bundled, storage());
+    if (next.source === 'cache' && hasNewStages({ rev: active.rev, count: active.stages.length }, { rev: next.rev, count: next.stages.length })) announceNewStages();
+  } catch {
+    // 안내하지 못해도 다음 실행에는 그대로 적용된다
+  }
 };

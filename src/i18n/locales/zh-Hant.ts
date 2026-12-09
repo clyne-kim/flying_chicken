@@ -126,4 +126,5 @@ export const zhHant: Messages = {
   'update.go': "更新",
   'update.later': "稍後再說",
   'update.allClear': "新版本 · 更新",
+  'stageUpdate.go': "新關卡已送達 · 套用",
 };

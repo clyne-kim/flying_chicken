@@ -7,6 +7,7 @@ import { markLightNudgeDone, needsLightNudge, palette, setThemePref, type ThemeN
 import { createEgg, createHen } from '../ui/figures';
 import { createThemeNudge } from '../ui/themeNudge';
 import { createUpdateCard } from '../ui/updateCard';
+import { applyNewStages, newStagesReady, onNewStages } from '../stageUpdate';
 import { availableUpdate, dismissUpdate, onUpdateFound, openStore, updateToPrompt } from '../update';
 import { redrawOnResize } from '../ui/viewport';
 import { button, icons, label } from '../ui/widgets';
@@ -17,6 +18,7 @@ export class TitleScene extends Phaser.Scene {
   private nudging = false;
   private updateCard: Phaser.GameObjects.Container | null = null;
   private updateButton: Phaser.GameObjects.Container | null = null;
+  private stagesButton: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super('Title');
@@ -87,18 +89,29 @@ export class TitleScene extends Phaser.Scene {
     // 새 버전 안내. 확인이 늦게 끝나면 그때 띄운다
     this.updateCard = null;
     this.updateButton = null;
+    this.stagesButton = null;
     const offer = () => {
       this.showUpdateButton();
       this.showUpdate();
+      this.showStagesButton();
     };
     offer();
-    const off = onUpdateFound(offer);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+    // 두 확인이 어느 순서로 끝나도 같은 화면이 되도록 둘 다 듣는다
+    const offs = [onUpdateFound(offer), onNewStages(offer)];
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => offs.forEach((off) => off()));
+  }
+
+  /** 받아 둔 새 스테이지가 있으면 타이틀에 남는 버튼. 누르면 앱을 다시 불러와 적용한다. 스토어 업데이트가 있으면 그쪽이 먼저다 */
+  private showStagesButton(): void {
+    if (this.stagesButton || !newStagesReady() || availableUpdate()) return;
+    this.stagesButton = button(this, { x: GAME_WIDTH / 2, y: GAME_HEIGHT - 150, w: 520, h: 92, text: t('stageUpdate.go'), textWidth: 480, size: 28, onTap: applyNewStages }).root;
   }
 
   /** 새 버전이 있는 동안 타이틀에 남는 버튼. 팝업을 닫았어도 언제든 업데이트할 수 있다 */
   private showUpdateButton(): void {
     if (this.updateButton || !availableUpdate()) return;
+    this.stagesButton?.destroy();
+    this.stagesButton = null;
     this.updateButton = button(this, { x: GAME_WIDTH / 2, y: GAME_HEIGHT - 150, w: 420, h: 92, text: t('update.allClear'), textWidth: 380, size: 28, onTap: openStore }).root;
   }
 

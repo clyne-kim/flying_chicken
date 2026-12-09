@@ -135,6 +135,7 @@ export const en = {
   'update.go': "Update",
   'update.later': "Later",
   'update.allClear': "New version · Update",
+  'stageUpdate.go': "New stages ready · Apply",
 } as const;
 
 export type MessageKey = keyof typeof en;

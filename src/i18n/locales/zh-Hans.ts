@@ -126,4 +126,5 @@ export const zhHans: Messages = {
   'update.go': "更新",
   'update.later': "以后再说",
   'update.allClear': "新版本 · 更新",
+  'stageUpdate.go': "新关卡已到达 · 应用",
 };

@@ -126,4 +126,5 @@ export const es: Messages = {
   'update.go': "Actualizar",
   'update.later': "Más tarde",
   'update.allClear': "Nueva versión · Actualizar",
+  'stageUpdate.go': "Nuevos niveles · Aplicar",
 };
