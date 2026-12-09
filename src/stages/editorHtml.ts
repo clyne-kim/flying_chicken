@@ -4,7 +4,7 @@ import { stageObjects } from './objects';
 
 /**
  * 휴대폰에서 물체를 옮기거나 블록 크기를 바꾸거나 추가 · 삭제하고 수정 요청 문장을 복사하는 편집기 (배포 웹의 /editor/). 외부 파일 없이 한 장.
- * 파일은 고치지 않는다. 규칙 검증 · 각도 폭 계산도 하지 않는다 (요청을 받은 쪽이 한다).
+ * 파일은 고치지 않는다. 편집기 자체는 규칙 검증 · 각도 폭 계산을 하지 않는다. "✔ 검증"은 게임 페이지(?verify=N, src/verify.ts)로 넘어가 저장한 편집본에 rules.ts를 돌린다.
  */
 export interface EditorMeta {
   readonly rev: number;
@@ -41,7 +41,7 @@ button[aria-pressed=true]{background:#e8762b;border-color:#e8762b;font-weight:70
 #bounceInfo{flex:1;margin:0;font-weight:700;text-align:center}#bounceInfo small{display:block;font-weight:400;color:#7a6352}
 #bounceInfo.warn small{color:#b3261e}
 #head{display:flex;gap:8px;align-items:center}
-#test{margin-left:auto;flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
+#verify{margin-left:auto;flex:none}#test{flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
 #info{font-weight:700;margin:0;min-height:21px;font-variant-numeric:tabular-nums}
 textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid #e6d5b8;padding:8px;font:14px/1.5 ui-monospace,monospace;background:#fff;color:inherit}
 #copy{flex:1;background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}`;
@@ -336,6 +336,11 @@ $('test').onclick = () => {
   catch { alert('저장 공간을 쓸 수 없어 테스트할 수 없습니다'); return; }
   location.href = '../?playtest=' + stage.id;
 };
+$('verify').onclick = () => {
+  try { localStorage.setItem('flyingChicken.verify', JSON.stringify(draft(stage))); }
+  catch { alert('저장 공간을 쓸 수 없어 검증할 수 없습니다'); return; }
+  location.href = '../?verify=' + stage.id;
+};
 $('stage').onchange = () => open(Number($('stage').value));
 $('prev').onclick = () => open(stage.id - 1);
 $('next').onclick = () => open(Math.min(STAGES.length, stage.id + 1));
@@ -404,12 +409,12 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <body>
 <main>
 <h1>배치 편집기</h1>
-<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 여기서는 규칙 검증을 하지 않습니다.</p>
+<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(저장한 편집본을 설계 규칙으로 검사)을 누르세요.</p>
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
 <div class="row"><button id="less" aria-label="튕김 줄이기">튕김 −</button><p id="bounceInfo"></p><button id="more" aria-label="튕김 늘리기">튕김 +</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
 <div id="pad">
-<div id="head"><p id="info"></p><button id="test">▶ 테스트</button></div>
+<div id="head"><p id="info"></p><button id="verify">✔ 검증</button><button id="test">▶ 테스트</button></div>
 <div id="chips"></div>
 <div class="row"><button id="left">← 10</button><button id="up">↑ 10</button><button id="down">↓ 10</button><button id="right">→ 10</button><button id="undo">되돌리기</button></div>
 <div class="row" id="size" hidden><button id="narrow">가로 −10</button><button id="wide">가로 +10</button><button id="short">세로 −10</button><button id="tall">세로 +10</button></div>

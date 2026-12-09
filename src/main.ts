@@ -20,7 +20,7 @@ import { loadFontsFor } from './i18n/fonts';
 import { initTheme, palette } from './theme';
 import { refreshStages } from './stages/catalog';
 import { checkForUpdate } from './update';
-import { PLAYTEST, backToEditor } from './playtest';
+import { PLAYTEST, backToEditor, isVerifyPage } from './playtest';
 
 // 언어를 정하고 (GDD 9.3) 그 언어의 글꼴을 기다린 뒤 시작한다. 늦으면 대체 글꼴로 바로 시작
 resolveLocale();
@@ -35,6 +35,11 @@ void checkForUpdate();
 void initPurchases();
 
 void loadFontsFor(locale()).then(() => {
+  // 편집기의 규칙 검증 페이지 (?verify=N): 게임을 시작하지 않는다
+  if (isVerifyPage()) {
+    void import('./verify').then((m) => m.showVerifyPage());
+    return;
+  }
   // 편집기 테스트의 초안을 열 수 없으면 게임을 시작하지 않는다
   if (PLAYTEST?.error) {
     const box = document.createElement('div');

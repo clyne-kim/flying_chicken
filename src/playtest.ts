@@ -28,6 +28,9 @@ const load = (): Playtest | null => {
 
 export const PLAYTEST = load();
 
+/** 편집기의 규칙 검증 페이지(?verify=N, src/verify.ts)로 열렸는지. 가볍게 두려고 검증 코드와 나눴다 */
+export const isVerifyPage = (): boolean => PLATFORM === 'web' && new URLSearchParams(window.location.search).get('verify') !== null;
+
 /** 편집기로 돌아간다 (같은 스테이지를 연다) */
 export const backToEditor = (): void => {
   const id = new URLSearchParams(window.location.search).get('playtest') ?? '1';
