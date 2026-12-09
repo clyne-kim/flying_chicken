@@ -87,6 +87,44 @@ export const drawRidge = (g: Phaser.GameObjects.Graphics, o: RidgeOpts): void =>
   layer(NEAR_PEAKS, near, 30, 110);
 };
 
+/**
+ * 3농장 경계: 분홍 언덕 두 겹 + 꽃 핀 나무 (GDD 5.7, 8.4). 눈 덮인 산 능선(drawRidge)과 같은 자리에 쓴다.
+ * 꽃은 원 모양이 아닌 타원 덩어리로 그린다.
+ */
+export const drawBlossomHills = (g: Phaser.GameObjects.Graphics, o: RidgeOpts): void => {
+  const dark = palette().name === 'dark';
+  const far = dark ? 0x3a2236 : 0xf3c9d6;
+  const near = dark ? 0x4a2c44 : 0xeeb2c4;
+  const bloom = dark ? 0x8a5a78 : 0xfde4ec;
+  const k = o.scale ?? 1;
+  const hill = (color: number, lift: number, amp: number, period: number): void => {
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let px = o.left; px <= o.right; px += 24) pts.push(new Phaser.Math.Vector2(px, o.baseY - (amp + Math.sin(px / period + lift) * amp * 0.6) * k + lift * 8));
+    for (let px = o.right; px >= o.left; px -= 24) pts.push(new Phaser.Math.Vector2(px, o.bottomY + (o.wavy ? Math.sin(px / 55 + lift) * 14 : 0)));
+    g.fillStyle(color, 1).fillPoints(pts, true);
+  };
+  hill(far, 0, 70, 170);
+  hill(near, 2, 40, 120);
+  // 꽃 핀 나무: 줄기 + 타원 꽃 덩어리 세 개
+  const tile = 260;
+  for (let px = o.left + 60; px < o.right; px += tile) {
+    const ty = o.baseY - (40 + Math.sin(px / 120 + 2) * 24) * k + 16;
+    g.lineStyle(8, dark ? 0x5a3a4a : 0xb98a8a).lineBetween(px, ty + 40, px, ty - 8);
+    g.fillStyle(bloom, 0.95).fillEllipse(px, ty - 22, 92 * k, 46 * k).fillEllipse(px - 30 * k, ty - 4, 64 * k, 36 * k).fillEllipse(px + 30 * k, ty - 4, 64 * k, 36 * k);
+  }
+};
+
+/** 꽃잎 (물방울 모양, 원 아님) */
+const fallingPetal = (scene: Phaser.Scene, x: number, y: number, size: number, color: number): Phaser.GameObjects.Graphics => {
+  const g = scene.add.graphics({ x, y });
+  g.fillStyle(color, 0.95).fillPoints(
+    [new Phaser.Math.Vector2(size, 0), new Phaser.Math.Vector2(0, size * 0.45), new Phaser.Math.Vector2(-size * 0.7, 0), new Phaser.Math.Vector2(0, -size * 0.45)],
+    true,
+  );
+  g.setAngle((x * 37) % 360);
+  return g;
+};
+
 /** 여섯 갈래 눈송이 (원 모양 아님, GDD 8.4) */
 const flake = (scene: Phaser.Scene, x: number, y: number, size: number, color: number): Phaser.GameObjects.Graphics => {
   const g = scene.add.graphics({ x, y });
@@ -99,7 +137,7 @@ const flake = (scene: Phaser.Scene, x: number, y: number, size: number, color: n
 };
 
 /**
- * 농장 전환 연출: 눈 덮인 산 위로 엄마닭이 날아가고 눈이 내린다. 버튼을 누르면 onDone.
+ * 농장 전환 연출: 눈 덮인 산 위로 엄마닭이 날아가고 눈이 내린다 (3농장은 꽃 핀 언덕 위로 꽃잎이 흩날린다). 버튼을 누르면 onDone.
  * 돌려주는 컨테이너는 호출한 쪽이 화면에 올리고 (depth) 끝나면 지운다.
  */
 export const createFarmIntro = (scene: Phaser.Scene, farm: number, onDone: () => void): Phaser.GameObjects.Container => {
@@ -109,22 +147,27 @@ export const createFarmIntro = (scene: Phaser.Scene, farm: number, onDone: () =>
 
   // 하늘 + 눈 쌓인 땅
   const sky = scene.add.graphics();
-  const top = dark ? 0x10122a : 0xd5dbee;
-  const bottom = dark ? 0x2a3254 : 0xf7f8fd;
+  const spring = farm >= 3;
+  const top = spring ? (dark ? 0x2a1420 : 0xf9d3df) : dark ? 0x10122a : 0xd5dbee;
+  const bottom = spring ? (dark ? 0x4a2c44 : 0xfff3f5) : dark ? 0x2a3254 : 0xf7f8fd;
   // 화면이 설계 영역보다 넓거나 길어도 가장자리가 비지 않게 사방으로 넉넉히 칠한다
   const X0 = -800;
   const W = GAME_WIDTH + 1600;
   sky.fillStyle(top, 1).fillRect(X0, -900, W, 900);
   sky.fillGradientStyle(top, top, bottom, bottom, 1, 1, 1, 1);
   sky.fillRect(X0, 0, W, GAME_HEIGHT);
-  drawRidge(sky, { left: X0, right: GAME_WIDTH + 800, baseY: 1110, bottomY: 1330, wavy: true, scale: 1.6 });
-  sky.fillStyle(dark ? 0x2d3556 : 0xf2f4fb, 1).fillRect(X0, 1300, W, GAME_HEIGHT - 1300 + 900);
+  const scenery = { left: X0, right: GAME_WIDTH + 800, baseY: 1110, bottomY: 1330, wavy: true, scale: 1.6 };
+  if (spring) drawBlossomHills(sky, scenery);
+  else drawRidge(sky, scenery);
+  const floor = spring ? (dark ? 0x4a2c44 : 0xf6cbd9) : dark ? 0x2d3556 : 0xf2f4fb;
+  sky.fillStyle(floor, 1).fillRect(X0, 1300, W, GAME_HEIGHT - 1300 + 900);
   parts.push(sky);
 
-  // 눈송이
-  const snowColor = dark ? 0xdfe6f5 : 0xffffff;
+  // 눈송이 (3농장은 꽃잎)
+  const snowColor = spring ? (dark ? 0xf2cfe0 : 0xf4a9bd) : dark ? 0xdfe6f5 : 0xffffff;
   for (let i = 0; i < 16; i++) {
-    const f = flake(scene, 30 + ((i * 97) % 660), -40, 6 + (i % 4) * 2, snowColor);
+    const size = 6 + (i % 4) * 2;
+    const f = spring ? fallingPetal(scene, 30 + ((i * 97) % 660), -40, size + 4, snowColor) : flake(scene, 30 + ((i * 97) % 660), -40, size, snowColor);
     scene.tweens.add({
       targets: f,
       y: GAME_HEIGHT + 40,

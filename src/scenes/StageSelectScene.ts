@@ -9,7 +9,8 @@ import { STAGES } from '../stages/catalog';
 import { t as tr } from '../i18n';
 import { onBack } from '../native';
 import { palette } from '../theme';
-import { drawRidge } from '../ui/farm';
+import { drawBlossomHills, drawRidge } from '../ui/farm';
+import type { MessageKey } from '../i18n';
 import { createGimmickIcon } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawStar, goldenFeedChip, icons, label, type GoldenFeedChip, fitWidth, pinToScreen } from '../ui/widgets';
@@ -39,6 +40,8 @@ const AREAS = [
   'select.area.cabin',
   'select.area.aurora',
   'select.area.blossom',
+  'select.area.orchard',
+  'select.area.petal',
 ] as const;
 
 export interface StageSelectData {
@@ -50,6 +53,12 @@ export interface StageSelectData {
 const FARM2_MAP = {
   light: { tint: 0xeceef6, patch: 0xf7f8fd, road: 0xdfe3ef, dash: 0xc6cce0 },
   dark: { tint: 0x181c2c, patch: 0x262c40, road: 0x40485e, dash: 0x58627e },
+} as const;
+
+/** 3농장 (벚꽃 과수원) 지도 색: 연분홍 바탕 · 꽃잎 무더기 · 분홍 길 (GDD 5.7) */
+const FARM3_MAP = {
+  light: { tint: 0xfdeef0, patch: 0xfff8f8, road: 0xf4d9e0, dash: 0xe8b8c6 },
+  dark: { tint: 0x24181d, patch: 0x302228, road: 0x4a3040, dash: 0x6e4a5e },
 } as const;
 
 const nodePos = (id: number, worldH: number) => ({
@@ -91,21 +100,28 @@ export class StageSelectScene extends Phaser.Scene {
     // 풀 무더기 · 흙길. 화면이 넓으면 바깥쪽에도 풀을 깐다
     const bg = this.add.graphics();
     const wide = v.left < -100;
-    const f2 = FARM2_MAP[t.name];
-    const hasFarm2 = count > FARM_SIZE;
-    // 2농장 구간: 1농장과 30 · 31스테이지 사이 지점을 경계로 위쪽 바탕을 눈 덮인 색으로 칠하고 산 능선을 얹는다
-    const boundaryY = hasFarm2 ? (nodePos(FARM_SIZE, this.worldH).y + nodePos(FARM_SIZE + 1, this.worldH).y) / 2 : 0;
-    if (hasFarm2) {
-      bg.fillStyle(f2.tint, 1).fillRect(v.left - 200, 0, v.width + 400, boundaryY);
+    // 농장마다 지도 색이 다르다. 1농장은 풀색 (기본 팔레트), 2 · 3농장은 아래 표
+    const farmMaps: Record<number, { readonly tint: number; readonly patch: number; readonly road: number; readonly dash: number }> = {
+      2: FARM2_MAP[t.name],
+      3: FARM3_MAP[t.name],
+    };
+    const farmCount = farmOf(count);
+    // 농장 경계: 한 농장의 마지막 · 다음 농장의 첫 스테이지 사이 지점. 위쪽 바탕을 그 농장 색으로 칠하고 능선(2농장: 눈 덮인 산, 3농장: 꽃 핀 언덕)을 얹는다
+    const boundaryOf = (farm: number): number => (nodePos((farm - 1) * FARM_SIZE, this.worldH).y + nodePos((farm - 1) * FARM_SIZE + 1, this.worldH).y) / 2;
+    // 위쪽(높은 번호) 농장이 아래쪽 농장 바탕 위에 덮이도록 낮은 번호 농장부터 칠한다
+    for (let farm = 2; farm <= farmCount; farm++) {
+      bg.fillStyle(farmMaps[farm]!.tint, 1).fillRect(v.left - 200, 0, v.width + 400, boundaryOf(farm));
     }
     for (let i = 0; i < count; i += 2) {
       const p = nodePos(i + 1, this.worldH);
-      const inFarm2 = farmOf(i + 1) >= 2;
-      bg.fillStyle(inFarm2 ? f2.patch : t.grassPatch).fillCircle(p.x > 360 ? 90 : 640, p.y - 60, 110);
+      const farm = farmOf(i + 1);
+      bg.fillStyle(farm >= 2 ? farmMaps[farm]!.patch : t.grassPatch).fillCircle(p.x > 360 ? 90 : 640, p.y - 60, 110);
       if (wide) bg.fillCircle(p.x > 360 ? v.right - 70 : v.left + 70, p.y + 40, 100);
     }
-    if (hasFarm2) {
-      drawRidge(bg, { left: v.left - 200, right: v.right + 200, baseY: boundaryY + 30, bottomY: boundaryY + 90, wavy: true, scale: 0.9 });
+    for (let farm = 2; farm <= farmCount; farm++) {
+      const ridge = { left: v.left - 200, right: v.right + 200, baseY: boundaryOf(farm) + 30, bottomY: boundaryOf(farm) + 90, wavy: true, scale: 0.9 };
+      if (farm === 2) drawRidge(bg, ridge);
+      else drawBlossomHills(bg, ridge);
     }
     const pts = STAGES.map((s) => {
       const p = nodePos(s.id, this.worldH);
@@ -113,25 +129,28 @@ export class StageSelectScene extends Phaser.Scene {
     });
     const spline = new Phaser.Curves.Spline(pts);
     const road = spline.getPoints(count * 12);
-    // 길도 농장마다 색이 다르다 (30 → 31 구간 가운데부터 눈길)
-    const swap = hasFarm2 ? (FARM_SIZE - 1) * 12 + 6 : road.length;
+    // 길도 농장마다 색이 다르다 (농장 마지막 → 첫 스테이지 구간 가운데부터 다음 농장 길)
     const drawRoad = (from: number, to: number, color: number, dash: number): void => {
       bg.lineStyle(34, color).strokePoints(road.slice(from, to + 1));
       for (let i = from; i <= to; i++) if (i % 3 === 0) bg.fillStyle(dash).fillCircle(road[i]!.x, road[i]!.y, 3);
     };
-    drawRoad(0, Math.min(swap, road.length - 1), t.road, t.roadDash);
-    if (hasFarm2) drawRoad(swap, road.length - 1, f2.road, f2.dash);
+    const swapAt = (farm: number): number => ((farm - 1) * FARM_SIZE - 1) * 12 + 6;
+    drawRoad(0, Math.min(farmCount >= 2 ? swapAt(2) : road.length, road.length - 1), t.road, t.roadDash);
+    for (let farm = 2; farm <= farmCount; farm++) {
+      const to = farm < farmCount ? swapAt(farm + 1) : road.length - 1;
+      drawRoad(swapAt(farm), to, farmMaps[farm]!.road, farmMaps[farm]!.dash);
+    }
     // 배경 · 길은 움직이지 않으니 한 번만 텍스처로 구워 둔다. Graphics는 매 프레임 경로를 다시 계산해서 스크롤이 버벅인다
     this.bake(bg, v.left, v.width);
 
-    // 2농장 입구 표지판: 산 능선 위에 농장 이름 (30스테이지를 깨기 전에는 잠금 안내)
-    if (hasFarm2) {
-      const farmUnlocked = isUnlocked(progress, FARM_SIZE + 1);
-      const by = boundaryY - 8;
+    // 농장 입구 표지판: 능선 위에 농장 이름 (앞 농장 마지막 스테이지를 깨기 전에는 잠금 안내)
+    for (let farm = 2; farm <= farmCount; farm++) {
+      const farmUnlocked = isUnlocked(progress, (farm - 1) * FARM_SIZE + 1);
+      const by = boundaryOf(farm) - 8;
       const bx = 190;
       const groupStart = this.children.length;
-      const title = label(this, bx, by - 22, tr('farm.2.label'), { size: 22, color: '#FFF4E0', maxWidth: 300 });
-      const name = label(this, bx, by + 14, farmUnlocked ? tr('select.farm2.gate') : tr('select.farm2.locked'), { size: farmUnlocked ? 28 : 22, color: '#FFF4E0', maxWidth: 290 });
+      const title = label(this, bx, by - 22, tr(`farm.${farm}.label` as MessageKey), { size: 22, color: '#FFF4E0', maxWidth: 300 });
+      const name = label(this, bx, by + 14, tr((farmUnlocked ? `select.farm${farm}.gate` : `select.farm${farm}.locked`) as MessageKey), { size: farmUnlocked ? 28 : 22, color: '#FFF4E0', maxWidth: 290 });
       const bw = Math.max(title.displayWidth, name.displayWidth) + 48;
       const sg = this.add.graphics();
       sg.fillStyle(0x6b4423).fillRoundedRect(bx - bw / 2, by - 48, bw, 96, 24);
@@ -146,8 +165,8 @@ export class StageSelectScene extends Phaser.Scene {
     for (let a = 0; a < AREAS.length; a++) {
       const first = a * 10 + 1;
       if (first > count) break;
-      // 2농장 첫 구역은 입구 표지판이 대신한다
-      if (first === FARM_SIZE + 1) continue;
+      // 2 · 3농장 첫 구역은 입구 표지판이 대신한다
+      if (first > 1 && (first - 1) % FARM_SIZE === 0) continue;
       const p = nodePos(first, this.worldH);
       const groupStart = this.children.length;
       const sign = label(this, GAME_WIDTH / 2, p.y + 165, tr(AREAS[a]!), { size: 24, color: '#FFF4E0', maxWidth: 560 });
