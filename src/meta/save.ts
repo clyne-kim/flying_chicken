@@ -50,7 +50,7 @@ export const defaultSave = (now: number): SaveData => ({
   settings: { sound: true, music: true, vibration: true },
 });
 
-const GIMMICKS: readonly string[] = ['trampoline', 'straw', 'fence', 'portal', 'corn', 'fox', 'snow'];
+const GIMMICKS: readonly string[] = ['trampoline', 'straw', 'fence', 'portal', 'corn', 'fox', 'snow', 'flower'];
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** 저장 데이터를 읽는다. 없거나 깨졌으면 기본값 (잘못된 항목만 기본값으로 바꾼다) */

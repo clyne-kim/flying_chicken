@@ -146,6 +146,13 @@ export const SFX = {
     osc(ctx, env(ctx, out, t + 0.05, 0.08, 0.004, 0.14), 'sine', t + 0.05, 0.15, 880, 1320);
   },
 
+  /** 꽃 스위치: '뿅' 하고 열리는 소리 */
+  flower: (ctx, out) => {
+    const t = ctx.currentTime;
+    osc(ctx, env(ctx, out, t, 0.14, 0.004, 0.12), 'sine', t, 0.14, 660, 990);
+    osc(ctx, env(ctx, out, t + 0.08, 0.12, 0.004, 0.2), 'triangle', t + 0.08, 0.22, 1318.5);
+  },
+
   /** 눈옷이 막아 줌: '퍽' 하고 반짝 */
   snowman: (ctx, out) => {
     const t = ctx.currentTime;

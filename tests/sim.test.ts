@@ -29,6 +29,7 @@ const stageWith = (over: Partial<StageDef>): StageDef => ({
   corns: [],
   foxes: [],
   snows: [],
+  flowers: [],
   ...over,
 });
 
@@ -249,6 +250,50 @@ describe('gimmicks', () => {
     it('is reflected in the aim preview', () => {
       const stage = stageWith({ snows: [vec(360, 1050)], foxes: [vec(360, 800)], egg: vec(360, 400) });
       expect(previewPath(buildWorld(stage), stage.launch, vec(0, -1), 3, 1).end).toBe('cleared');
+    });
+  });
+
+  describe('flower switch and vine door', () => {
+    const door = { x: 260, y: 700, w: 200, h: 40, type: 'vine' } as const;
+    const run = (patch: Partial<StageDef>, limit = 3) => {
+      const stage = stageWith(patch);
+      return moveBy(createFlight(stage.launch, vec(0, -1), limit), buildWorld(stage), 1500);
+    };
+    const kinds = (events: readonly FlightEvent[]) => events.map((e) => e.kind);
+
+    it('a closed vine door bounces like a wall and costs one bounce', () => {
+      const { flight, events } = run({ blocks: [door], egg: vec(360, 400) });
+      expect(kinds(events)[0]).toBe('bounce');
+      expect(events[0]).toMatchObject({ surface: 'vine', free: false });
+      expect(flight.bounces).toBeGreaterThan(0);
+      expect(flight.flowersTaken).toEqual([]);
+    });
+
+    it('passing the flower opens the door for the rest of the flight', () => {
+      const { flight, events } = run({ blocks: [door], flowers: [vec(360, 1050)], egg: vec(360, 400) });
+      expect(kinds(events)).toEqual(['flower', 'cleared']);
+      expect(flight).toMatchObject({ bounces: 0, flowersTaken: [0] });
+    });
+
+    it('the door is still closed when the flower is not on the path', () => {
+      const { events } = run({ blocks: [door], flowers: [vec(100, 1050)], egg: vec(360, 400) });
+      expect(kinds(events)[0]).toBe('bounce');
+    });
+
+    it('a second flower is left for the next flight', () => {
+      const { flight } = run({ flowers: [vec(360, 1100), vec(360, 950)] });
+      expect(flight.flowersTaken).toEqual([0]);
+    });
+
+    it('starts every new flight with the door closed', () => {
+      const stage = stageWith({ blocks: [door], flowers: [vec(360, 1050)], egg: vec(360, 400) });
+      expect(createFlight(stage.launch, vec(0, -1), 3).flowersTaken).toEqual([]);
+    });
+
+    it('is reflected in the aim preview', () => {
+      const stage = stageWith({ blocks: [door], flowers: [vec(360, 1050)], egg: vec(360, 400) });
+      expect(previewPath(buildWorld(stage), stage.launch, vec(0, -1), 3, 1).end).toBe('cleared');
+      expect(previewPath(buildWorld(stageWith({ blocks: [door], egg: vec(360, 400) })), stage.launch, vec(0, -1), 3, 1).end).not.toBe('cleared');
     });
   });
 

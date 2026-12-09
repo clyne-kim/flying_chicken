@@ -13,6 +13,10 @@ export const COLORS = {
   trampoline: 0x4a90e2,
   straw: 0xf4c542,
   fence: 0xb07444,
+  /** 덩굴 문 (3농장). 벽돌 갈색 · 울타리 판자 · 지푸라기 노랑과 헷갈리지 않는 짙은 초록 */
+  vine: 0x2f7a46,
+  /** 꽃 스위치 꽃잎 */
+  flower: 0xf48fb1,
   portal: 0x3fb8af,
   /** 두 번째 우물 쌍. 첫 쌍(portal)과 색 · 물 무늬를 함께 달리해 짝을 알아본다 */
   portalB: 0x9b5fd0,

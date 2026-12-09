@@ -33,7 +33,7 @@ import { passAvailable } from '../purchases';
 import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
-import { createChick, createCorn, createEgg, createFox, createHen, createPortal, createSnowCoat, createSnowPile, createSnowman, drawBlock, drawCurve, drawEggCrack, portalColor, type HenFigure } from '../ui/figures';
+import { createChick, createCorn, createEgg, createFlower, createFox, createHen, createPortal, createSnowCoat, createSnowPile, createSnowman, drawBlock, drawCurve, drawEggCrack, portalColor, type HenFigure } from '../ui/figures';
 import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
 import { createFarmIntro } from '../ui/farm';
 import { createPassCard } from '../ui/passCard';
@@ -108,6 +108,9 @@ export class GameScene extends Phaser.Scene {
   private cornObjects: Phaser.GameObjects.Container[] = [];
   private foxObjects: Phaser.GameObjects.Container[] = [];
   private snowObjects: Phaser.GameObjects.Container[] = [];
+  private flowerObjects: Phaser.GameObjects.Container[] = [];
+  /** 이번 비행에서 꽃 스위치를 지나 덩굴 문이 열렸는지 */
+  private vinesOpen = false;
   /** 이번 비행에서 여우 자리에 세운 눈사람 */
   private snowmanObjects: Phaser.GameObjects.Container[] = [];
   /** 엄마닭이 입은 눈옷 (입었을 때만 보인다) */
@@ -175,6 +178,7 @@ export class GameScene extends Phaser.Scene {
     this.aimDir = null;
     this.shots = 0;
     this.broken = [];
+    this.vinesOpen = false;
     this.edgeItems = [];
 
     // 진행 중인 판이 날아가지 않게, 창 크기가 바뀌면 다시 시작하지 않고 카메라와 가장자리 HUD만 옮긴다
@@ -309,6 +313,14 @@ export class GameScene extends Phaser.Scene {
       this.fenceLayer.setAlpha(0);
       this.tweens.add({ targets: this.fenceLayer, alpha: 1, duration: 220 });
     }
+    // 덩굴 문은 꽃 스위치로 열린 뒤 비행이 끝나면 다시 닫힌다
+    if (this.vinesOpen) {
+      this.vinesOpen = false;
+      this.drawFences();
+      this.fenceLayer.setAlpha(0);
+      this.tweens.add({ targets: this.fenceLayer, alpha: 1, duration: 220 });
+    }
+    this.flowerObjects.forEach((o) => o.setVisible(true).setScale(1));
     // 옥수수는 발사마다 다시 나타난다
     this.cornObjects.forEach((o) => o.setVisible(true).setScale(1));
     // 눈옷 · 눈더미 · 눈사람도 발사마다 처음으로 돌아간다
@@ -333,13 +345,14 @@ export class GameScene extends Phaser.Scene {
     this.cornObjects = [];
     this.foxObjects = [];
     this.snowObjects = [];
+    this.flowerObjects = [];
 
     const area = areaOf(this.stage.id);
     g.fillStyle(areaTint(area, t).playfield).fillRect(ARENA.x, ARENA.y, ARENA.w, ARENA.h);
     drawBackdrop(g, area, this.stage.id);
     g.lineStyle(12, t.wall).strokeRect(ARENA.x - 6, ARENA.y - 6, ARENA.w + 12, ARENA.h + 12);
     this.stage.blocks.forEach((b) => {
-      if (b.type !== 'fence') drawBlock(g, b);
+      if (b.type !== 'fence' && b.type !== 'vine') drawBlock(g, b);
     });
     this.drawFences();
     this.stage.curves.forEach((cv) => drawCurve(g, cv));
@@ -363,6 +376,11 @@ export class GameScene extends Phaser.Scene {
       this.snowObjects.push(pile);
       this.gimmickObjects.push(pile);
     });
+    this.stage.flowers.forEach((f) => {
+      const flower = createFlower(this, f.x, f.y);
+      this.flowerObjects.push(flower);
+      this.gimmickObjects.push(flower);
+    });
   }
 
   private wearSnow(on: boolean): void {
@@ -374,6 +392,7 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     this.stage.blocks.forEach((b, i) => {
       if (b.type === 'fence' && !this.broken.includes(i)) drawBlock(g, b);
+      if (b.type === 'vine' && !this.vinesOpen) drawBlock(g, b);
     });
   }
 
@@ -871,6 +890,10 @@ export class GameScene extends Phaser.Scene {
       parts.push(createPortal(this, ax - 90, ay), createPortal(this, ax + 90, ay));
     } else if (g === 'corn') {
       parts.push(createCorn(this, ax, ay).setScale(1.6));
+    } else if (g === 'flower') {
+      drawBlock(art, { x: ax + 30, y: ay - 22, w: 150, h: 44, type: 'vine' });
+      parts.push(art);
+      parts.push(createFlower(this, ax - 110, ay).setScale(1.2));
     } else if (g === 'snow') {
       parts.push(createSnowPile(this, ax - 110, ay + 8).setScale(1.2));
       parts.push(label(this, ax, ay + 8, '→', { size: 46 }));
@@ -1222,6 +1245,16 @@ export class GameScene extends Phaser.Scene {
         if (pile) this.tweens.add({ targets: pile, scale: 0.2, duration: 120, onComplete: () => pile.setVisible(false) });
         this.wearSnow(true);
         audio.play('snow');
+        break;
+      }
+      case 'flower': {
+        // 꽃 스위치를 지나면 덩굴 문이 모두 열린다
+        const flower = this.flowerObjects[ev.index];
+        if (flower) this.tweens.add({ targets: flower, scale: 1.4, duration: 120, yoyo: true });
+        this.vinesOpen = true;
+        this.drawFences();
+        audio.play('flower');
+        audio.vibrate(15);
         break;
       }
       case 'snowman': {

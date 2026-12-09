@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { COLORS } from '../config';
 import { nextMirrored } from '../core/heading';
-import { CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
+import { CORN_RADIUS, EGG_RADIUS, FLOWER_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type Curve, type GimmickId } from '../core/stage';
 import { palette } from '../theme';
 
 /**
@@ -223,6 +223,29 @@ export const createSnowPile = (scene: Phaser.Scene, x: number, y: number): Phase
   return scene.add.container(x, y, [g]);
 };
 
+/** 꽃 스위치: 줄기 위에 다섯 갈래 분홍 꽃잎(둥근 기둥과 헷갈리지 않게 물방울 모양)과 노란 꽃술 */
+export const createFlower = (scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container => {
+  const r = FLOWER_RADIUS;
+  const g = scene.add.graphics();
+  g.lineStyle(5, COLORS.ink).lineBetween(0, r * 0.4, 0, r * 1.15);
+  g.lineStyle(3, COLORS.vine).lineBetween(0, r * 0.4, 0, r * 1.15);
+  const leaf = [V(0, r * 0.95), V(r * 0.55, r * 0.7), V(r * 0.25, r * 1.05)];
+  g.fillStyle(COLORS.vine).fillPoints(leaf, true);
+  g.lineStyle(3, COLORS.ink).strokePoints(leaf, true);
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    // 물방울: 중심 쪽이 뾰족하고 바깥쪽이 넓다
+    const pts = [V(dx * r * 0.1, dy * r * 0.1), V(dx * r * 0.55 - dy * r * 0.42, dy * r * 0.55 + dx * r * 0.42), V(dx * r * 0.98, dy * r * 0.98), V(dx * r * 0.55 + dy * r * 0.42, dy * r * 0.55 - dx * r * 0.42)];
+    g.fillStyle(i % 2 === 0 ? COLORS.flower : mix(COLORS.flower, 0xffffff, 0.3)).fillPoints(pts, true);
+    g.lineStyle(3, COLORS.ink).strokePoints(pts, true);
+  }
+  g.fillStyle(COLORS.corn).fillCircle(0, 0, r * 0.26);
+  g.lineStyle(3, COLORS.ink).strokeCircle(0, 0, r * 0.26);
+  return scene.add.container(x, y, [g]);
+};
+
 /** 엄마닭이 입는 눈옷: 몸 둘레의 눈 테두리 + 목도리. back은 몸통 뒤, front는 몸통 앞에 둔다 */
 export const createSnowCoat = (scene: Phaser.Scene): { back: Phaser.GameObjects.Graphics; front: Phaser.GameObjects.Graphics } => {
   const back = scene.add.graphics();
@@ -249,7 +272,7 @@ export const createSnowman = (scene: Phaser.Scene, x: number, y: number): Phaser
   return scene.add.container(x, y, [g]);
 };
 
-export type WallKind = 'wall' | 'trampoline' | 'straw' | 'fence';
+export type WallKind = 'wall' | 'trampoline' | 'straw' | 'fence' | 'vine';
 
 interface BlockRect {
   readonly x: number;
@@ -439,6 +462,26 @@ const drawFence = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
   }
 };
 
+/** 덩굴 문: 짙은 초록 바탕에 엇갈려 감긴 덩굴 줄기와 잎. 갈색 벽돌 · 울타리 판자 · 노랑 짚단과 다른 초록 + 사선 무늬 */
+const drawVine = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
+  const d = alongBlock(g, b);
+  const base = COLORS.vine;
+  g.fillStyle(mix(base, 0x000000, 0.45)).fillRect(b.x, b.y, b.w, b.h);
+  const step = Math.max(22, d.thick * 1.1);
+  const count = Math.max(1, Math.round(d.span / step));
+  const w = d.span / count;
+  for (let i = 0; i < count; i++) {
+    const s = i * w;
+    for (const [width, color] of [[7, mix(base, 0x000000, 0.65)], [4, mix(base, 0xcfeab0, 0.25)]] as const) {
+      g.lineStyle(width, color);
+      d.line(s, 2, s + w, d.thick - 2);
+      d.line(s + w, 2, s, d.thick - 2);
+    }
+    const leaf = d.at(s + w / 2, d.thick / 2);
+    g.fillStyle(mix(base, 0xcfeab0, 0.45)).fillCircle(leaf.x, leaf.y, Math.max(3, d.thick * 0.16));
+  }
+};
+
 /** 벽 블록 그림 (재질 무늬로 기믹 구분, GDD 8.3) */
 export const drawBlock = (g: Phaser.GameObjects.Graphics, b: BlockRect & { type: WallKind }): void => {
   switch (b.type) {
@@ -453,6 +496,9 @@ export const drawBlock = (g: Phaser.GameObjects.Graphics, b: BlockRect & { type:
       break;
     case 'fence':
       drawFence(g, b);
+      break;
+    case 'vine':
+      drawVine(g, b);
       break;
   }
   g.lineStyle(4, COLORS.ink).strokeRect(b.x, b.y, b.w, b.h);
@@ -502,6 +548,10 @@ export const createGimmickIcon = (scene: Phaser.Scene, x: number, y: number, g: 
     case 'portal':
       fig = createPortal(scene, 0, 0);
       extent = PORTAL_RADIUS * 2.5;
+      break;
+    case 'flower':
+      fig = createFlower(scene, 0, 0);
+      extent = FLOWER_RADIUS * 2.7;
       break;
     default: {
       const gr = scene.add.graphics();

@@ -53,6 +53,7 @@ const GIMMICK_NAMES: Record<GimmickId, string> = {
   corn: '옥수수',
   fox: '여우',
   snow: '눈더미',
+  flower: '꽃 스위치',
 };
 
 const gimmickNames = (s: StageDef): string => {

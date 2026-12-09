@@ -38,6 +38,7 @@ const AREAS = [
   'select.area.snow',
   'select.area.cabin',
   'select.area.aurora',
+  'select.area.blossom',
 ] as const;
 
 export interface StageSelectData {

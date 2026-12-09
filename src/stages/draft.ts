@@ -42,6 +42,7 @@ export const applyDraft = (stage: StageDef, draft: Draft): StageDef => {
   const corns: Vec2[] = [];
   const foxes: Vec2[] = [];
   const snows: Vec2[] = [];
+  const flowers: Vec2[] = [];
   let egg = stage.egg;
   let launch = stage.launch;
 
@@ -63,16 +64,18 @@ export const applyDraft = (stage: StageDef, draft: Draft): StageDef => {
     else if (o.kind === 'corn') corns.push(at(state));
     else if (o.kind === 'fox') foxes.push(at(state));
     else if (o.kind === 'snow') snows.push(at(state));
+    else if (o.kind === 'flower') flowers.push(at(state));
     else if (o.kind === 'egg') egg = at(state);
     else launch = at(state);
   }
   for (const a of draft.added) {
-    if (a.kind === 'wall' || a.kind === 'trampoline' || a.kind === 'straw' || a.kind === 'fence') blocks.push(block(a.kind, a.state));
+    if (a.kind === 'wall' || a.kind === 'trampoline' || a.kind === 'straw' || a.kind === 'fence' || a.kind === 'vine') blocks.push(block(a.kind, a.state));
     else if (a.kind === 'pillar') curves.push({ shape: 'circle', c: at(a.state), r: a.r ?? 50 });
     else if (a.kind === 'portal') ends.set(a.name, at(a.state));
     else if (a.kind === 'corn') corns.push(at(a.state));
     else if (a.kind === 'fox') foxes.push(at(a.state));
     else if (a.kind === 'snow') snows.push(at(a.state));
+    else if (a.kind === 'flower') flowers.push(at(a.state));
     else throw new Error(`알 수 없는 물체: ${a.kind}`);
   }
   // 우물은 이름의 짝 글자(우물A1 · 우물A2)로 묶는다
@@ -86,5 +89,5 @@ export const applyDraft = (stage: StageDef, draft: Draft): StageDef => {
     const problem = curveProblem(cv);
     if (problem) throw new Error(problem);
   }
-  return { ...stage, bounceLimit: bounce?.to ?? stage.bounceLimit, egg, launch, blocks, curves, portals, corns, foxes, snows };
+  return { ...stage, bounceLimit: bounce?.to ?? stage.bounceLimit, egg, launch, blocks, curves, portals, corns, foxes, snows, flowers };
 };

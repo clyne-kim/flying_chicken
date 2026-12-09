@@ -54,6 +54,17 @@ export const drawBackdrop = (g: Phaser.GameObjects.Graphics, area: Area, stageId
     return;
   }
 
+  if (area === 'blossom') {
+    // 바닥에 옅게 흩어진 꽃잎
+    g.fillStyle(dark ? 0x5a3a4a : 0xf6d2dc, dark ? 0.7 : 0.8);
+    for (let i = 0; i < 20; i++) {
+      const px = x + 40 + r() * (w - 80);
+      const py = y + 40 + r() * (h - 80);
+      petal(g, px, py, 11 + r() * 6, r() * Math.PI * 2);
+    }
+    return;
+  }
+
   if (area === 'snow') {
     // 눈 결정 (여섯 갈래 선: 원 모양은 둥근 기둥과 헷갈리므로 쓰지 않는다)
     const flake = dark ? 0x3d4660 : 0xdde2f0;
@@ -134,6 +145,21 @@ export const drawBackdrop = (g: Phaser.GameObjects.Graphics, area: Area, stageId
 const hash = (stageId: number, i: number, salt = 0): number => rng(stageId * 977 + i * 7919 + salt * 104729)();
 
 /** 위쪽 HUD (일시정지 · 스테이지 · 발사 수) 아래 끝: 하늘은 여기서 바탕색으로 사라진다 */
+/** 꽃잎: 둥근 기둥과 헷갈리지 않게 원이 아닌 물방울(마름모 꼴) 모양 (GDD 8.4) */
+const petal = (g: Phaser.GameObjects.Graphics, cx: number, cy: number, size: number, angle: number): void => {
+  const ux = Math.cos(angle);
+  const uy = Math.sin(angle);
+  const vx = -uy;
+  const vy = ux;
+  const pts = [
+    new Phaser.Math.Vector2(cx + ux * size, cy + uy * size),
+    new Phaser.Math.Vector2(cx + vx * size * 0.45, cy + vy * size * 0.45),
+    new Phaser.Math.Vector2(cx - ux * size * 0.7, cy - uy * size * 0.7),
+    new Phaser.Math.Vector2(cx - vx * size * 0.45, cy - vy * size * 0.45),
+  ];
+  g.fillPoints(pts, true);
+};
+
 const SKY_END = ARENA.y;
 /** 아래쪽 HUD (튕김 점 · 안내 글자) 아래: 땅은 여기서 시작한다 */
 const GROUND_Y = ARENA.y + ARENA.h + 132;
@@ -193,7 +219,7 @@ export const drawSurround = (g: Phaser.GameObjects.Graphics, area: Area, stageId
 
   // 위쪽 하늘: 화면 맨 위에서 SKY_END까지 바탕색으로 옅어진다
   const skyTop = Math.min(v.top, 0);
-  const skyAlpha = { sunset: 0.95, farm: 0.85, barn: 0.7, snow: 0.85, cabin: 0.75, aurora: 0.95 }[area];
+  const skyAlpha = { sunset: 0.95, farm: 0.85, barn: 0.7, snow: 0.85, cabin: 0.75, aurora: 0.95, blossom: 0.85 }[area];
   g.fillGradientStyle(tint.sky, tint.sky, tint.background, tint.background, skyAlpha, skyAlpha, 0, 0);
   g.fillRect(v.left, skyTop, v.width, SKY_END - skyTop);
 
@@ -244,6 +270,32 @@ export const drawSurround = (g: Phaser.GameObjects.Graphics, area: Area, stageId
       if (py > v.bottom - 4) continue;
       const a = (hash(stageId, k, 19) - 0.5) * 1.2;
       g.lineBetween(px, py, px + Math.cos(a) * 18, py + Math.sin(a) * 18);
+    }
+    return;
+  }
+
+  if (area === 'blossom') {
+    if (dark) {
+      drawStars(g, v, stageId, tint.accent, 0.9);
+    }
+    // 흩날리는 꽃잎
+    g.fillStyle(dark ? 0xf6d3dd : 0xf4a9bd, dark ? 0.7 : 0.8);
+    for (const k of cells(v.left, v.right, 80)) {
+      for (let row = 0; 150 - row * 100 > v.top - 100; row++) {
+        const fx = k * 80 + hash(stageId, k, row) * 60;
+        const fy = 150 - row * 100 - hash(stageId, k, row + 50) * 90;
+        if (fy < v.top || fy > SKY_END - 30) continue;
+        petal(g, fx, fy, 8 + hash(stageId, k, row + 90) * 5, hash(stageId, k, row + 130) * Math.PI * 2);
+      }
+    }
+    // 꽃잎이 쌓인 길 + 풀 포기
+    fillGround(g, v, tint.ground, 0.95, (px) => GROUND_Y + Math.sin(px / 100) * 6);
+    g.fillStyle(dark ? 0xf6d3dd : 0xf4a9bd, dark ? 0.35 : 0.7);
+    for (const k of cells(v.left, v.right, 60)) {
+      const px = k * 60 + hash(stageId, k, 37) * 40;
+      const py = GROUND_Y + 18 + hash(stageId, k, 38) * Math.max(10, v.bottom - GROUND_Y - 36);
+      if (py > v.bottom - 6) continue;
+      petal(g, px, py, 7 + hash(stageId, k, 39) * 4, hash(stageId, k, 40) * Math.PI * 2);
     }
     return;
   }

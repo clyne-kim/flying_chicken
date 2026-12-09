@@ -217,10 +217,11 @@ export const resetThemeChoice = (): void => {
 /**
  * 스테이지 구역 (GDD 8.4). 1농장: 1~10 농장 마당 · 11~20 헛간 · 21~30 노을 언덕.
  * 2농장 (5.6): 31~40 눈 마당 · 41~50 통나무 오두막 · 51~60 오로라 밤
+ * 3농장 (5.7): 61~70 꽃길 (71~90 구역은 해당 스테이지를 만들 때 추가)
  */
-export type Area = 'farm' | 'barn' | 'sunset' | 'snow' | 'cabin' | 'aurora';
+export type Area = 'farm' | 'barn' | 'sunset' | 'snow' | 'cabin' | 'aurora' | 'blossom';
 
-export const AREA_ORDER: readonly Area[] = ['farm', 'barn', 'sunset', 'snow', 'cabin', 'aurora'];
+export const AREA_ORDER: readonly Area[] = ['farm', 'barn', 'sunset', 'snow', 'cabin', 'aurora', 'blossom'];
 
 /** 구역은 10스테이지마다 바뀐다. 마지막 구역 뒤의 번호는 마지막 구역으로 본다 */
 export const areaOf = (stageId: number): Area =>
@@ -251,6 +252,8 @@ export const AREA_TINTS: Record<ThemeName, Record<Area, AreaTint>> = {
     snow: { background: 0xeceef5, playfield: 0xf8f9fe, sky: 0xe6e9f3, ground: 0xe6eaf4, accent: 0xffffff },
     cabin: { background: 0xf8e9d8, playfield: 0xfdf3e7, sky: 0xf6e7d2, ground: 0xd9b48c, accent: 0xcfa87c },
     aurora: { background: 0xece9f7, playfield: 0xf6f3fc, sky: 0xe6e5f5, ground: 0xdad9ec, accent: 0xc2c3e2 },
+    // 3농장: 분홍 (GDD 5.7 초안. 주황 엄마닭 · 트램펄린 파랑을 가리지 않게 채도를 낮춘다)
+    blossom: { background: 0xfdeef0, playfield: 0xfff8f8, sky: 0xfbe3ea, ground: 0xf4d9e0, accent: 0xffffff },
   },
   dark: {
     farm: { background: 0x1a1c16, playfield: 0x262920, sky: 0x1b2433, ground: 0x2b3f26, accent: 0xe9e2c8 },
@@ -259,6 +262,7 @@ export const AREA_TINTS: Record<ThemeName, Record<Area, AreaTint>> = {
     snow: { background: 0x171a22, playfield: 0x232733, sky: 0x1c2236, ground: 0x303747, accent: 0xdfe6f5 },
     cabin: { background: 0x241812, playfield: 0x33231a, sky: 0x3a2418, ground: 0x4a3220, accent: 0x3f2b1e },
     aurora: { background: 0x10122a, playfield: 0x1c1f3a, sky: 0x16204a, ground: 0x2d3556, accent: 0xcfd8f0 },
+    blossom: { background: 0x24181d, playfield: 0x302228, sky: 0x3a2230, ground: 0x4a3040, accent: 0xf6d3dd },
   },
 };
 
