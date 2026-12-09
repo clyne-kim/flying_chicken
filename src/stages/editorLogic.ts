@@ -58,6 +58,9 @@ export const draftOf = (
   added: items.filter((i) => i.added).map((i) => ({ name: i.name, kind: i.kind, state: i.state, ...(i.r ? { r: i.r } : {}) })),
 });
 
+/** 검증한 B가 원본과 다를 때의 줄 (요청 받는 쪽이 설계값 B를 바꿀 때 참고) */
+export const verifiedBLine = (stage: number, from: number, to: number): string => `${stage}번 B ${from}→${to} (✔ 검증값)`;
+
 /** 튕김 한도를 바꾼 줄 */
 export const bounceLine = (stage: number, from: number, to: number): string => `${stage}번 튕김 ${from}→${to}`;
 

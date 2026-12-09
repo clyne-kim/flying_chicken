@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderEditorHtml } from '../src/stages/editorHtml';
 import { buildWorld } from '../src/core/stage';
 import { applyDraft } from '../src/stages/draft';
-import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from '../src/stages/editorLogic';
+import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis, verifiedBLine } from '../src/stages/editorLogic';
 import { STAGES } from '../src/stages/loadStages';
 import { stageObjects } from '../src/stages/objects';
 import release from '../src/stages/publishedRev.json';
@@ -29,6 +29,10 @@ it.skipIf(!outDir)('generate stage editor', () => {
 });
 
 describe('stage editor', () => {
+  it('writes the verified B line', () => {
+    expect(verifiedBLine(54, 5, 4)).toBe('54번 B 5→4 (✔ 검증값)');
+  });
+
   it('names every object uniquely within a stage', () => {
     for (const s of STAGES) {
       const names = stageObjects(s).map((o) => o.name);

@@ -1,10 +1,10 @@
 import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type StageDef } from '../core/stage';
-import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from './editorLogic';
+import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis, verifiedBLine } from './editorLogic';
 import { stageObjects } from './objects';
 
 /**
  * 휴대폰에서 물체를 옮기거나 블록 크기를 바꾸거나 추가 · 삭제하고 수정 요청 문장을 복사하는 편집기 (배포 웹의 /editor/). 외부 파일 없이 한 장.
- * 파일은 고치지 않는다. 규칙 검증 · 각도 폭 계산도 하지 않는다 (요청을 받은 쪽이 한다).
+ * 파일은 고치지 않는다. 편집기 자체는 규칙 검증 · 각도 폭 계산을 하지 않는다. "✔ 검증"은 게임 페이지(?verify=N, src/verify.ts)로 넘어가 저장한 편집본에 rules.ts를 돌린다.
  */
 export interface EditorMeta {
   readonly rev: number;
@@ -41,7 +41,7 @@ button[aria-pressed=true]{background:#e8762b;border-color:#e8762b;font-weight:70
 #bounceInfo{flex:1;margin:0;font-weight:700;text-align:center}#bounceInfo small{display:block;font-weight:400;color:#7a6352}
 #bounceInfo.warn small{color:#b3261e}
 #head{display:flex;gap:8px;align-items:center}
-#test{margin-left:auto;flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
+#verify{margin-left:auto;flex:none}#test{flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
 #info{font-weight:700;margin:0;min-height:21px;font-variant-numeric:tabular-nums}
 textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid #e6d5b8;padding:8px;font:14px/1.5 ui-monospace,monospace;background:#fff;color:inherit}
 #copy{flex:1;background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}`;
@@ -191,6 +191,8 @@ const lines = () => {
   const out = [];
   for (const s of STAGES) {
     if (limitOf(s) !== s.n) out.push(bounceLine(s.id, s.n, limitOf(s)));
+    const vb = verified(s);
+    if (vb && vb.b !== s.b) out.push(verifiedBLine(s.id, s.b, vb.b));
     for (const o of objectsOf(s)) {
       if (removed.has(keyOf(o, s))) out.push(removedLine(s.id, o.name, original(o)));
       else if (o.added) out.push(addedLine(s.id, o.name, stateOf(o, s), o.r));
@@ -207,6 +209,18 @@ const draft = (s) => draftOf(s.id, objectsOf(s).map((o) => ({name: o.name, kind:
 const save = () => {
   const drafts = STAGES.map(draft).filter((d) => d.bounce || d.changes.length + d.removed.length + d.added.length);
   try { localStorage.setItem(STORE, JSON.stringify(drafts)); } catch {}
+};
+/** 고친 판이 아니면 원본 B, 고쳤으면 ✔ 검증이 같은 편집본에서 잰 B. 아직 안 쟀거나 그 뒤에 또 고쳤으면 null */
+const edited = (s) => { const d = draft(s); return d.changes.length + d.removed.length + d.added.length > 0; };
+/** 배치만 본다 (튕김 한도 N을 바꿔도 B는 그대로) */
+const layoutSig = (s) => JSON.stringify({...draft(s), bounce: undefined});
+const verified = (s) => {
+  if (!edited(s)) return {b: s.b, passed: null};
+  try {
+    const v = JSON.parse(localStorage.getItem('flyingChicken.verified') || '{}')[s.id];
+    if (v && typeof v.b === 'number' && v.sig === layoutSig(s)) return {b: v.b, passed: v.passed};
+  } catch {}
+  return null;
 };
 /** 저장한 초안을 되살린다. 원래 좌표가 달라진 항목(그 사이 스테이지가 바뀜)은 버리고 그 수를 돌려준다 */
 const restore = () => {
@@ -263,11 +277,14 @@ const render = () => {
   }
   const n = limitOf(stage);
   // 별 3단계가 모두 나오려면 N이 ★3 기준보다 2 이상 커야 한다 (GDD 5.1)
-  const short = n < stage.b + 2;
-  $('bounceInfo').className = short ? 'warn' : '';
+  const v = verified(stage);
+  const b = v ? v.b : stage.b;
+  const short = n < b + 2;
+  $('bounceInfo').className = short || (v && v.passed === false) ? 'warn' : '';
   $('bounceInfo').textContent = '튕김 ' + n + (n === stage.n ? '' : ' (원래 ' + stage.n + ')');
   const hint = document.createElement('small');
-  hint.textContent = '★3 기준 ' + stage.b + '번' + (short ? ' · 규칙상 ' + (stage.b + 2) + ' 이상' : '');
+  hint.textContent = !v ? '★3 기준 원래 ' + stage.b + '번 · 고쳤으니 ✔ 검증으로 새 B 확인'
+    : '★3 기준 ' + b + '번' + (b !== stage.b ? ' (검증 · 원래 ' + stage.b + ')' : '') + (short ? ' · 규칙상 ' + (b + 2) + ' 이상' : '') + (v.passed === true ? ' · 규칙 통과' : v.passed === false ? ' · 규칙 위반' : '');
   $('bounceInfo').appendChild(hint);
   $('less').disabled = n <= 1;
   $('more').disabled = n >= MAX_N;
@@ -335,6 +352,11 @@ $('test').onclick = () => {
   try { localStorage.setItem('flyingChicken.playtest', JSON.stringify(draft(stage))); }
   catch { alert('저장 공간을 쓸 수 없어 테스트할 수 없습니다'); return; }
   location.href = '../?playtest=' + stage.id;
+};
+$('verify').onclick = () => {
+  try { localStorage.setItem('flyingChicken.verify', JSON.stringify(draft(stage))); }
+  catch { alert('저장 공간을 쓸 수 없어 검증할 수 없습니다'); return; }
+  location.href = '../?verify=' + stage.id;
 };
 $('stage').onchange = () => open(Number($('stage').value));
 $('prev').onclick = () => open(stage.id - 1);
@@ -404,12 +426,12 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <body>
 <main>
 <h1>배치 편집기</h1>
-<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 여기서는 규칙 검증을 하지 않습니다.</p>
+<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(편집본을 설계 규칙으로 검사하고, 새로 잰 B를 아래에 반영)을 누르세요.</p>
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
 <div class="row"><button id="less" aria-label="튕김 줄이기">튕김 −</button><p id="bounceInfo"></p><button id="more" aria-label="튕김 늘리기">튕김 +</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
 <div id="pad">
-<div id="head"><p id="info"></p><button id="test">▶ 테스트</button></div>
+<div id="head"><p id="info"></p><button id="verify">✔ 검증</button><button id="test">▶ 테스트</button></div>
 <div id="chips"></div>
 <div class="row"><button id="left">← 10</button><button id="up">↑ 10</button><button id="down">↓ 10</button><button id="right">→ 10</button><button id="undo">되돌리기</button></div>
 <div class="row" id="size" hidden><button id="narrow">가로 −10</button><button id="wide">가로 +10</button><button id="short">세로 −10</button><button id="tall">세로 +10</button></div>
@@ -425,6 +447,7 @@ const ARENA = ${json(ARENA)};
 const RADIUS = ${json(radius)};
 const MAX_N = ${MAX_BOUNCE_LIMIT};
 const bounceLine = ${bounceLine.toString()};
+const verifiedBLine = ${verifiedBLine.toString()};
 const movedPosition = ${movedPosition.toString()};
 const resizedAxis = ${resizedAxis.toString()};
 const changeLine = ${changeLine.toString()};
