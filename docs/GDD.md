@@ -1016,7 +1016,7 @@
   - [ ] 61스테이지 직접 플레이 확인 (꽃 → 문 → 알 흐름이 알아보이는지, 꽃 · 덩굴 문 그림과 소리)
   - [ ] 62~90 스테이지 제작 · 자동 검증, 5.7에 조합 표 추가
   - [x] 3농장 앱 내장: 벌통 과수원 · 꽃잎 밤 구역 배경 · 이름, 3농장 전환 연출(`farm.3.*`), 입구 표지판, 7개 언어 문구, 지도 색 (2026-12-09, 번역은 모델 초안)
-  - [ ] 게시 파일 `v3.json` 이중 게시, 새 스테이지 도착 안내, 2농장 앱 업데이트 유도
+  - [x] 게시 파일 `v3.json` 이중 게시(`v2.json`은 1~60), 2농장 앱 업데이트 유도 절차 (2026-12-09, [farm3-rollout.md](plans/farm3-rollout.md)). 새 스테이지 도착 안내는 별도 PR(#120). 남은 것은 실기기 확인 · 스토어 출시 · `stages:publish`
   - [ ] 3농장 문구 번역 검수 (M6 전): `farm.3.label` · `farm.3.name` · `farm.3.text` · `select.farm3.locked` · `select.farm3.gate` · `select.area.blossom` · `select.area.orchard` · `select.area.petal` · `gimmick.flower.title` · `gimmick.flower.text`. 줄바꿈 위치와 긴 이름의 글자 넘침도 같이 확인
   - [ ] `Area` 3종 · 배경 · 구역 이름 · 농장 전환 연출 · 스테이지 선택 표지판
   - [ ] 전부 클리어 엔딩(7.5)을 90스테이지로 이동

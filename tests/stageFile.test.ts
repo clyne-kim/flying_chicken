@@ -6,7 +6,7 @@ import release from '../src/stages/publishedRev.json';
 import raw from '../src/stages/stages.json';
 import { STAGES, parseStage, type RawStage } from '../src/stages/loadStages';
 import { STAGE_CACHE_KEY, refreshCache, selectStages } from '../src/stages/remote';
-import { MAX_STAGES, STAGE_SCHEMA, layoutKey, parseStageFile, type StageSet } from '../src/stages/stageFile';
+import { LEGACY_MAX_STAGES, LEGACY_SCHEMA, MAX_STAGES, STAGE_SCHEMA, layoutKey, parseStageFile, type StageSet } from '../src/stages/stageFile';
 
 const bundled: StageSet = { rev: 3, stages: STAGES };
 const stagesRaw = raw as unknown as RawStage[];
@@ -72,6 +72,30 @@ describe('stage selection', () => {
     expect(await refreshCache(bundled, store, async () => '<html>')).toBe('failed');
     expect(await refreshCache(bundled, store, () => Promise.reject(new Error('offline')))).toBe('failed');
     expect(store.map.get(STAGE_CACHE_KEY)).toBe(file(5));
+  });
+});
+
+describe('stage count limit', () => {
+  const more = (n: number): unknown => [...stagesRaw, ...Array.from({ length: n }, (_, i) => ({ ...stagesRaw[0], id: stagesRaw.length + i + 1 }))];
+
+  it('stops at the build limit (farm 3 ends at 90)', () => {
+    expect(MAX_STAGES).toBe(90);
+    expect(() => parseStageFile(file(4, more(MAX_STAGES - stagesRaw.length)), STAGES.length)).not.toThrow();
+    expect(() => parseStageFile(file(4, more(MAX_STAGES - stagesRaw.length + 1)), STAGES.length)).toThrow();
+  });
+});
+
+describe('legacy stage file (v2, for apps with 2 farms)', () => {
+  const text = readFileSync(new URL(`../public/stages/v${LEGACY_SCHEMA}.json`, import.meta.url), 'utf8');
+
+  it('is readable under the old rules: schema 2, at most 60 stages', () => {
+    expect(parseStageFile(text, 1, LEGACY_SCHEMA, LEGACY_MAX_STAGES).stages.length).toBeLessThanOrEqual(LEGACY_MAX_STAGES);
+    // 새 앱의 파일을 이전 앱 규칙으로 읽으면 거부된다 (형식 번호가 다르다)
+    expect(() => parseStageFile(text, 1)).toThrow();
+  });
+
+  it('has nothing an old app cannot read', () => {
+    expect(text).not.toMatch(/"flowers"|"vine"|"flower"/);
   });
 });
 
