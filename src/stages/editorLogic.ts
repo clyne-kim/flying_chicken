@@ -42,6 +42,20 @@ export const changeLine = (stage: number, name: string, from: readonly number[],
   return line;
 };
 
+/**
+ * 편집 상태를 초안(draft.ts의 Draft)으로. items는 스테이지의 물체와 추가한 물체.
+ * 요청 문장과 같은 상태에서 만들어야 시험한 것과 요청하는 것이 같다
+ */
+export const draftOf = (
+  stageId: number,
+  items: readonly { name: string; kind: string; original: number[]; state: number[]; added?: boolean; removed?: boolean; r?: number }[],
+) => ({
+  stageId,
+  changes: items.filter((i) => !i.added && !i.removed && i.state.join() !== i.original.join()).map((i) => ({ name: i.name, from: i.original, to: i.state })),
+  removed: items.filter((i) => !i.added && i.removed).map((i) => ({ name: i.name, from: i.original })),
+  added: items.filter((i) => i.added).map((i) => ({ name: i.name, kind: i.kind, state: i.state, ...(i.r ? { r: i.r } : {}) })),
+});
+
 /** 새로 넣은 물체의 줄. state는 [x, y] 또는 블록의 [x, y, w, h], r은 원형 기둥의 반지름 */
 export const addedLine = (stage: number, name: string, state: readonly number[], r?: number): string => {
   const [x, y, w, h] = state as [number, number, number?, number?];
