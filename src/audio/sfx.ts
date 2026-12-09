@@ -153,6 +153,13 @@ export const SFX = {
     osc(ctx, env(ctx, out, t + 0.08, 0.12, 0.004, 0.2), 'triangle', t + 0.08, 0.22, 1318.5);
   },
 
+  /** 덩굴이 풀리는 소리: 잎이 스치는 '사르르' */
+  vine: (ctx, out) => {
+    const t = ctx.currentTime;
+    noise(ctx, filter(ctx, env(ctx, out, t, 0.16, 0.03, 0.42), 'bandpass', 2600, 0.9), t, 0.5);
+    noise(ctx, filter(ctx, env(ctx, out, t + 0.12, 0.09, 0.02, 0.3), 'highpass', 4200), t + 0.12, 0.35);
+  },
+
   /** 눈옷이 막아 줌: '퍽' 하고 반짝 */
   snowman: (ctx, out) => {
     const t = ctx.currentTime;

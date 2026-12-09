@@ -462,23 +462,167 @@ const drawFence = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
   }
 };
 
-/** 덩굴 문: 짙은 초록 바탕에 엇갈려 감긴 덩굴 줄기와 잎. 갈색 벽돌 · 울타리 판자 · 노랑 짚단과 다른 초록 + 사선 무늬 */
-const drawVine = (g: Phaser.GameObjects.Graphics, b: BlockRect): void => {
+/** 잎 한 장 (뿌리 (x0, y0)에서 뾰족한 끝 (x1, y1)까지, 폭 w). 가운데 잎맥이 있다 */
+const drawLeaf = (g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, w: number, color: number, alpha: number): void => {
+  const mx = (x0 + x1) / 2;
+  const my = (y0 + y1) / 2;
+  const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const nx = (-(y1 - y0) / len) * w;
+  const ny = ((x1 - x0) / len) * w;
+  const at = (f: number, k: number) => V(x0 + (x1 - x0) * f + nx * k, y0 + (y1 - y0) * f + ny * k);
+  // 뿌리에서 좁게 시작해 가운데가 가장 넓고 끝이 뾰족한 잎
+  const pts = [V(x0, y0), at(0.22, 0.62), at(0.5, 1), at(0.78, 0.6), V(x1, y1), at(0.78, -0.6), at(0.5, -1), at(0.22, -0.62)];
+  void mx;
+  void my;
+  g.fillStyle(color, alpha).fillPoints(pts, true);
+  g.lineStyle(1.5, mix(color, 0x000000, 0.6), alpha).strokePoints(pts, true);
+  g.lineStyle(1, mix(color, 0xffffff, 0.45), alpha * 0.8).lineBetween(x0, y0, x1 - (x1 - x0) * 0.12, y1 - (y1 - y0) * 0.12);
+};
+
+/** 떨어지는 잎 하나 (장면의 연출용 조각). 컨테이너 가운데가 잎의 가운데 */
+export const createVineLeaf = (scene: Phaser.Scene, x: number, y: number, size: number, tone: number): Phaser.GameObjects.Graphics => {
+  const g = scene.add.graphics({ x, y });
+  drawLeaf(g, -size, 0, size, 0, size * 0.42, mix(COLORS.vine, 0x9be37a, tone), 1);
+  return g;
+};
+
+/**
+ * 덩굴 문 (GDD 4.2.2, 5.7): 세 가닥이 꼬여 감긴 덩굴 줄기에 잎과 꽃눈이 달려 있다.
+ * open 0 = 닫힘, 1 = 모두 풀려 사라짐. 풀리는 동안 꼬임이 느슨해지고 (줄기가 펴지고),
+ * 잎이 하나씩 시들며, 줄기는 가운데에서 양쪽 벽 쪽으로 감겨 들어간다.
+ * 무늬는 충돌 판정인 블록 사각형 밖으로 나가지 않는다. 갈색 벽돌 · 울타리 판자 · 노랑 짚단과 다른 초록이다.
+ */
+export const drawVineDoor = (g: Phaser.GameObjects.Graphics, b: BlockRect, open = 0): void => {
   const d = alongBlock(g, b);
+  const L = d.span;
+  const T = d.thick;
+  const p = Math.max(0, Math.min(1, open));
   const base = COLORS.vine;
-  g.fillStyle(mix(base, 0x000000, 0.45)).fillRect(b.x, b.y, b.w, b.h);
-  const step = Math.max(22, d.thick * 1.1);
-  const count = Math.max(1, Math.round(d.span / step));
-  const w = d.span / count;
-  for (let i = 0; i < count; i++) {
-    const s = i * w;
-    for (const [width, color] of [[7, mix(base, 0x000000, 0.65)], [4, mix(base, 0xcfeab0, 0.25)]] as const) {
-      g.lineStyle(width, color);
-      d.line(s, 2, s + w, d.thick - 2);
-      d.line(s + w, 2, s, d.thick - 2);
+  const clampT = (t: number): number => Math.max(2.5, Math.min(T - 2.5, t));
+  const pt = (s: number, t: number) => d.at(s, clampT(t));
+  /** 양 끝 벽에서 가운데 쪽으로 남아 있는 길이 */
+  const reach = (L / 2) * (1 - p);
+  const visible = (s: number): boolean => s <= reach || s >= L - reach;
+
+  // 바탕: 촘촘한 덩굴 덩어리의 그늘. 풀리면 옅어진다
+  const shade = Math.max(0, 1 - p * 8);
+  const spanRect = (a0: number, a1: number) => {
+    const q0 = d.at(a0, 0);
+    const q1 = d.at(a1, T);
+    return { x: Math.min(q0.x, q1.x), y: Math.min(q0.y, q1.y), w: Math.abs(q1.x - q0.x), h: Math.abs(q1.y - q0.y) };
+  };
+  const spanList: [number, number][] = p <= 0 ? [[0, L]] : [[0, reach], [L - reach, L]];
+  if (shade > 0) {
+    for (const [a0, a1] of spanList) {
+      if (a1 - a0 < 1) continue;
+      const r = spanRect(a0, a1);
+      g.fillStyle(mix(base, 0x000000, 0.62), shade).fillRect(r.x, r.y, r.w, r.h);
     }
-    const leaf = d.at(s + w / 2, d.thick / 2);
-    g.fillStyle(mix(base, 0xcfeab0, 0.45)).fillCircle(leaf.x, leaf.y, Math.max(3, d.thick * 0.16));
+  }
+
+  // 줄기 세 가닥: 사인 곡선이 120°씩 어긋나 꼬인다. 풀릴수록 진폭이 줄고 주기가 길어진다
+  const amp = T * 0.27 * (1 - 0.55 * p);
+  const k = 0.17 * (1 - 0.5 * p);
+  // 마디마다 굵기와 물결이 조금씩 달라 기계로 짠 것처럼 보이지 않게 한다
+  const wobble = (i: number, s: number): number => 1 + 0.22 * Math.sin(s * 0.043 + i * 1.7 + b.x * 0.01) + 0.1 * Math.sin(s * 0.11 + i * 4.1);
+  const tOf = (i: number, s: number): number => T / 2 + amp * wobble(i, s) * Math.sin(k * s + i * 2.094);
+  const tones = [base, mix(base, 0x9be37a, 0.22), mix(base, 0x000000, 0.18)];
+  const strokeStrand = (i: number, from: number, to: number, w: number, color: number, alpha: number, lift = 0): void => {
+    if (to - from < 1) return;
+    g.lineStyle(w, color, alpha);
+    g.beginPath();
+    for (let s = from; s <= to + 0.01; s += 3) {
+      const q = pt(Math.min(s, to), tOf(i, Math.min(s, to)) + lift);
+      if (s === from) g.moveTo(q.x, q.y);
+      else g.lineTo(q.x, q.y);
+    }
+    g.strokePath();
+  };
+  const spans: [number, number][] = [[0, reach], [L - reach, L]];
+  for (const [i, w, color, alpha, lift] of [
+    [0, 9, mix(base, 0x000000, 0.7), 1, 0],
+    [1, 9, mix(base, 0x000000, 0.7), 1, 0],
+    [2, 9, mix(base, 0x000000, 0.7), 1, 0],
+  ] as const) for (const [a0, a1] of spans) strokeStrand(i, a0, a1, w, color, alpha * (0.55 + 0.45 * shade), lift);
+  for (let i = 0; i < 3; i++) {
+    for (const [a0, a1] of spans) {
+      strokeStrand(i, a0, a1, 6, tones[i]!, 1);
+      strokeStrand(i, a0, a1, 1.8, mix(tones[i]!, 0xe6ffc9, 0.55), 0.85, -1.6);
+    }
+  }
+
+  // 잎: 줄기를 따라 어긋나게. 먼저 시드는 잎부터 (풀리는 순서가 제각각)
+  const n = Math.max(2, Math.round(L / 20));
+  for (let j = 0; j < n; j++) {
+    const r1 = noise(b.x + j, b.y, 31);
+    const r2 = noise(b.x + j, b.y, 32);
+    const r3 = noise(b.x + j, b.y, 33);
+    const s = ((j + 0.5) * L) / n + (r1 - 0.5) * 8;
+    if (!visible(s)) continue;
+    const fade = 1 - Math.max(0, Math.min(1, (p - r2 * 0.5) / 0.3));
+    if (fade <= 0.02) continue;
+    const i = j % 3;
+    const t = tOf(i, s);
+    const side = r3 > 0.5 ? 1 : -1;
+    const ang = side * (0.7 + r1 * 0.6);
+    const len = 13 + r2 * 9;
+    const root = pt(s, t);
+    const tip = pt(s + Math.cos(ang) * len, t + Math.sin(ang) * len);
+    drawLeaf(g, root.x, root.y, tip.x, tip.y, 5 + r3 * 2, mix(base, 0x9be37a, 0.2 + r1 * 0.55), fade);
+  }
+
+  // 꽃눈: 꽃 스위치와 이어지는 작은 분홍 봉오리 (닫혀 있을 때만)
+  const bud = Math.max(0, 1 - p * 2.5);
+  if (bud > 0) {
+    for (const f of [0.22, 0.5, 0.78]) {
+      const s = L * f;
+      if (!visible(s)) continue;
+      const q = pt(s, tOf(1, s));
+      g.fillStyle(COLORS.flower, bud).fillCircle(q.x, q.y, 3.4);
+      g.fillStyle(COLORS.corn, bud).fillCircle(q.x, q.y, 1.4);
+    }
+  }
+
+  // 풀려 감기는 끝: 줄기 끝이 작은 소용돌이로 말린다
+  if (p > 0.02 && p < 0.98) {
+    for (const [s, dir] of [[reach, 1], [L - reach, -1]] as const) {
+      g.lineStyle(2.4, tones[1]!, 1);
+      g.beginPath();
+      for (let a = 0; a <= Math.PI * 3.2; a += 0.35) {
+        const rad = 1.2 + a * 0.9;
+        const q = pt(s + dir * (rad * Math.cos(a) * 0.9), T / 2 + rad * Math.sin(a) * 0.9);
+        if (a === 0) g.moveTo(q.x, q.y);
+        else g.lineTo(q.x, q.y);
+      }
+      g.strokePath();
+    }
+  }
+
+  // 가는 덩굴손: 줄기에서 뻗어 나와 말린 실 (닫혀 있을 때)
+  if (bud > 0) {
+    for (const f of [0.12, 0.37, 0.64, 0.9]) {
+      const s0 = L * f + (noise(b.x, b.y, f * 100) - 0.5) * 10;
+      if (!visible(s0)) continue;
+      const side = noise(b.x, b.y, f * 50) > 0.5 ? 1 : -1;
+      g.lineStyle(1.6, mix(base, 0xcfeab0, 0.4), bud);
+      g.beginPath();
+      for (let a = 0; a <= Math.PI * 2.4; a += 0.3) {
+        const rad = 0.8 + a * 1.1;
+        const q = pt(s0 + rad * Math.cos(a) * 1.2, tOf(0, s0) + side * (4 + rad * Math.sin(a)));
+        if (a === 0) g.moveTo(q.x, q.y);
+        else g.lineTo(q.x, q.y);
+      }
+      g.strokePath();
+    }
+  }
+
+  // 테두리 (충돌 판정 사각형). 줄기가 풀리면 옅어진다
+  if (shade > 0) {
+    for (const [a0, a1] of spanList) {
+      if (a1 - a0 < 1) continue;
+      const r = spanRect(a0, a1);
+      g.lineStyle(4, COLORS.ink, shade).strokeRect(r.x, r.y, r.w, r.h);
+    }
   }
 };
 
@@ -498,8 +642,8 @@ export const drawBlock = (g: Phaser.GameObjects.Graphics, b: BlockRect & { type:
       drawFence(g, b);
       break;
     case 'vine':
-      drawVine(g, b);
-      break;
+      drawVineDoor(g, b, 0);
+      return;
   }
   g.lineStyle(4, COLORS.ink).strokeRect(b.x, b.y, b.w, b.h);
 };

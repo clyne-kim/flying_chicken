@@ -33,7 +33,7 @@ import { passAvailable } from '../purchases';
 import { areaTint, palette } from '../theme';
 import { readTuning, type Tuning } from '../tuning';
 import { areaOf, drawBackdrop, drawSurround } from '../ui/backdrop';
-import { createChick, createCorn, createEgg, createFlower, createFox, createHen, createPortal, createSnowCoat, createSnowPile, createSnowman, drawBlock, drawCurve, drawEggCrack, portalColor, type HenFigure } from '../ui/figures';
+import { createChick, createCorn, createEgg, createFlower, createFox, createHen, createVineLeaf, createPortal, createSnowCoat, createSnowPile, createSnowman, drawBlock, drawCurve, drawEggCrack, drawVineDoor, portalColor, type HenFigure } from '../ui/figures';
 import { button, drawCard, drawGoldenFeed, drawStar, goldenFeedChip, fitWidth, icons, label, scrim, type GoldenFeedChip } from '../ui/widgets';
 import { createFarmIntro } from '../ui/farm';
 import { createPassCard } from '../ui/passCard';
@@ -59,6 +59,13 @@ const gimmickInfo = (g: GimmickId) => ({
 
 /** ★2 구간 점 색 (스테이지 선택 화면의 ★2 후광과 같은 은색) */
 const SILVER = 0xc9ced6;
+
+const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
+
+/** 꽃 스위치 연출 시간 (ms): 덩굴이 풀리는 시간 · 그동안 비행을 멈추는 시간 · 다시 자라는 시간 */
+const VINE_UNWIND_MS = 650;
+const VINE_HOLD_MS = 360;
+const VINE_GROW_MS = 420;
 
 type Phase = 'intro' | 'ready' | 'aiming' | 'flying' | 'hatching';
 
@@ -111,6 +118,11 @@ export class GameScene extends Phaser.Scene {
   private flowerObjects: Phaser.GameObjects.Container[] = [];
   /** 이번 비행에서 꽃 스위치를 지나 덩굴 문이 열렸는지 */
   private vinesOpen = false;
+  /** 덩굴 문이 풀린 정도 (0 닫힘 ~ 1 모두 풀려 사라짐). 풀리고 다시 자라는 연출 때 바뀐다 */
+  private vineState = { open: 0 };
+  private vineLayer!: Phaser.GameObjects.Graphics;
+  /** 꽃 스위치를 지난 직후 비행을 잠깐 멈춰 덩굴이 풀리는 모습을 보여주는 남은 시간 (ms) */
+  private holdMs = 0;
   /** 이번 비행에서 여우 자리에 세운 눈사람 */
   private snowmanObjects: Phaser.GameObjects.Container[] = [];
   /** 엄마닭이 입은 눈옷 (입었을 때만 보인다) */
@@ -179,6 +191,8 @@ export class GameScene extends Phaser.Scene {
     this.shots = 0;
     this.broken = [];
     this.vinesOpen = false;
+    this.vineState = { open: 0 };
+    this.holdMs = 0;
     this.edgeItems = [];
 
     // 진행 중인 판이 날아가지 않게, 창 크기가 바뀌면 다시 시작하지 않고 카메라와 가장자리 HUD만 옮긴다
@@ -195,7 +209,9 @@ export class GameScene extends Phaser.Scene {
     this.world = buildWorld(this.stage);
     this.stageLayer = this.add.graphics();
     this.fenceLayer = this.add.graphics();
+    this.vineLayer = this.add.graphics();
     this.drawStage();
+    this.drawVines();
     this.egg = createEgg(this, this.stage.egg.x, this.stage.egg.y);
     this.previewGfx = this.add.graphics().setDepth(5);
     const hen = createHen(this);
@@ -316,10 +332,9 @@ export class GameScene extends Phaser.Scene {
     // 덩굴 문은 꽃 스위치로 열린 뒤 비행이 끝나면 다시 닫힌다
     if (this.vinesOpen) {
       this.vinesOpen = false;
-      this.drawFences();
-      this.fenceLayer.setAlpha(0);
-      this.tweens.add({ targets: this.fenceLayer, alpha: 1, duration: 220 });
+      this.growVines();
     }
+    this.holdMs = 0;
     this.flowerObjects.forEach((o) => o.setVisible(true).setScale(1));
     // 옥수수는 발사마다 다시 나타난다
     this.cornObjects.forEach((o) => o.setVisible(true).setScale(1));
@@ -392,7 +407,6 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     this.stage.blocks.forEach((b, i) => {
       if (b.type === 'fence' && !this.broken.includes(i)) drawBlock(g, b);
-      if (b.type === 'vine' && !this.vinesOpen) drawBlock(g, b);
     });
   }
 
@@ -1196,8 +1210,12 @@ export class GameScene extends Phaser.Scene {
       if (store.canLaunch()) this.updateEmptyCard(); // 시간 충전으로 다시 발사 가능
     }
     if (this.paused || this.phase !== 'flying' || !this.flight) return;
+    if (this.holdMs > 0) {
+      this.holdMs -= deltaMs;
+      return;
+    }
     this.accumulator = Math.min(this.accumulator + deltaMs / 1000, 0.25);
-    while (this.accumulator >= FIXED_DT && this.flight && this.phase === 'flying') {
+    while (this.accumulator >= FIXED_DT && this.flight && this.phase === 'flying' && this.holdMs <= 0) {
       this.accumulator -= FIXED_DT;
       const res = step(this.flight, this.world, this.tuning.params);
       this.flight = res.flight;
@@ -1252,8 +1270,12 @@ export class GameScene extends Phaser.Scene {
         const flower = this.flowerObjects[ev.index];
         if (flower) this.tweens.add({ targets: flower, scale: 1.4, duration: 120, yoyo: true });
         this.vinesOpen = true;
-        this.drawFences();
+        if (flower) this.flowerBurst(flower.x, flower.y);
+        this.unwindVines();
+        // 덩굴이 풀리는 동안 비행을 잠깐 멈춰, 문이 열리는 모습을 보고 지나가게 한다 (경로 · 판정은 그대로)
+        if (this.stage.blocks.some((b) => b.type === 'vine')) this.holdMs = VINE_HOLD_MS;
         audio.play('flower');
+        audio.play('vine');
         audio.vibrate(15);
         break;
       }
@@ -1322,6 +1344,81 @@ export class GameScene extends Phaser.Scene {
         duration: Phaser.Math.Between(380, 560),
         ease: 'Quad.Out',
         onComplete: () => f.destroy(),
+      });
+    }
+  }
+
+  /** 덩굴 문 그림을 지금 풀린 정도로 다시 그린다 */
+  private drawVines(): void {
+    const g = this.vineLayer;
+    g.clear();
+    if (this.vineState.open >= 1) return;
+    for (const b of this.stage.blocks) if (b.type === 'vine') drawVineDoor(g, b, this.vineState.open);
+  }
+
+  /** 꽃 스위치: 덩굴이 풀리며 양쪽 벽으로 감겨 들어가고 잎이 떨어진다 */
+  private unwindVines(): void {
+    this.tweens.killTweensOf(this.vineState);
+    this.tweens.add({
+      targets: this.vineState,
+      open: 1,
+      duration: VINE_UNWIND_MS,
+      ease: 'Quad.Out',
+      onUpdate: () => this.drawVines(),
+      onComplete: () => this.drawVines(),
+    });
+    for (const b of this.stage.blocks) {
+      if (b.type !== 'vine') continue;
+      for (let i = 0; i < 9; i++) {
+        const x = b.x + Phaser.Math.FloatBetween(8, Math.max(9, b.w - 8));
+        const y = b.y + Phaser.Math.FloatBetween(4, Math.max(5, b.h - 4));
+        const leaf = createVineLeaf(this, x, y, Phaser.Math.Between(7, 11), Phaser.Math.FloatBetween(0.1, 0.7)).setDepth(5).setAngle(Phaser.Math.Between(0, 359));
+        this.tweens.add({
+          targets: leaf,
+          x: x + Phaser.Math.Between(-36, 36),
+          y: y + Phaser.Math.Between(50, 120),
+          angle: leaf.angle + Phaser.Math.Between(-200, 200),
+          alpha: 0,
+          delay: Phaser.Math.Between(0, 220),
+          duration: Phaser.Math.Between(520, 820),
+          ease: 'Quad.In',
+          onComplete: () => leaf.destroy(),
+        });
+      }
+    }
+  }
+
+  /** 다음 발사: 덩굴이 양쪽 벽에서 가운데로 다시 자라 문을 닫는다 */
+  private growVines(): void {
+    this.tweens.killTweensOf(this.vineState);
+    this.tweens.add({
+      targets: this.vineState,
+      open: 0,
+      duration: VINE_GROW_MS,
+      ease: 'Sine.Out',
+      onUpdate: () => this.drawVines(),
+      onComplete: () => this.drawVines(),
+    });
+  }
+
+  /** 꽃 스위치에 닿으면 분홍 꽃잎이 사방으로 흩날린다 */
+  private flowerBurst(x: number, y: number): void {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Phaser.Math.FloatBetween(-0.25, 0.25);
+      const d = Phaser.Math.Between(50, 95);
+      const petal = this.add.graphics({ x, y }).setDepth(5).setAngle(Phaser.Math.Between(0, 359));
+      const size = Phaser.Math.Between(9, 13);
+      petal.fillStyle(i % 2 === 0 ? COLORS.flower : 0xffd1e0, 1).fillPoints([V(size, 0), V(0, size * 0.45), V(-size * 0.7, 0), V(0, -size * 0.45)], true);
+      petal.lineStyle(2, COLORS.ink).strokePoints([V(size, 0), V(0, size * 0.45), V(-size * 0.7, 0), V(0, -size * 0.45)], true);
+      this.tweens.add({
+        targets: petal,
+        x: x + Math.cos(a) * d,
+        y: y + Math.sin(a) * d + 14,
+        angle: petal.angle + Phaser.Math.Between(-220, 220),
+        alpha: 0,
+        duration: Phaser.Math.Between(480, 700),
+        ease: 'Quad.Out',
+        onComplete: () => petal.destroy(),
       });
     }
   }
