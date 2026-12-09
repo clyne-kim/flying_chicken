@@ -1,5 +1,5 @@
-import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type StageDef } from '../core/stage';
-import { addedLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from './editorLogic';
+import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type StageDef } from '../core/stage';
+import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from './editorLogic';
 import { stageObjects } from './objects';
 
 /**
@@ -16,7 +16,7 @@ const data = (stages: readonly StageDef[]) =>
     // 테두리 곡면의 모양은 그 물체에 붙인다 (삭제하면 같이 사라지게). 순서는 stageObjects의 곡면 순서와 같다
     const outlines = s.curves.filter((cv) => cv.shape !== 'circle').map((cv) => curveOutline(cv).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '));
     let next = 0;
-    return { id: s.id, objects: stageObjects(s).map((o) => (o.fixed ? { ...o, points: outlines[next++] } : o)) };
+    return { id: s.id, n: s.bounceLimit, b: s.designMinBounces, objects: stageObjects(s).map((o) => (o.fixed ? { ...o, points: outlines[next++] } : o)) };
   });
 
 const STYLE = `
@@ -31,13 +31,15 @@ h1{font-size:19px;margin:4px 0}.sub{color:#7a6352;font-size:12px;margin:0 0 6px}
 .row{display:flex;gap:6px;align-items:center;margin:6px 0}
 button,select{min-height:44px;border-radius:12px;border:1px solid #e6d5b8;background:#fff;color:inherit;font:inherit;padding:0 12px}
 select{flex:1}
-svg{display:block;width:100%;height:auto;max-height:55vh;max-height:55dvh;touch-action:none;-webkit-user-select:none;user-select:none}
+svg{display:block;width:100%;height:auto;max-height:50vh;max-height:50dvh;touch-action:none;-webkit-user-select:none;user-select:none}
 #chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}#chips button{flex:none}
 button:disabled{opacity:.4}
 button[aria-pressed=true]{background:#e8762b;border-color:#e8762b;font-weight:700}
 #pad{position:sticky;bottom:0;background:#fff4e0;padding:6px 0 env(safe-area-inset-bottom);border-top:1px solid #e6d5b8}
 #pad .row button{flex:1;padding:0}
 #size[hidden]{display:none}
+#bounceInfo{flex:1;margin:0;font-weight:700;text-align:center}#bounceInfo small{display:block;font-weight:400;color:#7a6352}
+#bounceInfo.warn small{color:#b3261e}
 #head{display:flex;gap:8px;align-items:center}
 #test{margin-left:auto;flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
 #info{font-weight:700;margin:0;min-height:21px;font-variant-numeric:tabular-nums}
@@ -56,6 +58,8 @@ const moved = new Map();
 const removed = new Set();
 /** 새로 넣은 물체: 스테이지 번호 → 목록 */
 const added = new Map();
+/** 바꾼 튕김 한도: 스테이지 번호 → N */
+const bounces = new Map();
 /** 이름 번호는 삭제해도 다시 쓰지 않는다 */
 const issued = new Map();
 let stage = STAGES[0];
@@ -185,19 +189,23 @@ const describe = () => {
 
 const lines = () => {
   const out = [];
-  for (const s of STAGES) for (const o of objectsOf(s)) {
-    if (removed.has(keyOf(o, s))) out.push(removedLine(s.id, o.name, original(o)));
-    else if (o.added) out.push(addedLine(s.id, o.name, stateOf(o, s), o.r));
-    else if (moved.has(keyOf(o, s))) out.push(changeLine(s.id, o.name, original(o), moved.get(keyOf(o, s))));
+  for (const s of STAGES) {
+    if (limitOf(s) !== s.n) out.push(bounceLine(s.id, s.n, limitOf(s)));
+    for (const o of objectsOf(s)) {
+      if (removed.has(keyOf(o, s))) out.push(removedLine(s.id, o.name, original(o)));
+      else if (o.added) out.push(addedLine(s.id, o.name, stateOf(o, s), o.r));
+      else if (moved.has(keyOf(o, s))) out.push(changeLine(s.id, o.name, original(o), moved.get(keyOf(o, s))));
+    }
   }
   return out;
 };
 
 /** 편집 상태는 저장해 둔다 (테스트를 하고 돌아와도 남게) */
 const STORE = 'flyingChicken.editor';
-const draft = (s) => draftOf(s.id, objectsOf(s).map((o) => ({name: o.name, kind: o.kind, r: o.r, added: o.added, removed: removed.has(keyOf(o, s)), original: original(o), state: stateOf(o, s)})));
+const limitOf = (s) => bounces.has(s.id) ? bounces.get(s.id) : s.n;
+const draft = (s) => draftOf(s.id, objectsOf(s).map((o) => ({name: o.name, kind: o.kind, r: o.r, added: o.added, removed: removed.has(keyOf(o, s)), original: original(o), state: stateOf(o, s)})), {from: s.n, to: limitOf(s)});
 const save = () => {
-  const drafts = STAGES.map(draft).filter((d) => d.changes.length + d.removed.length + d.added.length);
+  const drafts = STAGES.map(draft).filter((d) => d.bounce || d.changes.length + d.removed.length + d.added.length);
   try { localStorage.setItem(STORE, JSON.stringify(drafts)); } catch {}
 };
 /** 저장한 초안을 되살린다. 원래 좌표가 달라진 항목(그 사이 스테이지가 바뀜)은 버리고 그 수를 돌려준다 */
@@ -214,6 +222,7 @@ const restore = () => {
       dropped++;
       return null;
     };
+    if (d.bounce) { if (d.bounce.from === s.n) bounces.set(s.id, d.bounce.to); else dropped++; }
     for (const c of d.changes) { const o = match(c); if (o) moved.set(keyOf(o, s), c.to); }
     for (const c of d.removed) { const o = match(c); if (o) removed.add(keyOf(o, s)); }
     added.set(s.id, d.added.map((a) => {
@@ -252,6 +261,16 @@ const render = () => {
     b.setAttribute('aria-pressed', String(picked !== null && b.dataset.name === picked.name));
     b.style.textDecoration = removed.has(stage.id + ':' + b.dataset.name) ? 'line-through' : '';
   }
+  const n = limitOf(stage);
+  // 별 3단계가 모두 나오려면 N이 ★3 기준보다 2 이상 커야 한다 (GDD 5.1)
+  const short = n < stage.b + 2;
+  $('bounceInfo').className = short ? 'warn' : '';
+  $('bounceInfo').textContent = '튕김 ' + n + (n === stage.n ? '' : ' (원래 ' + stage.n + ')');
+  const hint = document.createElement('small');
+  hint.textContent = '★3 기준 ' + stage.b + '번' + (short ? ' · 규칙상 ' + (stage.b + 2) + ' 이상' : '');
+  $('bounceInfo').appendChild(hint);
+  $('less').disabled = n <= 1;
+  $('more').disabled = n >= MAX_N;
   $('info').textContent = describe();
   $('size').hidden = !(editable() && picked.w);
   $('remove').disabled = picked === null || picked.kind === 'egg' || picked.kind === 'launch' || removed.has(keyOf(picked));
@@ -304,6 +323,14 @@ ADDABLE.forEach((a, i) => {
 });
 $('add').onchange = () => { if ($('add').value !== '') add(ADDABLE[Number($('add').value)]); $('add').value = ''; };
 $('remove').onclick = removePicked;
+const setLimit = (d) => {
+  const n = Math.max(1, Math.min(MAX_N, limitOf(stage) + d));
+  if (n === stage.n) bounces.delete(stage.id);
+  else bounces.set(stage.id, n);
+  render();
+};
+$('less').onclick = () => setLimit(-1);
+$('more').onclick = () => setLimit(1);
 $('test').onclick = () => {
   try { localStorage.setItem('flyingChicken.playtest', JSON.stringify(draft(stage))); }
   catch { alert('저장 공간을 쓸 수 없어 테스트할 수 없습니다'); return; }
@@ -342,7 +369,7 @@ hold('tall', () => resize(0, 10));
 $('undo').onclick = undo;
 $('reset').onclick = () => {
   if (!confirm('바꾼 것을 모두 되돌릴까요?')) return;
-  moved.clear(); removed.clear(); added.clear(); issued.clear();
+  moved.clear(); removed.clear(); added.clear(); issued.clear(); bounces.clear();
   picked = null;
   renderChips();
   render();
@@ -379,6 +406,7 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <h1>배치 편집기</h1>
 <p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 여기서는 규칙 검증을 하지 않습니다.</p>
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
+<div class="row"><button id="less" aria-label="튕김 줄이기">튕김 −</button><p id="bounceInfo"></p><button id="more" aria-label="튕김 늘리기">튕김 +</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
 <div id="pad">
 <div id="head"><p id="info"></p><button id="test">▶ 테스트</button></div>
@@ -395,6 +423,8 @@ const STAGES = ${json(data(stages))};
 const META = ${json(meta)};
 const ARENA = ${json(ARENA)};
 const RADIUS = ${json(radius)};
+const MAX_N = ${MAX_BOUNCE_LIMIT};
+const bounceLine = ${bounceLine.toString()};
 const movedPosition = ${movedPosition.toString()};
 const resizedAxis = ${resizedAxis.toString()};
 const changeLine = ${changeLine.toString()};

@@ -49,12 +49,17 @@ export const changeLine = (stage: number, name: string, from: readonly number[],
 export const draftOf = (
   stageId: number,
   items: readonly { name: string; kind: string; original: number[]; state: number[]; added?: boolean; removed?: boolean; r?: number }[],
+  bounce?: { from: number; to: number },
 ) => ({
   stageId,
+  ...(bounce && bounce.from !== bounce.to ? { bounce } : {}),
   changes: items.filter((i) => !i.added && !i.removed && i.state.join() !== i.original.join()).map((i) => ({ name: i.name, from: i.original, to: i.state })),
   removed: items.filter((i) => !i.added && i.removed).map((i) => ({ name: i.name, from: i.original })),
   added: items.filter((i) => i.added).map((i) => ({ name: i.name, kind: i.kind, state: i.state, ...(i.r ? { r: i.r } : {}) })),
 });
+
+/** 튕김 한도를 바꾼 줄 */
+export const bounceLine = (stage: number, from: number, to: number): string => `${stage}번 튕김 ${from}→${to}`;
 
 /** 새로 넣은 물체의 줄. state는 [x, y] 또는 블록의 [x, y, w, h], r은 원형 기둥의 반지름 */
 export const addedLine = (stage: number, name: string, state: readonly number[], r?: number): string => {
