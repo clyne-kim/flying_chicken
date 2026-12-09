@@ -25,6 +25,7 @@ import { farmIntroAt, isCleared, maxCleared, starsForBounces, type Stars } from 
 import { store } from '../meta/store';
 import { USES_GOLDEN_FEED } from '../platform';
 import { STAGES } from '../stages/catalog';
+import { PLAYTEST, backToEditor } from '../playtest';
 import { layoutKey } from '../stages/stageFile';
 import { t as tr, tn } from '../i18n';
 import { onBack } from '../native';
@@ -138,8 +139,9 @@ export class GameScene extends Phaser.Scene {
 
   init(data: Partial<GameData>): void {
     const id = data.stageId ?? 1;
-    this.stage = STAGES.find((s) => s.id === id) ?? STAGES[0]!;
-    this.pathActive = data.pathItem === true;
+    // 편집기 테스트는 초안을 경로보기 상태로 (아이템 보유 수와 무관)
+    this.stage = PLAYTEST?.stage ?? STAGES.find((s) => s.id === id) ?? STAGES[0]!;
+    this.pathActive = PLAYTEST?.stage ? true : data.pathItem === true;
     this.failStreak = data.failStreak ?? 0;
     this.pathSuggested = data.pathSuggested === true;
   }
@@ -201,7 +203,7 @@ export class GameScene extends Phaser.Scene {
     this.snowCoat = [coat.back, coat.front];
     this.createHud();
     this.placeEdges(v);
-    beginStage(this.stage.id, layoutKey(this.stage), this.basePreview(), isCleared(store.progress, this.stage.id));
+    if (!PLAYTEST) beginStage(this.stage.id, layoutKey(this.stage), this.basePreview(), isCleared(store.progress, this.stage.id));
 
     this.input.on('pointerdown', this.onPointerDown, this);
     this.input.on('pointermove', this.onPointerMove, this);
@@ -212,10 +214,39 @@ export class GameScene extends Phaser.Scene {
     const g = this.stage.newGimmick;
     const drop = previewDropAt(this.stage.id);
     const farm = farmIntroAt(this.stage.id);
-    if (farm !== null && !store.progress.seenFarms.includes(farm)) this.showFarmIntro(farm);
+    // 테스트는 안내 카드를 건너뛴다 (본 기록을 남기지 않는다)
+    if (PLAYTEST) this.showPlaytestBadge();
+    else if (farm !== null && !store.progress.seenFarms.includes(farm)) this.showFarmIntro(farm);
     else if (g && !store.progress.seenIntros.includes(g)) this.showIntro(g);
     else if (drop !== null && !isCleared(store.progress, this.stage.id)) this.showPreviewDrop(drop);
     else this.showGoal();
+  }
+
+  /** 편집기 테스트 중임을 늘 알린다 (원본 스테이지와 헷갈리지 않게) */
+  private showPlaytestBadge(): void {
+    // 아래쪽 튕김 표시보다 밑
+    const y = ARENA.y + ARENA.h + 145;
+    const t = label(this, GAME_WIDTH / 2, y, `테스트 · ${this.stage.id}번 편집본 · 저장 안 됨`, { size: 26, maxWidth: 620 }).setDepth(40);
+    const g = this.add.graphics().setDepth(39);
+    drawCard(g, GAME_WIDTH / 2, y, t.displayWidth + 48, 52, palette().surface, 26, 3);
+  }
+
+  /** 편집기 테스트의 클리어: 결과 화면 대신 (결과 화면은 원본 스테이지와 다음 판으로 이어진다) */
+  private showPlaytestResult(bounces: number, stars: Stars): void {
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const card = this.add.graphics();
+    drawCard(card, cx, cy, 560, 460);
+    this.add
+      .container(0, 0, [
+        scrim(this),
+        card,
+        label(this, cx, cy - 150, `클리어! ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, { size: 48, maxWidth: 500 }),
+        label(this, cx, cy - 70, `별 기준 튕김 ${bounces}번 (원본 ★3 기준 ${this.stage.designMinBounces}번 이하)`, { size: 24, maxWidth: 500 }),
+        button(this, { x: cx, y: cy + 30, w: 440, h: 92, text: '다시 하기', primary: true, size: 34, onTap: () => this.restartStage() }).root,
+        button(this, { x: cx, y: cy + 144, w: 440, h: 84, text: '편집기로', onTap: backToEditor }).root,
+      ])
+      .setDepth(50);
   }
 
   /** HUD를 화면 가장자리에서 inset만큼 안쪽에 둔다 */
@@ -956,25 +987,30 @@ export class GameScene extends Phaser.Scene {
       label(this, cx, cy - 236, tr('game.paused'), { size: 48, maxWidth: 500 }),
       button(this, { x: cx, y: cy - 120, w: 440, h: 92, text: tr('game.resume'), primary: true, size: 34, onTap: close }).root,
       button(this, { x: cx, y: cy - 4, w: 440, h: 84, text: tr('common.retry'), onTap: () => this.restartStage() }).root,
-      button(this, {
-        x: cx,
-        y: cy + 104,
-        w: 440,
-        h: 84,
-        text: tr('common.stages'),
-        onTap: () => {
-          endStage();
-          this.scene.start('StageSelect', { focusId: this.stage.id });
-        },
-      }).root,
-      button(this, {
-        x: cx,
-        y: cy + 212,
-        w: 440,
-        h: 84,
-        text: tr('common.settings'),
-        onTap: () => this.scene.start('Settings', { returnTo: 'Game', returnData: this.carry() }),
-      }).root,
+      // 테스트 중에는 목록 · 설정 대신 편집기로
+      ...(PLAYTEST
+        ? [button(this, { x: cx, y: cy + 104, w: 440, h: 84, text: '편집기로', onTap: backToEditor }).root]
+        : [
+          button(this, {
+            x: cx,
+            y: cy + 104,
+            w: 440,
+            h: 84,
+            text: tr('common.stages'),
+            onTap: () => {
+              endStage();
+              this.scene.start('StageSelect', { focusId: this.stage.id });
+            },
+          }).root,
+          button(this, {
+            x: cx,
+            y: cy + 212,
+            w: 440,
+            h: 84,
+            text: tr('common.settings'),
+            onTap: () => this.scene.start('Settings', { returnTo: 'Game', returnData: this.carry() }),
+          }).root,
+          ]),
     ];
     this.pauseLayer = this.add.container(0, 0, items).setDepth(30);
   }
@@ -1315,9 +1351,12 @@ export class GameScene extends Phaser.Scene {
     const bounces = this.flight ? starBounces(this.flight) : 0;
     this.flight = null;
     const stars = starsForBounces(bounces, this.stage.designMinBounces);
-    const res = store.recordClear(this.stage.id, stars, bounces, layoutKey(this.stage));
-    endStage({ stars: res.stars, bounces, minBounces: this.stage.designMinBounces });
-    setUserProperty('max_stage', maxCleared(store.progress));
+    // 테스트는 기록하지 않는다
+    const res = PLAYTEST ? { stars, firstClear: false, improved: false, reward: 0 } : store.recordClear(this.stage.id, stars, bounces, layoutKey(this.stage));
+    if (!PLAYTEST) {
+      endStage({ stars: res.stars, bounces, minBounces: this.stage.designMinBounces });
+      setUserProperty('max_stage', maxCleared(store.progress));
+    }
     const data: ResultData = {
       stageId: this.stage.id,
       bounces,
@@ -1331,7 +1370,8 @@ export class GameScene extends Phaser.Scene {
     const finish = () => {
       if (done) return;
       done = true;
-      this.scene.start('Result', data);
+      if (PLAYTEST) this.showPlaytestResult(bounces, stars);
+      else this.scene.start('Result', data);
     };
     this.hatchSkip = finish;
 

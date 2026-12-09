@@ -2,7 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderEditorHtml } from '../src/stages/editorHtml';
-import { addedLine, changeLine, movedPosition, removedLine, resizedAxis } from '../src/stages/editorLogic';
+import { buildWorld } from '../src/core/stage';
+import { applyDraft } from '../src/stages/draft';
+import { addedLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from '../src/stages/editorLogic';
 import { STAGES } from '../src/stages/loadStages';
 import { stageObjects } from '../src/stages/objects';
 import release from '../src/stages/publishedRev.json';
@@ -63,6 +65,44 @@ describe('stage editor', () => {
   it('snaps the movement to 10 and keeps objects inside the arena', () => {
     expect(movedPosition(165, 830, 4, 17, 0, 0)).toEqual([165, 850]);
     expect(movedPosition(600, 200, 500, -500, 40, 40)).toEqual([650, 190]);
+  });
+
+  it('applying an empty draft gives the same stage', () => {
+    for (const s of STAGES) {
+      expect(applyDraft(s, { stageId: s.id, changes: [], removed: [], added: [] }), `stage ${s.id}`).toEqual(s);
+    }
+  });
+
+  it('applies moves, sizes, removals and additions from the editor state', () => {
+    const stage = STAGES.find((s) => s.id === 33)!;
+    const items = stageObjects(stage).map((o) => {
+      const original = o.w !== undefined ? [o.x, o.y, o.w, o.h!] : [o.x, o.y];
+      const state = o.name === '알' ? [o.x - 10, o.y] : o.name === '벽1' ? [o.x, o.y, o.w! - 20, o.h!] : original;
+      return { name: o.name, kind: o.kind as string, original, state, removed: o.name === '옥수수1' };
+    });
+    const added = [
+      { name: '여우1', kind: 'fox', state: [200, 900] },
+      { name: '우물A1', kind: 'portal', state: [200, 700] },
+      { name: '우물A2', kind: 'portal', state: [500, 700] },
+      { name: '기둥1', kind: 'pillar', state: [360, 800], r: 50 },
+      { name: '울타리1', kind: 'fence', state: [100, 1000, 200, 40] },
+    ].map((a) => ({ ...a, original: a.state, added: true }));
+    const out = applyDraft(stage, draftOf(stage.id, [...items, ...added]));
+    expect(out.egg).toEqual({ x: stage.egg.x - 10, y: stage.egg.y });
+    expect(out.blocks[0]!.w).toBe(stage.blocks[0]!.w - 20);
+    expect(out.corns).toHaveLength(stage.corns.length - 1);
+    expect(out.foxes).toHaveLength(stage.foxes.length + 1);
+    expect(out.portals).toHaveLength(stage.portals.length + 1);
+    expect(out.curves).toHaveLength(stage.curves.length + 1);
+    expect(out.blocks.at(-1)).toMatchObject({ type: 'fence', x: 100 });
+    expect(() => buildWorld(out)).not.toThrow();
+  });
+
+  it('refuses a draft made from an older layout', () => {
+    const stage = STAGES.find((s) => s.id === 33)!;
+    const stale = { stageId: 33, changes: [{ name: '알', from: [0, 0], to: [10, 10] }], removed: [], added: [] };
+    expect(() => applyDraft(stage, stale)).toThrow();
+    expect(() => applyDraft(STAGES[0]!, stale)).toThrow();
   });
 
   it('builds a self-contained page whose script parses', () => {

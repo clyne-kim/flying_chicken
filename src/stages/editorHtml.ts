@@ -1,5 +1,5 @@
 import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type StageDef } from '../core/stage';
-import { addedLine, changeLine, movedPosition, removedLine, resizedAxis } from './editorLogic';
+import { addedLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from './editorLogic';
 import { stageObjects } from './objects';
 
 /**
@@ -38,6 +38,8 @@ button[aria-pressed=true]{background:#e8762b;border-color:#e8762b;font-weight:70
 #pad{position:sticky;bottom:0;background:#fff4e0;padding:6px 0 env(safe-area-inset-bottom);border-top:1px solid #e6d5b8}
 #pad .row button{flex:1;padding:0}
 #size[hidden]{display:none}
+#head{display:flex;gap:8px;align-items:center}
+#test{margin-left:auto;flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
 #info{font-weight:700;margin:0;min-height:21px;font-variant-numeric:tabular-nums}
 textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid #e6d5b8;padding:8px;font:14px/1.5 ui-monospace,monospace;background:#fff;color:inherit}
 #copy{flex:1;background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}`;
@@ -191,6 +193,44 @@ const lines = () => {
   return out;
 };
 
+/** 편집 상태는 저장해 둔다 (테스트를 하고 돌아와도 남게) */
+const STORE = 'flyingChicken.editor';
+const draft = (s) => draftOf(s.id, objectsOf(s).map((o) => ({name: o.name, kind: o.kind, r: o.r, added: o.added, removed: removed.has(keyOf(o, s)), original: original(o), state: stateOf(o, s)})));
+const save = () => {
+  const drafts = STAGES.map(draft).filter((d) => d.changes.length + d.removed.length + d.added.length);
+  try { localStorage.setItem(STORE, JSON.stringify(drafts)); } catch {}
+};
+/** 저장한 초안을 되살린다. 원래 좌표가 달라진 항목(그 사이 스테이지가 바뀜)은 버리고 그 수를 돌려준다 */
+const restore = () => {
+  let drafts = [];
+  try { drafts = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch {}
+  let dropped = 0;
+  for (const d of drafts) {
+    const s = STAGES.find((x) => x.id === d.stageId);
+    if (!s) continue;
+    const match = (c) => {
+      const o = s.objects.find((x) => x.name === c.name);
+      if (o && original(o).join() === c.from.join()) return o;
+      dropped++;
+      return null;
+    };
+    for (const c of d.changes) { const o = match(c); if (o) moved.set(keyOf(o, s), c.to); }
+    for (const c of d.removed) { const o = match(c); if (o) removed.add(keyOf(o, s)); }
+    added.set(s.id, d.added.map((a) => {
+      const [x, y, w, h] = a.state;
+      const o = {name: a.name, kind: a.kind, x, y, added: true};
+      if (w) { o.w = w; o.h = h; }
+      if (a.r) o.r = a.r;
+      // 이름 번호를 이어서 쓴다
+      const base = a.kind === 'portal' ? '우물' : a.name.replace(/[0-9]+$/, '');
+      const n = a.kind === 'portal' ? a.name.charCodeAt(2) - 64 : Number(a.name.slice(base.length));
+      issued.set(s.id + ':' + base, Math.max(n, issued.get(s.id + ':' + base) || 0));
+      return o;
+    }));
+  }
+  return dropped;
+};
+
 const render = () => {
   const svg = $('board');
   svg.textContent = '';
@@ -217,6 +257,7 @@ const render = () => {
   $('remove').disabled = picked === null || picked.kind === 'egg' || picked.kind === 'launch' || removed.has(keyOf(picked));
   const out = lines();
   $('out').value = out.length ? out.concat('(편집기 기준: rev ' + META.rev + ', ' + META.commit + ')').join('\\n') : '';
+  save();
 };
 
 const open = (id) => {
@@ -263,6 +304,11 @@ ADDABLE.forEach((a, i) => {
 });
 $('add').onchange = () => { if ($('add').value !== '') add(ADDABLE[Number($('add').value)]); $('add').value = ''; };
 $('remove').onclick = removePicked;
+$('test').onclick = () => {
+  try { localStorage.setItem('flyingChicken.playtest', JSON.stringify(draft(stage))); }
+  catch { alert('저장 공간을 쓸 수 없어 테스트할 수 없습니다'); return; }
+  location.href = '../?playtest=' + stage.id;
+};
 $('stage').onchange = () => open(Number($('stage').value));
 $('prev').onclick = () => open(stage.id - 1);
 $('next').onclick = () => open(Math.min(STAGES.length, stage.id + 1));
@@ -309,7 +355,11 @@ $('copy').onclick = async () => {
   $('copy').textContent = '복사됨 ✔';
   setTimeout(() => { $('copy').textContent = '요청 복사'; }, 1500);
 };
-open(Number(location.hash.slice(1)) || 1);`;
+const dropped = restore();
+open(Number(location.hash.slice(1)) || 1);
+if (dropped) $('info').textContent = '스테이지가 바뀌어 저장해 둔 수정 ' + dropped + '건을 버렸습니다';
+// 뒤로 가기로 돌아온 경우에도 선택 상태가 맞게
+window.addEventListener('pageshow', (e) => { if (e.persisted) render(); });`;
 
 export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta): string => {
   // </script>가 데이터에 섞여 문서를 끊지 않게 <를 이스케이프한다
@@ -331,7 +381,7 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
 <div id="pad">
-<p id="info"></p>
+<div id="head"><p id="info"></p><button id="test">▶ 테스트</button></div>
 <div id="chips"></div>
 <div class="row"><button id="left">← 10</button><button id="up">↑ 10</button><button id="down">↓ 10</button><button id="right">→ 10</button><button id="undo">되돌리기</button></div>
 <div class="row" id="size" hidden><button id="narrow">가로 −10</button><button id="wide">가로 +10</button><button id="short">세로 −10</button><button id="tall">세로 +10</button></div>
@@ -350,6 +400,7 @@ const resizedAxis = ${resizedAxis.toString()};
 const changeLine = ${changeLine.toString()};
 const addedLine = ${addedLine.toString()};
 const removedLine = ${removedLine.toString()};
+const draftOf = ${draftOf.toString()};
 ${SCRIPT}
 </script>
 </body>
