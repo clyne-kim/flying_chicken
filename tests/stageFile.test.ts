@@ -5,7 +5,7 @@ import { defaultSave, parseSave } from '../src/meta/save';
 import release from '../src/stages/publishedRev.json';
 import raw from '../src/stages/stages.json';
 import { STAGES, parseStage, type RawStage } from '../src/stages/loadStages';
-import { STAGE_CACHE_KEY, readCache, refreshCache, selectStages } from '../src/stages/remote';
+import { STAGE_CACHE_KEY, refreshCache, selectStages } from '../src/stages/remote';
 import { LEGACY_MAX_STAGES, LEGACY_SCHEMA, MAX_STAGES, STAGE_SCHEMA, layoutKey, parseStageFile, type StageSet } from '../src/stages/stageFile';
 
 const bundled: StageSet = { rev: 3, stages: STAGES };
@@ -75,21 +75,8 @@ describe('stage selection', () => {
   });
 });
 
-describe('new stages arriving while the app runs', () => {
+describe('stage count limit', () => {
   const more = (n: number): unknown => [...stagesRaw, ...Array.from({ length: n }, (_, i) => ({ ...stagesRaw[0], id: stagesRaw.length + i + 1 }))];
-
-  it('a saved download with more stages is visible to the next start', async () => {
-    const store = memory();
-    expect(await refreshCache(bundled, store, async () => file(4, more(1)))).toBe('saved');
-    expect(readCache(store, bundled)!.stages.length).toBe(STAGES.length + 1);
-    expect(selectStages(bundled, store).stages.length).toBe(STAGES.length + 1);
-  });
-
-  it('a download that only edits stages does not add any', async () => {
-    const store = memory();
-    expect(await refreshCache(bundled, store, async () => file(4))).toBe('saved');
-    expect(readCache(store, bundled)!.stages.length).toBe(STAGES.length);
-  });
 
   it('stops at the build limit (farm 3 ends at 90)', () => {
     expect(MAX_STAGES).toBe(90);

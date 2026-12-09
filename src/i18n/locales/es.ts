@@ -133,7 +133,4 @@ export const es: Messages = {
   'update.go': "Actualizar",
   'update.later': "Más tarde",
   'update.allClear': "Nueva versión · Actualizar",
-  'stages.new.title': "¡Han llegado nuevos niveles!",
-  'stages.new.text': "Aplícalos ahora para\nseguir jugando de inmediato.",
-  'stages.new.go': "Aplicar ahora",
 };

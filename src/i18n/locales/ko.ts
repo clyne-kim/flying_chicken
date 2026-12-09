@@ -133,7 +133,4 @@ export const ko: Messages = {
   'update.go': "업데이트",
   'update.later': "나중에",
   'update.allClear': "새 버전 · 업데이트",
-  'stages.new.title': "새 스테이지가 도착했어요!",
-  'stages.new.text': "지금 적용하면 바로 이어서\n플레이할 수 있어요.",
-  'stages.new.go': "지금 적용",
 };

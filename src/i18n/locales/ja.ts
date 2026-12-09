@@ -133,7 +133,4 @@ export const ja: Messages = {
   'update.go': "アップデート",
   'update.later': "あとで",
   'update.allClear': "新バージョン · 更新",
-  'stages.new.title': "新しいステージが届きました！",
-  'stages.new.text': "今すぐ反映すると\nそのまま続きを遊べます。",
-  'stages.new.go': "今すぐ反映",
 };

@@ -7,7 +7,6 @@ import { markLightNudgeDone, needsLightNudge, palette, setThemePref, type ThemeN
 import { createEgg, createHen } from '../ui/figures';
 import { createThemeNudge } from '../ui/themeNudge';
 import { createUpdateCard } from '../ui/updateCard';
-import { applyNewStages, dismissNewStages, hasNewStages, isNewStagesDismissed, onNewStages } from '../stages/catalog';
 import { availableUpdate, dismissUpdate, onUpdateFound, openStore, updateToPrompt } from '../update';
 import { redrawOnResize } from '../ui/viewport';
 import { button, icons, label } from '../ui/widgets';
@@ -18,8 +17,6 @@ export class TitleScene extends Phaser.Scene {
   private nudging = false;
   private updateCard: Phaser.GameObjects.Container | null = null;
   private updateButton: Phaser.GameObjects.Container | null = null;
-  /** 지금 떠 있는 업데이트 버튼의 종류. 스토어 업데이트가 새 스테이지 안내보다 앞선다 */
-  private updateButtonKind: 'store' | 'stages' | null = null;
 
   constructor() {
     super('Title');
@@ -90,47 +87,26 @@ export class TitleScene extends Phaser.Scene {
     // 새 버전 안내. 확인이 늦게 끝나면 그때 띄운다
     this.updateCard = null;
     this.updateButton = null;
-    this.updateButtonKind = null;
     const offer = () => {
       this.showUpdateButton();
       this.showUpdate();
     };
     offer();
-    const offUpdate = onUpdateFound(offer);
-    // 실행 중 새 스테이지를 받았으면 적용을 안내한다 (docs/plans/farm3-rollout.md)
-    const offStages = onNewStages(offer);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      offUpdate();
-      offStages();
-    });
+    const off = onUpdateFound(offer);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
   }
 
   /** 새 버전이 있는 동안 타이틀에 남는 버튼. 팝업을 닫았어도 언제든 업데이트할 수 있다 */
   private showUpdateButton(): void {
-    const kind = availableUpdate() ? 'store' : hasNewStages() ? 'stages' : null;
-    if (kind === null || this.updateButtonKind === kind) return;
-    this.updateButton?.destroy();
-    this.updateButtonKind = kind;
-    this.updateButton = button(this, {
-      x: GAME_WIDTH / 2,
-      y: GAME_HEIGHT - 150,
-      w: 420,
-      h: 92,
-      text: t(kind === 'store' ? 'update.allClear' : 'stages.new.go'),
-      textWidth: 380,
-      size: 28,
-      onTap: kind === 'store' ? openStore : applyNewStages,
-    }).root;
+    if (this.updateButton || !availableUpdate()) return;
+    this.updateButton = button(this, { x: GAME_WIDTH / 2, y: GAME_HEIGHT - 150, w: 420, h: 92, text: t('update.allClear'), textWidth: 380, size: 28, onTap: openStore }).root;
   }
 
   private showUpdate(): void {
-    // 스토어 업데이트를 먼저 안내하고, 없으면 새 스테이지 적용을 안내한다
-    const kind = updateToPrompt() ? 'store' : hasNewStages() && !isNewStagesDismissed() ? 'stages' : null;
-    if (this.nudging || this.updateCard || kind === null) return;
+    if (this.nudging || this.updateCard || !updateToPrompt()) return;
     const back = () => close();
     const close = () => {
-      if (kind === 'store') dismissUpdate();
-      else dismissNewStages();
+      dismissUpdate();
       this.events.off('back', back);
       // 닫는 탭이 타이틀의 "탭하여 시작"으로 이어지지 않게 다음 프레임에 치운다
       this.time.delayedCall(0, () => {
@@ -138,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
         this.updateCard = null;
       });
     };
-    this.updateCard = createUpdateCard(this, kind === 'store' ? openStore : applyNewStages, close, kind);
+    this.updateCard = createUpdateCard(this, openStore, close);
     // Android 뒤로 가기: 나중에
     onBack(this, back);
   }

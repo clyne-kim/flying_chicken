@@ -2,7 +2,7 @@ import type { KeyValueStore } from '../meta/save';
 import { PLATFORM } from '../platform';
 import { STAGES as BUNDLED } from './loadStages';
 import release from './publishedRev.json';
-import { readCache, refreshCache, selectStages, type Selection } from './remote';
+import { refreshCache, selectStages, type Selection } from './remote';
 import { STAGE_SCHEMA, type StageSet } from './stageFile';
 
 /**
@@ -37,43 +37,9 @@ const download = async (): Promise<string> => {
   }
 };
 
-/**
- * 새 스테이지 도착 안내 (docs/plans/farm3-rollout.md). 실행 중 받은 파일에 지금 쓰는 목록보다 스테이지가 더 있으면 true.
- * 목록은 시작할 때 한 번 정해지므로, 다시 시작해야 쓸 수 있다. 판만 고친 갱신은 알리지 않고 다음 실행에 조용히 반영한다.
- */
-let newStages = false;
-let newStagesDismissed = false;
-const newStageListeners = new Set<() => void>();
-
-export const hasNewStages = (): boolean => newStages;
-
-/** 팝업을 [나중에]로 닫았는지 (이번 실행 동안만. 버튼은 계속 남는다) */
-export const isNewStagesDismissed = (): boolean => newStagesDismissed;
-export const dismissNewStages = (): void => {
-  newStagesDismissed = true;
-};
-
-/** 받은 파일 확인이 늦게 끝났을 때 알림. 돌려주는 함수로 해제한다 */
-export const onNewStages = (fn: () => void): (() => void) => {
-  newStageListeners.add(fn);
-  return () => newStageListeners.delete(fn);
-};
-
-/** 새 스테이지 적용: 앱 화면을 다시 불러와 받은 목록으로 시작한다. 진행은 이미 저장되어 있다 */
-export const applyNewStages = (): void => {
-  window.location.reload();
-};
-
 /** 앱을 시작할 때 한 번. 기다리지 않는다 */
 export const refreshStages = async (): Promise<void> => {
   if (PLATFORM !== 'app') return;
   console.info(`[stages] using ${active.source} rev ${active.rev}`);
-  const result = await refreshCache(bundled, storage(), download);
-  console.info(`[stages] refresh: ${result}`);
-  if (result !== 'saved') return;
-  const cached = readCache(storage(), bundled);
-  if (cached && cached.stages.length > active.stages.length) {
-    newStages = true;
-    newStageListeners.forEach((fn) => fn());
-  }
+  console.info(`[stages] refresh: ${await refreshCache(bundled, storage(), download)}`);
 };

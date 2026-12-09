@@ -142,9 +142,6 @@ export const en = {
   'update.go': "Update",
   'update.later': "Later",
   'update.allClear': "New version · Update",
-  'stages.new.title': 'New stages have arrived!',
-  'stages.new.text': 'Apply them now to keep\nplaying right away.',
-  'stages.new.go': 'Apply now',
 } as const;
 
 export type MessageKey = keyof typeof en;

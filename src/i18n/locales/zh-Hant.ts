@@ -133,7 +133,4 @@ export const zhHant: Messages = {
   'update.go': "更新",
   'update.later': "稍後再說",
   'update.allClear': "新版本 · 更新",
-  'stages.new.title': "新關卡已送達！",
-  'stages.new.text': "現在套用，就能\n馬上繼續遊玩。",
-  'stages.new.go': "立即套用",
 };
