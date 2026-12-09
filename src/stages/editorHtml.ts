@@ -1,5 +1,5 @@
 import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type StageDef } from '../core/stage';
-import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from './editorLogic';
+import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis, verifiedBLine } from './editorLogic';
 import { stageObjects } from './objects';
 
 /**
@@ -191,6 +191,8 @@ const lines = () => {
   const out = [];
   for (const s of STAGES) {
     if (limitOf(s) !== s.n) out.push(bounceLine(s.id, s.n, limitOf(s)));
+    const vb = verified(s);
+    if (vb && vb.b !== s.b) out.push(verifiedBLine(s.id, s.b, vb.b));
     for (const o of objectsOf(s)) {
       if (removed.has(keyOf(o, s))) out.push(removedLine(s.id, o.name, original(o)));
       else if (o.added) out.push(addedLine(s.id, o.name, stateOf(o, s), o.r));
@@ -207,6 +209,18 @@ const draft = (s) => draftOf(s.id, objectsOf(s).map((o) => ({name: o.name, kind:
 const save = () => {
   const drafts = STAGES.map(draft).filter((d) => d.bounce || d.changes.length + d.removed.length + d.added.length);
   try { localStorage.setItem(STORE, JSON.stringify(drafts)); } catch {}
+};
+/** 고친 판이 아니면 원본 B, 고쳤으면 ✔ 검증이 같은 편집본에서 잰 B. 아직 안 쟀거나 그 뒤에 또 고쳤으면 null */
+const edited = (s) => { const d = draft(s); return d.changes.length + d.removed.length + d.added.length > 0; };
+/** 배치만 본다 (튕김 한도 N을 바꿔도 B는 그대로) */
+const layoutSig = (s) => JSON.stringify({...draft(s), bounce: undefined});
+const verified = (s) => {
+  if (!edited(s)) return {b: s.b, passed: null};
+  try {
+    const v = JSON.parse(localStorage.getItem('flyingChicken.verified') || '{}')[s.id];
+    if (v && typeof v.b === 'number' && v.sig === layoutSig(s)) return {b: v.b, passed: v.passed};
+  } catch {}
+  return null;
 };
 /** 저장한 초안을 되살린다. 원래 좌표가 달라진 항목(그 사이 스테이지가 바뀜)은 버리고 그 수를 돌려준다 */
 const restore = () => {
@@ -263,11 +277,14 @@ const render = () => {
   }
   const n = limitOf(stage);
   // 별 3단계가 모두 나오려면 N이 ★3 기준보다 2 이상 커야 한다 (GDD 5.1)
-  const short = n < stage.b + 2;
-  $('bounceInfo').className = short ? 'warn' : '';
+  const v = verified(stage);
+  const b = v ? v.b : stage.b;
+  const short = n < b + 2;
+  $('bounceInfo').className = short || (v && v.passed === false) ? 'warn' : '';
   $('bounceInfo').textContent = '튕김 ' + n + (n === stage.n ? '' : ' (원래 ' + stage.n + ')');
   const hint = document.createElement('small');
-  hint.textContent = '★3 기준 ' + stage.b + '번' + (short ? ' · 규칙상 ' + (stage.b + 2) + ' 이상' : '');
+  hint.textContent = !v ? '★3 기준 원래 ' + stage.b + '번 · 고쳤으니 ✔ 검증으로 새 B 확인'
+    : '★3 기준 ' + b + '번' + (b !== stage.b ? ' (검증 · 원래 ' + stage.b + ')' : '') + (short ? ' · 규칙상 ' + (b + 2) + ' 이상' : '') + (v.passed === true ? ' · 규칙 통과' : v.passed === false ? ' · 규칙 위반' : '');
   $('bounceInfo').appendChild(hint);
   $('less').disabled = n <= 1;
   $('more').disabled = n >= MAX_N;
@@ -409,7 +426,7 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <body>
 <main>
 <h1>배치 편집기</h1>
-<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(저장한 편집본을 설계 규칙으로 검사)을 누르세요.</p>
+<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(편집본을 설계 규칙으로 검사하고, 새로 잰 B를 아래에 반영)을 누르세요.</p>
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
 <div class="row"><button id="less" aria-label="튕김 줄이기">튕김 −</button><p id="bounceInfo"></p><button id="more" aria-label="튕김 늘리기">튕김 +</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
@@ -430,6 +447,7 @@ const ARENA = ${json(ARENA)};
 const RADIUS = ${json(radius)};
 const MAX_N = ${MAX_BOUNCE_LIMIT};
 const bounceLine = ${bounceLine.toString()};
+const verifiedBLine = ${verifiedBLine.toString()};
 const movedPosition = ${movedPosition.toString()};
 const resizedAxis = ${resizedAxis.toString()};
 const changeLine = ${changeLine.toString()};
