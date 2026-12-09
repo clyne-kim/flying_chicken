@@ -136,8 +136,8 @@ describe('progress (GDD 4.4)', () => {
   });
 
   it('knows which farm a stage belongs to and where a new farm starts (GDD 5.6)', () => {
-    expect([1, 30, 31, 60].map(farmOf)).toEqual([1, 1, 2, 2]);
-    expect([1, 30, 31, 32, 60].map(farmIntroAt)).toEqual([null, null, 2, null, null]);
+    expect([1, 30, 31, 60, 61, 90].map(farmOf)).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([1, 30, 31, 32, 60, 61, 62].map(farmIntroAt)).toEqual([null, null, 2, null, null, 3, null]);
   });
 
   it('remembers seen farm intros once', () => {

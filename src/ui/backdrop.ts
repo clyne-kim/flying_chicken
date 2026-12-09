@@ -65,6 +65,30 @@ export const drawBackdrop = (g: Phaser.GameObjects.Graphics, area: Area, stageId
     return;
   }
 
+  if (area === 'orchard') {
+    // 나뭇가지 결: 갈라진 잔가지 (가로 줄 · 세로 판자와 헷갈리지 않게 비스듬한 Y자)
+    g.lineStyle(3, dark ? 0x4a3333 : 0xeed6c8, dark ? 0.8 : 0.9);
+    for (let i = 0; i < 14; i++) {
+      const px = x + 40 + r() * (w - 80);
+      const py = y + 40 + r() * (h - 80);
+      const len = 16 + r() * 10;
+      g.lineBetween(px, py, px + len * 0.6, py - len);
+      g.lineBetween(px + len * 0.3, py - len * 0.5, px - len * 0.5, py - len * 0.9);
+    }
+    g.fillStyle(dark ? 0x5a3a4a : 0xf6d2dc, dark ? 0.6 : 0.8);
+    for (let i = 0; i < 10; i++) petal(g, x + 40 + r() * (w - 80), y + 40 + r() * (h - 80), 9 + r() * 5, r() * Math.PI * 2);
+    return;
+  }
+
+  if (area === 'petal') {
+    // 달빛에 비친 꽃잎 (낮 모드는 노을빛 분홍)
+    g.fillStyle(dark ? 0x4a3350 : 0xf0d6e2, dark ? 0.75 : 0.85);
+    for (let i = 0; i < 22; i++) {
+      petal(g, x + 40 + r() * (w - 80), y + 40 + r() * (h - 80), 13 + r() * 8, r() * Math.PI * 2);
+    }
+    return;
+  }
+
   if (area === 'snow') {
     // 눈 결정 (여섯 갈래 선: 원 모양은 둥근 기둥과 헷갈리므로 쓰지 않는다)
     const flake = dark ? 0x3d4660 : 0xdde2f0;
@@ -219,7 +243,7 @@ export const drawSurround = (g: Phaser.GameObjects.Graphics, area: Area, stageId
 
   // 위쪽 하늘: 화면 맨 위에서 SKY_END까지 바탕색으로 옅어진다
   const skyTop = Math.min(v.top, 0);
-  const skyAlpha = { sunset: 0.95, farm: 0.85, barn: 0.7, snow: 0.85, cabin: 0.75, aurora: 0.95, blossom: 0.85 }[area];
+  const skyAlpha = { sunset: 0.95, farm: 0.85, barn: 0.7, snow: 0.85, cabin: 0.75, aurora: 0.95, blossom: 0.85, orchard: 0.8, petal: 0.95 }[area];
   g.fillGradientStyle(tint.sky, tint.sky, tint.background, tint.background, skyAlpha, skyAlpha, 0, 0);
   g.fillRect(v.left, skyTop, v.width, SKY_END - skyTop);
 
@@ -291,6 +315,85 @@ export const drawSurround = (g: Phaser.GameObjects.Graphics, area: Area, stageId
     // 꽃잎이 쌓인 길 + 풀 포기
     fillGround(g, v, tint.ground, 0.95, (px) => GROUND_Y + Math.sin(px / 100) * 6);
     g.fillStyle(dark ? 0xf6d3dd : 0xf4a9bd, dark ? 0.35 : 0.7);
+    for (const k of cells(v.left, v.right, 60)) {
+      const px = k * 60 + hash(stageId, k, 37) * 40;
+      const py = GROUND_Y + 18 + hash(stageId, k, 38) * Math.max(10, v.bottom - GROUND_Y - 36);
+      if (py > v.bottom - 6) continue;
+      petal(g, px, py, 7 + hash(stageId, k, 39) * 4, hash(stageId, k, 40) * Math.PI * 2);
+    }
+    return;
+  }
+
+  if (area === 'orchard') {
+    // 위쪽: 꽃이 핀 가지와 매달린 벌통 (벽 갈색은 쓰지 않고 옅은 분홍빛 갈색)
+    const bough = dark ? 0x5a4048 : 0xd9b8b0;
+    const bloom = dark ? 0xf6d3dd : 0xf4a9bd;
+    const boughY = SKY_END - 70;
+    g.lineStyle(10, bough, 0.9);
+    let prev = { x: v.left - 20, y: boughY };
+    for (let px = v.left; px <= v.right + 40; px += 60) {
+      const cur = { x: px, y: boughY + Math.sin(px / 140) * 14 };
+      g.lineBetween(prev.x, prev.y, cur.x, cur.y);
+      prev = cur;
+    }
+    g.fillStyle(bloom, dark ? 0.75 : 0.85);
+    for (const k of cells(v.left, v.right, 70)) {
+      const bx = k * 70 + hash(stageId, k, 3) * 40;
+      const by = boughY + Math.sin(bx / 140) * 14;
+      for (let n = 0; n < 3; n++) petal(g, bx + (n - 1) * 12, by - 8 - hash(stageId, k, n + 4) * 14, 9 + hash(stageId, k, n + 9) * 4, hash(stageId, k, n + 14) * Math.PI * 2);
+    }
+    // 매달린 벌통: 줄 + 위가 둥근 층진 통 (장식, 방해물 아님)
+    const hive = dark ? 0x7a5a44 : 0xe2c4a8;
+    for (const k of cells(v.left, v.right, 300)) {
+      const hx = k * 300 + 80 + hash(stageId, k, 21) * 140;
+      const hy = boughY + Math.sin(hx / 140) * 14;
+      // 하늘 영역 (플레이 영역 위, 가지 아래 약 60px) 안에 들어오게 작게 매단다
+      const drop = 6 + hash(stageId, k, 22) * 8;
+      g.lineStyle(3, bough, 0.9).lineBetween(hx, hy, hx, hy + drop);
+      g.fillStyle(hive, 0.95);
+      g.fillEllipse(hx, hy + drop + 8, 26, 14).fillEllipse(hx, hy + drop + 19, 32, 16).fillEllipse(hx, hy + drop + 31, 26, 14);
+    }
+    // 아래: 풀밭 + 떨어진 꽃잎
+    fillGround(g, v, tint.ground, 0.95, (px) => GROUND_Y + Math.sin(px / 95) * 6);
+    const tuft = dark ? 0x4a5a3a : 0xa9c88a;
+    g.lineStyle(3, tuft, 0.9);
+    for (const k of cells(v.left, v.right, 80)) {
+      const px = k * 80 + hash(stageId, k, 47) * 50;
+      const py = GROUND_Y + 28 + hash(stageId, k, 48) * Math.max(10, v.bottom - GROUND_Y - 44);
+      if (py > v.bottom - 6) continue;
+      g.lineBetween(px, py, px - 5, py - 11).lineBetween(px, py, px, py - 14).lineBetween(px, py, px + 5, py - 11);
+    }
+    g.fillStyle(bloom, dark ? 0.35 : 0.7);
+    for (const k of cells(v.left, v.right, 70)) {
+      const px = k * 70 + hash(stageId, k, 57) * 40;
+      const py = GROUND_Y + 20 + hash(stageId, k, 58) * Math.max(10, v.bottom - GROUND_Y - 36);
+      if (py > v.bottom - 6) continue;
+      petal(g, px, py, 7 + hash(stageId, k, 59) * 4, hash(stageId, k, 60) * Math.PI * 2);
+    }
+    return;
+  }
+
+  if (area === 'petal') {
+    // 위쪽: 별(밤) 또는 옅은 노을 + 달빛에 흩날리는 꽃잎 (달 · 해 같은 원은 그리지 않는다)
+    if (dark) drawStars(g, v, stageId, tint.accent, 0.9);
+    g.fillStyle(dark ? 0xf2cfe0 : 0xd98fae, dark ? 0.7 : 0.75);
+    for (const k of cells(v.left, v.right, 80)) {
+      for (let row = 0; 150 - row * 100 > v.top - 100; row++) {
+        const fx = k * 80 + hash(stageId, k, row) * 60;
+        const fy = 150 - row * 100 - hash(stageId, k, row + 50) * 90;
+        if (fy < v.top || fy > SKY_END - 30) continue;
+        petal(g, fx, fy, 8 + hash(stageId, k, row + 90) * 5, hash(stageId, k, row + 130) * Math.PI * 2);
+      }
+    }
+    // 아래: 달빛 받은 꽃잎 밭 + 멀리 벚나무 실루엣
+    const tree = dark ? 0x3a2236 : 0xd7b0c4;
+    for (const k of cells(v.left, v.right, 260)) {
+      const tx = k * 260 + 60 + hash(stageId, k, 31) * 120;
+      g.lineStyle(8, tree, 0.9).lineBetween(tx, GROUND_Y + 10, tx, GROUND_Y - 46);
+      g.fillStyle(tree, 0.85).fillEllipse(tx, GROUND_Y - 66, 90, 46).fillEllipse(tx - 28, GROUND_Y - 48, 60, 34).fillEllipse(tx + 28, GROUND_Y - 48, 60, 34);
+    }
+    fillGround(g, v, tint.ground, 0.95, (px) => GROUND_Y + Math.sin(px / 105) * 6);
+    g.fillStyle(dark ? 0xf2cfe0 : 0xe8a6c0, dark ? 0.35 : 0.7);
     for (const k of cells(v.left, v.right, 60)) {
       const px = k * 60 + hash(stageId, k, 37) * 40;
       const py = GROUND_Y + 18 + hash(stageId, k, 38) * Math.max(10, v.bottom - GROUND_Y - 36);

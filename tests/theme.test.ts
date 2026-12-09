@@ -79,8 +79,8 @@ describe('theme', () => {
   it('areas change every 10 stages', () => {
     expect([1, 10, 11, 20, 21, 30].map(areaOf)).toEqual(['farm', 'farm', 'barn', 'barn', 'sunset', 'sunset']);
     expect([31, 40, 41, 50, 51, 60].map(areaOf)).toEqual(['snow', 'snow', 'cabin', 'cabin', 'aurora', 'aurora']);
-    // 3농장 (5.7): 61~70 꽃길. 마지막 구역을 넘어가면 마지막 구역을 유지한다
-    expect([61, 70].map(areaOf)).toEqual(['blossom', 'blossom']);
-    expect(areaOf(71)).toBe('blossom');
+    // 3농장 (5.7): 61~70 꽃길 · 71~80 벌통 과수원 · 81~90 꽃잎 밤. 마지막 구역을 넘어가면 마지막 구역을 유지한다
+    expect([61, 70, 71, 80, 81, 90].map(areaOf)).toEqual(['blossom', 'blossom', 'orchard', 'orchard', 'petal', 'petal']);
+    expect(areaOf(91)).toBe('petal');
   });
 });

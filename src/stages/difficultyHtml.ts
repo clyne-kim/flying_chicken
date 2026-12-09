@@ -6,6 +6,7 @@ import type { StageNotes } from './stageNotes';
  * 외부 파일 없이 한 장으로 만들며, 스크립트가 없어도 모든 내용이 보인다 (스크립트는 걸러 보기만).
  */
 const FARM1_LAST = 30;
+const FARM2_LAST = 60;
 /** 폭 막대가 가득 차는 각도. 이보다 넓으면 가득 */
 const BAR_FULL_DEG = 20;
 
@@ -24,7 +25,7 @@ const bar = (name: string, value: number, kind: string): string =>
 
 const card = (r: StageRow, fencePending: ReadonlySet<number>): string => {
   const [mark, name] = LEVEL[r.level];
-  const flags = [r.level, r.id <= FARM1_LAST ? 'farm1' : 'farm2', r.reasons.length ? 'check' : '', fencePending.has(r.id) ? 'fence' : ''];
+  const flags = [r.level, r.id <= FARM1_LAST ? 'farm1' : r.id <= FARM2_LAST ? 'farm2' : 'farm3', r.reasons.length ? 'check' : '', fencePending.has(r.id) ? 'fence' : ''];
   return `<article id="s${r.id}" data-flags="${flags.filter(Boolean).join(' ')}">
 <header><h3>${r.id}번</h3><span class="badge ${r.level}">${mark} ${name}</span></header>
 <p class="meta">N ${r.bounceLimit} · B ${r.minBounces} · 여유 ${r.bounceLimit - r.minBounces} · ${escape(r.gimmicks)}</p>
@@ -81,6 +82,7 @@ export const renderHtml = (report: DifficultyReport, notes: StageNotes, fencePen
     ['all', '전체'],
     ['farm1', '1농장'],
     ['farm2', '2농장'],
+    ['farm3', '3농장'],
     ['check', '확인 필요'],
     ['floor', '✖ 하한 미달'],
     ['target', '△ 목표 미달'],

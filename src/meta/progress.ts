@@ -24,14 +24,14 @@ export interface Progress {
 
 export const emptyProgress = (): Progress => ({ best: {}, bestBounces: {}, bestLayouts: {}, seenIntros: [], seenFarms: [] });
 
-/** 농장 하나의 스테이지 수. 1농장 1~30, 2농장 31~60 (GDD 5.6) */
+/** 농장 하나의 스테이지 수. 1농장 1~30, 2농장 31~60, 3농장 61~90 (GDD 5.6 · 5.7) */
 export const FARM_SIZE = 30;
 
 /** 스테이지가 속한 농장 번호 (1부터) */
 export const farmOf = (stageId: number): number => Math.max(1, Math.ceil(stageId / FARM_SIZE));
 
-/** 전환 연출이 있는 가장 높은 농장 번호. 3농장 전환 연출은 아직 없다 (GDD 5.7, 61스테이지는 기믹 소개로 바로 시작) */
-export const LAST_FARM_WITH_INTRO = 2;
+/** 전환 연출이 있는 가장 높은 농장 번호 (2농장 겨울 산골, 3농장 벚꽃 과수원, GDD 5.6 · 5.7) */
+export const LAST_FARM_WITH_INTRO = 3;
 
 /** 2농장 이상의 첫 스테이지면 그 농장 번호, 아니면 null (전환 연출을 보여주는 스테이지) */
 export const farmIntroAt = (stageId: number): number | null => {
