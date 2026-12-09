@@ -1,4 +1,4 @@
-import { curveProblem, type Block, type BlockType, type Curve, type PortalPair, type StageDef } from '../core/stage';
+import { MAX_BOUNCE_LIMIT, curveProblem, type Block, type BlockType, type Curve, type PortalPair, type StageDef } from '../core/stage';
 import { vec, type Vec2 } from '../core/vector';
 import { stageObjects } from './objects';
 
@@ -8,6 +8,8 @@ import { stageObjects } from './objects';
  */
 export interface Draft {
   readonly stageId: number;
+  /** 튕김 한도 N을 바꿨을 때만 */
+  readonly bounce?: { readonly from: number; readonly to: number };
   /** from · to는 [x, y] 또는 블록의 [x, y, w, h] */
   readonly changes: readonly { readonly name: string; readonly from: readonly number[]; readonly to: readonly number[] }[];
   readonly removed: readonly { readonly name: string; readonly from: readonly number[] }[];
@@ -17,6 +19,11 @@ export interface Draft {
 /** 초안을 스테이지에 적용한다. 원래 좌표가 다르거나(낡은 초안) 알 수 없는 내용이면 던진다 */
 export const applyDraft = (stage: StageDef, draft: Draft): StageDef => {
   if (draft.stageId !== stage.id) throw new Error(`${draft.stageId}번 초안을 ${stage.id}번에 적용할 수 없습니다`);
+  const { bounce } = draft;
+  if (bounce) {
+    if (bounce.from !== stage.bounceLimit) throw new Error('원래 튕김 수가 지금 스테이지와 다릅니다. 편집기를 새로고침하세요');
+    if (!Number.isInteger(bounce.to) || bounce.to < 1 || bounce.to > MAX_BOUNCE_LIMIT) throw new Error(`튕김 수는 1~${MAX_BOUNCE_LIMIT}이어야 합니다`);
+  }
   const objects = stageObjects(stage);
   const find = (name: string, from: readonly number[]) => {
     const o = objects.find((x) => x.name === name);
@@ -79,5 +86,5 @@ export const applyDraft = (stage: StageDef, draft: Draft): StageDef => {
     const problem = curveProblem(cv);
     if (problem) throw new Error(problem);
   }
-  return { ...stage, egg, launch, blocks, curves, portals, corns, foxes, snows };
+  return { ...stage, bounceLimit: bounce?.to ?? stage.bounceLimit, egg, launch, blocks, curves, portals, corns, foxes, snows };
 };

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderEditorHtml } from '../src/stages/editorHtml';
 import { buildWorld } from '../src/core/stage';
 import { applyDraft } from '../src/stages/draft';
-import { addedLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from '../src/stages/editorLogic';
+import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis } from '../src/stages/editorLogic';
 import { STAGES } from '../src/stages/loadStages';
 import { stageObjects } from '../src/stages/objects';
 import release from '../src/stages/publishedRev.json';
@@ -96,6 +96,16 @@ describe('stage editor', () => {
     expect(out.curves).toHaveLength(stage.curves.length + 1);
     expect(out.blocks.at(-1)).toMatchObject({ type: 'fence', x: 100 });
     expect(() => buildWorld(out)).not.toThrow();
+  });
+
+  it('changes the bounce limit', () => {
+    const stage = STAGES.find((s) => s.id === 33)!;
+    const to = stage.bounceLimit + 1;
+    expect(bounceLine(33, stage.bounceLimit, to)).toBe(`33번 튕김 ${stage.bounceLimit}→${to}`);
+    expect(applyDraft(stage, draftOf(33, [], { from: stage.bounceLimit, to })).bounceLimit).toBe(to);
+    expect(draftOf(33, [], { from: 3, to: 3 })).not.toHaveProperty('bounce');
+    expect(() => applyDraft(stage, draftOf(33, [], { from: stage.bounceLimit, to: 8 }))).toThrow();
+    expect(() => applyDraft(stage, draftOf(33, [], { from: stage.bounceLimit + 1, to: stage.bounceLimit }))).toThrow();
   });
 
   it('refuses a draft made from an older layout', () => {
