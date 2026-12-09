@@ -133,4 +133,5 @@ export const ptBR: Messages = {
   'update.go': "Atualizar",
   'update.later': "Depois",
   'update.allClear': "Nova versão · Atualizar",
+  'stageUpdate.go': "Novas fases · Aplicar",
 };

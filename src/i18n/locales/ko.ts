@@ -133,4 +133,5 @@ export const ko: Messages = {
   'update.go': "업데이트",
   'update.later': "나중에",
   'update.allClear': "새 버전 · 업데이트",
+  'stageUpdate.go': "새 스테이지 도착 · 적용하기",
 };
