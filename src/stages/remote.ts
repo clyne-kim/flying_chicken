@@ -4,7 +4,7 @@ import { parseStageFile, type StageSet } from './stageFile';
 /** 원격 스테이지의 선택 · 갱신 (docs/plans/stage-loader.md). 저장소와 네트워크는 밖에서 받는다 */
 export const STAGE_CACHE_KEY = 'flyingChicken.stages';
 
-const readCache = (store: KeyValueStore | null, bundled: StageSet): StageSet | null => {
+export const readCache = (store: KeyValueStore | null, bundled: StageSet): StageSet | null => {
   try {
     const raw = store?.getItem(STAGE_CACHE_KEY);
     return raw ? parseStageFile(raw, bundled.stages.length) : null;

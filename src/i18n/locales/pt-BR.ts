@@ -126,4 +126,7 @@ export const ptBR: Messages = {
   'update.go': "Atualizar",
   'update.later': "Depois",
   'update.allClear': "Nova versão · Atualizar",
+  'stages.new.title': "Chegaram novas fases!",
+  'stages.new.text': "Aplique agora para\ncontinuar jogando na hora.",
+  'stages.new.go': "Aplicar agora",
 };

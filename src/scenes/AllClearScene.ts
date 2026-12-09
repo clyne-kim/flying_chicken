@@ -11,6 +11,7 @@ import { launchConfetti } from '../ui/confetti';
 import { createChick, createEgg, createHen } from '../ui/figures';
 import { redrawOnResize } from '../ui/viewport';
 import { button, drawCard, drawStar, label } from '../ui/widgets';
+import { applyNewStages, hasNewStages, onNewStages } from '../stages/catalog';
 import { availableUpdate, onUpdateFound, openStore } from '../update';
 
 export interface AllClearData {
@@ -113,15 +114,33 @@ export class AllClearScene extends Phaser.Scene {
     }
 
     // 새 버전이 있으면 안내 카드 자리에 업데이트 버튼 (docs/plans/update-link.md)
+    // 앱을 켠 뒤 새 스테이지를 받았다면 [새 스테이지 적용] 버튼 (스토어 업데이트가 있으면 그쪽이 먼저)
+    let offered: 'store' | 'stages' | null = null;
+    let offerButton: Phaser.GameObjects.Container | null = null;
     const offerUpdate = () => {
-      if (!availableUpdate()) return;
+      const kind = availableUpdate() ? 'store' : hasNewStages() ? 'stages' : null;
+      if (kind === null || offered === kind) return;
+      offered = kind;
       this.tweens.killTweensOf(notice);
       notice.setVisible(false);
-      button(this, { x: cx, y: 1105, w: 600, h: 116, text: tr('update.allClear'), textWidth: 540, size: 32, onTap: openStore }).root.setDepth(3);
-      off();
+      offerButton?.destroy();
+      offerButton = button(this, {
+        x: cx,
+        y: 1105,
+        w: 600,
+        h: 116,
+        text: tr(kind === 'store' ? 'update.allClear' : 'stages.new.go'),
+        textWidth: 540,
+        size: 32,
+        onTap: kind === 'store' ? openStore : applyNewStages,
+      }).root.setDepth(3);
     };
-    const off = onUpdateFound(offerUpdate);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+    const offUpdate = onUpdateFound(offerUpdate);
+    const offStages = onNewStages(offerUpdate);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      offUpdate();
+      offStages();
+    });
     offerUpdate();
 
     // 버튼 (연출을 기다리지 않고 바로 누를 수 있다)

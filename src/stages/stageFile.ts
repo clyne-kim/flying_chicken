@@ -7,8 +7,14 @@ import { parseStage, type RawStage } from './loadStages';
  * 여기서는 이 빌드가 읽을 수 있는 구조인지만 본다. 클리어 가능 여부는 게시 전 CI 검증이 맡는다.
  */
 
-/** 파일 형식 · 물리 판정의 버전. 이전 앱이 다르게 해석할 변경이면 올린다 (파일 이름 v{schema}.json도 같이) */
-export const STAGE_SCHEMA = 2;
+/**
+ * 파일 형식 · 물리 판정의 버전. 이전 앱이 다르게 해석할 변경이면 올린다 (파일 이름 v{schema}.json도 같이).
+ * 3: 꽃 스위치 · 덩굴 문 (`flowers`, 블록 `vine`)과 61~90 스테이지. 이전 앱(2)은 v2.json에서 1~60을 계속 받는다.
+ */
+export const STAGE_SCHEMA = 3;
+/** 이전 앱(2농장까지)이 읽는 형식과 스테이지 수 상한 */
+export const LEGACY_SCHEMA = 2;
+export const LEGACY_MAX_STAGES = FARM_SIZE * 2;
 /** 이 빌드가 화면(구역 이름 · 농장 문구)을 갖춘 스테이지 수: 2개 농장 */
 export const MAX_STAGES = FARM_SIZE * 3;
 /** 파일 크기(글자 수) · 배열 길이 상한 */
@@ -75,13 +81,13 @@ const isStage = shape({
 });
 
 /** 파일 전체가 맞을 때만 돌려주고, 하나라도 틀리면 던진다. minStages: 이보다 적으면 거부 (진행 기록 보호) */
-export const parseStageFile = (text: string, minStages: number): StageSet => {
+export const parseStageFile = (text: string, minStages: number, schema: number = STAGE_SCHEMA, maxStages: number = MAX_STAGES): StageSet => {
   if (text.length > MAX_TEXT) throw new Error('stage file too large');
   const data = JSON.parse(text) as Rec | null;
-  if (data?.schema !== STAGE_SCHEMA) throw new Error(`unsupported stage schema ${String(data?.schema)}`);
+  if (data?.schema !== schema) throw new Error(`unsupported stage schema ${String(data?.schema)}`);
   const { rev, stages } = data;
   if (!Number.isInteger(rev) || (rev as number) < 1) throw new Error('bad rev');
-  if (!Array.isArray(stages) || stages.length < minStages || stages.length > MAX_STAGES) throw new Error('bad stage count');
+  if (!Array.isArray(stages) || stages.length < minStages || stages.length > maxStages) throw new Error('bad stage count');
   return {
     rev: rev as number,
     stages: stages.map((raw, i) => {

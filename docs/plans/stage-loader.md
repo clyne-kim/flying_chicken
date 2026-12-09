@@ -9,7 +9,7 @@
 | 변경 | 원격 갱신 |
 |---|---|
 | 기존 판의 배치 · N · B 수정 | 가능 |
-| 61번 이후 추가 | 불가: 구역 이름 · 농장 문구 · 배경이 2개 농장분 (`MAX_STAGES`) |
+| 61번 이후 추가 | 3농장을 담은 앱 (`MAX_STAGES` 90, `v3.json`)은 가능. 이전 앱은 불가 ([3농장 출시](farm3-rollout.md)) |
 | 새 기믹 · 필드, 물리 · 판정 변경 | 불가 (앱 업데이트) |
 
 웹 빌드는 늘 내장본을 쓴다 (`main`의 스테이지 확인용). 원격 갱신은 앱 모드(`PLATFORM === 'app'`, 웹의 `?platform=app` 포함)에서만 한다.
@@ -68,4 +68,5 @@
 - [x] 배포된 `stages/v1.json` 응답 확인 (2026-12-05): `application/json`, `access-control-allow-origin: *` (`capacitor://localhost`, `https://localhost` Origin 헤더로 요청). 앱에서의 실제 받기는 위 실기기 확인에 포함
 - [ ] 스토어 심사 지침에서 데이터 원격 갱신에 문제가 없는지 확인
 - [ ] `main` 브랜치 보호 (지금은 없어 PR 없이 게시할 수 있다)
-- 후속: 61번 이후 추가, 새 버전 알림([update-link.md](update-link.md))의 버전 정보와 합칠지
+- [x] 61번 이후 추가 (3농장, 2026-12-09, [farm3-rollout.md](farm3-rollout.md)): `schema 3` · `v3.json`, 이전 앱용 `v2.json`은 1~60만
+- 후속: 새 버전 알림([update-link.md](update-link.md))의 버전 정보와 합칠지
