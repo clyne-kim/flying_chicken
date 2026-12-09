@@ -504,21 +504,8 @@ export const drawVineDoor = (g: Phaser.GameObjects.Graphics, b: BlockRect, open 
   const reach = (L / 2) * (1 - p);
   const visible = (s: number): boolean => s <= reach || s >= L - reach;
 
-  // 바탕: 촘촘한 덩굴 덩어리의 그늘. 풀리면 옅어진다
+  // 바탕 사각형 · 테두리는 그리지 않는다: 덩굴 줄기와 잎만 보인다 (충돌 판정은 블록 사각형 그대로)
   const shade = Math.max(0, 1 - p * 8);
-  const spanRect = (a0: number, a1: number) => {
-    const q0 = d.at(a0, 0);
-    const q1 = d.at(a1, T);
-    return { x: Math.min(q0.x, q1.x), y: Math.min(q0.y, q1.y), w: Math.abs(q1.x - q0.x), h: Math.abs(q1.y - q0.y) };
-  };
-  const spanList: [number, number][] = p <= 0 ? [[0, L]] : [[0, reach], [L - reach, L]];
-  if (shade > 0) {
-    for (const [a0, a1] of spanList) {
-      if (a1 - a0 < 1) continue;
-      const r = spanRect(a0, a1);
-      g.fillStyle(mix(base, 0x000000, 0.62), shade).fillRect(r.x, r.y, r.w, r.h);
-    }
-  }
 
   // 줄기 세 가닥: 사인 곡선이 120°씩 어긋나 꼬인다. 풀릴수록 진폭이 줄고 주기가 길어진다
   const amp = T * 0.27 * (1 - 0.55 * p);
@@ -613,15 +600,6 @@ export const drawVineDoor = (g: Phaser.GameObjects.Graphics, b: BlockRect, open 
         else g.lineTo(q.x, q.y);
       }
       g.strokePath();
-    }
-  }
-
-  // 테두리 (충돌 판정 사각형). 줄기가 풀리면 옅어진다
-  if (shade > 0) {
-    for (const [a0, a1] of spanList) {
-      if (a1 - a0 < 1) continue;
-      const r = spanRect(a0, a1);
-      g.lineStyle(4, COLORS.ink, shade).strokeRect(r.x, r.y, r.w, r.h);
     }
   }
 };
