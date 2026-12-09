@@ -1,6 +1,8 @@
 import { PLATFORM } from './platform';
 import { applyDraft, type Draft } from './stages/draft';
 import { STAGES } from './stages/loadStages';
+import type { VerifyResult } from './stages/verify';
+import type { VerifyMessage } from './stages/verifyWorker';
 
 /**
  * 배치 편집기의 "✔ 검증": 배포 웹에서 ?verify=<번호>로 열면 편집기가 저장한 초안에 설계 규칙 검증(rules.ts, CI와 같은 코드)을 돌려 보여준다.
@@ -26,7 +28,7 @@ export const showVerifyPage = async (): Promise<void> => {
   document.body.replaceChildren(box);
   const back = el('button', 'display:block;margin-top:16px;min-height:44px;padding:0 20px;font:inherit', '편집기로');
   back.onclick = () => (window.location.href = `./editor/#${id}`);
-  const line = (css: string, text: string) => box.appendChild(el('p', `margin:6px 0;${css}`, text));
+  const line = (css: string, text: string): HTMLElement => box.appendChild(el('p', `margin:6px 0;${css}`, text));
   box.appendChild(el('h1', 'font-size:20px;margin:0 0 8px', `${id}번 규칙 검증`));
   try {
     const raw = window.localStorage.getItem(VERIFY_KEY);
@@ -34,12 +36,57 @@ export const showVerifyPage = async (): Promise<void> => {
     const stage = STAGES.find((s) => s.id === id);
     if (!draft || !stage) throw new Error('편집기에서 저장한 초안이 없습니다');
     const edited = applyDraft(stage, draft);
-    line('color:#7a6352;font-size:14px', '분석 중… (판에 따라 몇 초 걸립니다)');
-    // 안내 문구가 먼저 그려지게 한 프레임 쉰다
-    await new Promise((r) => setTimeout(r, 50));
+    const status = line('color:#7a6352;font-size:14px', '분석 중… 0%');
+    const track = el('div', 'height:14px;border-radius:7px;background:#e6d5b8;overflow:hidden;margin:8px 0');
+    const bar = el('div', 'height:100%;width:0;background:#e8762b;transition:width .2s');
+    track.appendChild(bar);
+    box.appendChild(track);
     const started = performance.now();
-    const { verifyStage } = await import('./stages/verify');
-    const v = verifyStage(edited);
+    const cancel = el('button', 'display:block;min-height:44px;padding:0 20px;font:inherit', '취소');
+    box.appendChild(cancel);
+    const tick = (fraction: number) => {
+      const pct = Math.round(fraction * 100);
+      bar.style.width = `${pct}%`;
+      const sec = (performance.now() - started) / 1000;
+      // 남은 시간은 지나온 속도로 어림한다 (판마다 비용이 달라 참고용)
+      const left = fraction > 0.05 ? ` · 남은 시간 약 ${Math.ceil((sec / fraction) * (1 - fraction))}초` : '';
+      status.textContent = `분석 중… ${pct}% (${sec.toFixed(0)}초${left})`;
+    };
+    // 분석은 별도 스레드에서 돌려 화면이 멈추지 않게 한다. 취소는 그 스레드를 끝내는 것이다
+    const result = await new Promise<VerifyResult | null>((resolve, reject) => {
+      let worker: Worker;
+      cancel.onclick = () => {
+        worker?.terminate();
+        resolve(null);
+      };
+      try {
+        worker = new Worker(new URL('./stages/verifyWorker.ts', import.meta.url), { type: 'module' });
+      } catch {
+        // 스레드를 만들 수 없는 환경: 화면이 잠시 멈추지만 결과는 낸다
+        void import('./stages/verify').then((m) => resolve(m.verifyStage(edited)), reject);
+        return;
+      }
+      worker.onmessage = (e: MessageEvent<VerifyMessage>) => {
+        const m = e.data;
+        if (m.type === 'progress') tick(m.fraction);
+        else if (m.type === 'done') {
+          worker.terminate();
+          resolve(m.result);
+        } else reject(new Error(m.message));
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        void import('./stages/verify').then((m) => resolve(m.verifyStage(edited)), reject);
+      };
+      worker.postMessage(edited);
+    });
+    if (result === null) {
+      box.replaceChildren(box.firstChild!);
+      line('color:#7a6352', '검증을 취소했습니다.');
+      box.appendChild(back);
+      return;
+    }
+    const v = result;
     box.replaceChildren(box.firstChild!);
     try {
       const all = JSON.parse(window.localStorage.getItem(VERIFIED_KEY) ?? '{}') as Record<string, unknown>;

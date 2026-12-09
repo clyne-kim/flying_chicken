@@ -66,6 +66,8 @@ export const MIN_WINDOW_DEG = 0.3;
 const ANALYSIS_LIMIT = 9;
 const FAR = 100_000;
 const MAX_MOVES = 64;
+/** 진행률을 알릴 각도 간격 (매 각도마다 부르면 메시지가 너무 많다) */
+const PROGRESS_EVERY = 40;
 
 const fly = (world: World, angleRad: number, limit: number): Flight => {
   const { stage } = world;
@@ -84,7 +86,7 @@ export const bouncesToClear = (stage: StageDef, angleRad: number, limit = ANALYS
   clearScore(fly(buildWorld(stage), angleRad, limit));
 
 /** 해당 종류의 블록을 일반 벽으로 바꿨을 때의 최소 별점 튕김 수. 그런 블록이 없으면 계산 생략 */
-const minBouncesAsWall = (stage: StageDef, kind: 'trampoline' | 'fence', stepDeg: number): number | null => {
+const minBouncesAsWall = (stage: StageDef, kind: 'trampoline' | 'fence', stepDeg: number, onStep?: (done: number, total: number) => void): number | null => {
   if (!stage.blocks.some((b) => b.type === kind)) return null;
   const asWall: StageDef = {
     ...stage,
@@ -96,6 +98,7 @@ const minBouncesAsWall = (stage: StageDef, kind: 'trampoline' | 'fence', stepDeg
   for (let i = 0; i < samples; i++) {
     const v = clearScore(fly(world, (i * stepDeg * Math.PI) / 180, ANALYSIS_LIMIT));
     if (v !== null && (best === null || v < best)) best = v;
+    if (onStep && i % PROGRESS_EVERY === PROGRESS_EVERY - 1) onStep(i + 1, samples);
   }
   return best;
 };
@@ -136,7 +139,11 @@ const countInRuns = (flags: readonly boolean[], need: number): number => {
 /** 스캔을 전부 건너뛰는 옵션. 핵심 필드(minBounces · clearAngles · star3Angles · directHit)만 계산한다 */
 export const CORE_ONLY: AnalysisExtras = { corn: false, snow: false, portal: false, trampolineAsWall: false, fenceAsWall: false };
 
-export const analyzeStage = (stage: StageDef, stepDeg = 0.05, extras: AnalysisExtras = {}): StageAnalysis => {
+/**
+ * onProgress: 0~1 진행률 (편집기 검증 화면의 진행 막대용). 각도 한 번에 드는 비행 수를 비용으로 보고,
+ * 본 스캔과 블록을 벽으로 바꾼 스캔을 합쳐 센다. 결과에는 영향이 없다
+ */
+export const analyzeStage = (stage: StageDef, stepDeg = 0.05, extras: AnalysisExtras = {}, onProgress?: (fraction: number) => void): StageAnalysis => {
   const want = { corn: true, snow: true, portal: true, trampolineAsWall: true, fenceAsWall: true, ...extras };
   const world = buildWorld(stage);
   const worldNoCorn = buildWorld({ ...stage, corns: [] });
@@ -158,7 +165,15 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05, extras: AnalysisEx
   const star3: boolean[] = [];
   const star3NoCorn: boolean[] = [];
   const samples = Math.round(360 / stepDeg);
+  // 비용: 본 스캔은 각도마다 비행 2번 + 눈더미 · 우물 · 옥수수가 있으면 각각 1번, 벽 스캔은 각각 1번
+  const hasTramp = want.trampolineAsWall && stage.blocks.some((b) => b.type === 'trampoline');
+  const hasFence = want.fenceAsWall && stage.blocks.some((b) => b.type === 'fence');
+  const mainCost = 2 + (hasSnow ? 1 : 0) + (hasPortal ? 1 : 0) + (hasCorn ? 1 : 0);
+  const totalCost = mainCost + (hasTramp ? 1 : 0) + (hasFence ? 1 : 0);
+  let doneCost = 0;
+  const report = (fraction: number, cost: number) => onProgress?.(Math.min(1, (doneCost + fraction * cost) / totalCost));
   for (let i = 0; i < samples; i++) {
+    if (i % PROGRESS_EVERY === 0) report(i / samples, mainCost);
     const rad = (i * stepDeg * Math.PI) / 180;
     const free = fly(world, rad, ANALYSIS_LIMIT);
     const best = clearScore(free);
@@ -178,6 +193,12 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05, extras: AnalysisEx
     const realNoCorn = hasCorn ? clearScore(fly(worldNoCorn, rad, stage.bounceLimit)) : real;
     star3NoCorn.push(realNoCorn !== null && realNoCorn <= b3);
   }
+  doneCost = mainCost;
+  const wallStep = (cost: number) => (done: number, total: number) => report(done / total, cost);
+  const trampAsWall = want.trampolineAsWall ? minBouncesAsWall(stage, 'trampoline', stepDeg, wallStep(1)) : SKIPPED;
+  doneCost += hasTramp ? 1 : 0;
+  const fenceAsWall = want.fenceAsWall ? minBouncesAsWall(stage, 'fence', stepDeg, wallStep(1)) : SKIPPED;
+  onProgress?.(1);
   const need = Math.max(1, Math.ceil(MIN_WINDOW_DEG / stepDeg - 1e-9));
   return {
     minBounces: practicalMin(clearAt, need),
@@ -189,8 +210,8 @@ export const analyzeStage = (stage: StageDef, stepDeg = 0.05, extras: AnalysisEx
     clearAnglesWithoutPortal: want.portal ? countInRuns(clearNoPortal, need) : SKIPPED,
     star3AnglesWithoutPortal: want.portal ? countInRuns(star3NoPortal, need) : SKIPPED,
     star3AnglesWithoutCorn: want.corn ? countInRuns(star3NoCorn, need) : SKIPPED,
-    minBouncesTrampolineAsWall: want.trampolineAsWall ? minBouncesAsWall(stage, 'trampoline', stepDeg) : SKIPPED,
-    minBouncesFenceAsWall: want.fenceAsWall ? minBouncesAsWall(stage, 'fence', stepDeg) : SKIPPED,
+    minBouncesTrampolineAsWall: trampAsWall,
+    minBouncesFenceAsWall: fenceAsWall,
     directHit: direct,
     samples,
   };

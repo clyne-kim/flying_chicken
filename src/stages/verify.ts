@@ -1,6 +1,6 @@
 import { analyzeStage } from '../core/solver';
 import type { StageDef } from '../core/stage';
-import { ANALYSIS_STEP_DEG, analysisProblems, bounceMarginProblems, curveSpacingProblems, hasFence, needsFenceBreak } from './rules';
+import { ANALYSIS_STEP_DEG, analysisProblems, bounceMarginProblems, curveSpacingProblems, hasFence } from './rules';
 
 /**
  * 편집기에서 고친 판 하나의 규칙 검증. `tests/stages.test.ts`(CI)와 같은 규칙 함수(rules.ts)를 쓰므로 결과가 같다.
@@ -26,8 +26,9 @@ export interface VerifyResult {
 
 const deg = (count: number): number => Math.round(count) / (1 / ANALYSIS_STEP_DEG);
 
-export const verifyStage = (stage: StageDef): VerifyResult => {
-  const a = analyzeStage(stage, ANALYSIS_STEP_DEG);
+/** onProgress: 0~1 진행률 (분석이 시간의 거의 전부라 그 진행률을 그대로 쓴다) */
+export const verifyStage = (stage: StageDef, onProgress?: (fraction: number) => void): VerifyResult => {
+  const a = analyzeStage(stage, ANALYSIS_STEP_DEG, {}, onProgress);
   const checks: VerifyCheck[] = [];
   const result = (): VerifyResult => ({ b: a.minBounces, n: stage.bounceLimit, star3Deg: deg(a.star3Angles), clearDeg: deg(a.clearAngles), checks, passed: checks.every((c) => c.ok) });
   if (a.minBounces === null) {
@@ -39,7 +40,8 @@ export const verifyStage = (stage: StageDef): VerifyResult => {
   rule('튕김 N 안에 클리어할 수 있음', a.clearAngles > 0 ? [] : [`튕김 ${stage.bounceLimit}번 안에 알에 닿는 각도가 없음 (최소 ${a.minBounces}번 필요)`]);
   rule('튕김 N은 B + 2 이상, 7 이하', bounceMarginProblems(s));
   rule('곡면 지형이 물체와 떨어져 있음', curveSpacingProblems(s));
-  if (hasFence(s)) rule('울타리를 부숴야 ★3', needsFenceBreak(s) ? [] : ['울타리를 일반 벽으로 세워도 ★3이 됨']);
+  // needsFenceBreak(rules.ts)와 같은 판정. 같은 분석 결과를 다시 쓰므로 분석을 한 번 덜 돌린다
+  if (hasFence(s)) rule('울타리를 부숴야 ★3', a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > s.designMinBounces ? [] : ['울타리를 일반 벽으로 세워도 ★3이 됨']);
   const problems = analysisProblems(s, a);
   if (problems.length === 0) checks.push({ ok: true, name: '각도 분석 규칙 (★3 · 클리어 폭, 직선 해법, 기믹 필수 조건)' });
   else for (const p of problems) checks.push({ ok: false, name: '각도 분석 규칙', detail: p });
