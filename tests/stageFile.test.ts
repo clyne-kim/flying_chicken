@@ -6,7 +6,7 @@ import release from '../src/stages/publishedRev.json';
 import raw from '../src/stages/stages.json';
 import { STAGES, parseStage, type RawStage } from '../src/stages/loadStages';
 import { STAGE_CACHE_KEY, refreshCache, selectStages } from '../src/stages/remote';
-import { STAGE_SCHEMA, layoutKey, parseStageFile, type StageSet } from '../src/stages/stageFile';
+import { MAX_STAGES, STAGE_SCHEMA, layoutKey, parseStageFile, type StageSet } from '../src/stages/stageFile';
 
 const bundled: StageSet = { rev: 3, stages: STAGES };
 const stagesRaw = raw as unknown as RawStage[];
@@ -30,7 +30,7 @@ describe('stage file check', () => {
     ['other schema', file(4, stagesRaw, STAGE_SCHEMA + 1)],
     ['bad rev', file(0)],
     ['fewer stages', file(4, stagesRaw.slice(1))],
-    ['more stages than the build supports', file(4, [...stagesRaw, { ...stagesRaw[0], id: stagesRaw.length + 1 }])],
+    ['more stages than the build supports', file(4, Array.from({ length: MAX_STAGES + 1 }, (_, i) => ({ ...stagesRaw[0], id: i + 1 })))],
     ['wrong order', file(4, [stagesRaw[1], stagesRaw[0], ...stagesRaw.slice(2)])],
     ['missing egg', file(4, withFirst({ egg: undefined }))],
     ['egg outside the arena', file(4, withFirst({ egg: [5000, 5000] }))],
@@ -96,7 +96,8 @@ describe('published stage file', () => {
   const text = readFileSync(new URL(`../public/stages/v${STAGE_SCHEMA}.json`, import.meta.url), 'utf8');
 
   it('is readable by this build and matches publishedRev.json', () => {
-    expect(parseStageFile(text, STAGES.length).rev).toBe(release.rev);
+    // 게시본은 stages:publish 전까지 작업본보다 스테이지가 적을 수 있다 (예: 61 추가). 같은지는 app:build의 stages:check가 막는다
+    expect(parseStageFile(text, 1).rev).toBe(release.rev);
   });
 });
 

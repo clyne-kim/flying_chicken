@@ -15,6 +15,8 @@ export const CORN_RADIUS = 18;
 export const FOX_RADIUS = 36;
 /** 눈더미 반지름. 초보도 쉽게 지나가도록 다른 줍는 기믹보다 넉넉하다 */
 export const SNOW_RADIUS = 32;
+/** 꽃 스위치 반지름. 눈더미처럼 넉넉하다 */
+export const FLOWER_RADIUS = 32;
 
 /**
  * 벽 종류 (GDD 4.2.2)
@@ -22,8 +24,9 @@ export const SNOW_RADIUS = 32;
  * - trampoline: 튕겨도 N을 쓰지 않음 (속도 회복 연출)
  * - straw: 닿으면 엄마닭이 사라짐 (튕기지 않음)
  * - fence: 1회 튕기는 순간 부서져 같은 비행 안에서는 통과 가능. 비행이 끝나면 복원
+ * - vine: 덩굴 문. 닫혀 있으면 일반 벽처럼 튕긴다. 꽃 스위치를 지나면 그 발사 동안 열려 통과 가능 (GDD 4.2.2)
  */
-export type BlockType = 'wall' | 'trampoline' | 'straw' | 'fence';
+export type BlockType = 'wall' | 'trampoline' | 'straw' | 'fence' | 'vine';
 
 export interface Block extends Rect {
   readonly type: BlockType;
@@ -178,7 +181,7 @@ export const portalPairAt = (portals: readonly PortalPair[], p: Vec2): number =>
   return best;
 };
 
-export type GimmickId = 'trampoline' | 'straw' | 'fence' | 'portal' | 'corn' | 'fox' | 'snow';
+export type GimmickId = 'trampoline' | 'straw' | 'fence' | 'portal' | 'corn' | 'fox' | 'snow' | 'flower';
 
 /** 스테이지 데이터 (GDD 5.5) */
 export interface StageDef {
@@ -201,6 +204,8 @@ export interface StageDef {
   readonly foxes: readonly Vec2[];
   /** 눈더미: 지나가면 눈옷을 입는다 (GDD 4.2.2) */
   readonly snows: readonly Vec2[];
+  /** 꽃 스위치: 지나가면 그 발사 동안 덩굴 문(vine)이 모두 열린다 (GDD 4.2.2) */
+  readonly flowers: readonly Vec2[];
 }
 
 export type SurfaceKind = 'wall' | BlockType;

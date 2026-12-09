@@ -1,4 +1,4 @@
-import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, PORTAL_RADIUS, SNOW_RADIUS, curveOutline, type StageDef } from '../core/stage';
+import { ARENA, CORN_RADIUS, EGG_RADIUS, FOX_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, PORTAL_RADIUS, SNOW_RADIUS, FLOWER_RADIUS, curveOutline, type StageDef } from '../core/stage';
 import { addedLine, bounceLine, changeLine, draftOf, movedPosition, removedLine, resizedAxis, verifiedBLine } from './editorLogic';
 import { stageObjects } from './objects';
 
@@ -49,9 +49,9 @@ textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid #e6d5b8
 const SCRIPT = `
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
-const FILL = {wall:'#8d6e63',trampoline:'#29b6f6',straw:'#fbc02d',fence:'#d7b899',pillar:'#8d6e63',curve:'#8d6e63',portal:'#8e24aa',corn:'#ffd600',fox:'#ef6c00',snow:'#e3f2fd',egg:'#fff',launch:'#43a047'};
+const FILL = {wall:'#8d6e63',trampoline:'#29b6f6',straw:'#fbc02d',fence:'#d7b899',pillar:'#8d6e63',curve:'#8d6e63',portal:'#8e24aa',corn:'#ffd600',fox:'#ef6c00',snow:'#e3f2fd',flower:'#f48fb1',vine:'#2e7d32',egg:'#fff',launch:'#43a047'};
 /** 추가할 수 있는 것: [이름, 종류, 가로, 세로, 반지름] */
-const ADDABLE = [['벽','wall',200,40],['트램펄린','trampoline',200,40],['지푸라기','straw',200,40],['울타리','fence',200,40],['옥수수','corn'],['여우','fox'],['눈더미','snow'],['우물','portal'],['기둥','pillar',0,0,50]];
+const ADDABLE = [['벽','wall',200,40],['트램펄린','trampoline',200,40],['지푸라기','straw',200,40],['울타리','fence',200,40],['옥수수','corn'],['여우','fox'],['눈더미','snow'],['꽃','flower'],['덩굴 문','vine',200,40],['우물','portal'],['기둥','pillar',0,0,50]];
 /** 바꾼 것만: "스테이지:이름" → [x, y] 또는 블록의 [x, y, w, h] */
 const moved = new Map();
 /** 없앤 원래 물체: "스테이지:이름" */
@@ -413,7 +413,7 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) render(); });`;
 export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta): string => {
   // </script>가 데이터에 섞여 문서를 끊지 않게 <를 이스케이프한다
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
-  const radius = { egg: EGG_RADIUS, launch: HEN_RADIUS, corn: CORN_RADIUS, fox: FOX_RADIUS, snow: SNOW_RADIUS, portal: PORTAL_RADIUS };
+  const radius = { egg: EGG_RADIUS, launch: HEN_RADIUS, corn: CORN_RADIUS, fox: FOX_RADIUS, snow: SNOW_RADIUS, flower: FLOWER_RADIUS, portal: PORTAL_RADIUS };
   return `<!doctype html>
 <html lang="ko">
 <head>

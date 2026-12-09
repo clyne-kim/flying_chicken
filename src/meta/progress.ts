@@ -30,10 +30,13 @@ export const FARM_SIZE = 30;
 /** 스테이지가 속한 농장 번호 (1부터) */
 export const farmOf = (stageId: number): number => Math.max(1, Math.ceil(stageId / FARM_SIZE));
 
+/** 전환 연출이 있는 가장 높은 농장 번호. 3농장 전환 연출은 아직 없다 (GDD 5.7, 61스테이지는 기믹 소개로 바로 시작) */
+export const LAST_FARM_WITH_INTRO = 2;
+
 /** 2농장 이상의 첫 스테이지면 그 농장 번호, 아니면 null (전환 연출을 보여주는 스테이지) */
 export const farmIntroAt = (stageId: number): number | null => {
   const farm = farmOf(stageId);
-  return farm >= 2 && stageId === (farm - 1) * FARM_SIZE + 1 ? farm : null;
+  return farm >= 2 && farm <= LAST_FARM_WITH_INTRO && stageId === (farm - 1) * FARM_SIZE + 1 ? farm : null;
 };
 
 /** ★2 기준: B + STAR2_EXTRA 이하 (지금은 모든 스테이지 공통, GDD 4.4) */

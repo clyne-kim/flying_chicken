@@ -24,6 +24,7 @@ export const en = {
   'select.area.snow': 'Snowy Yard',
   'select.area.cabin': 'Log Cabin',
   'select.area.aurora': 'Aurora Night',
+  'select.area.blossom': 'Blossom Lane',
   'select.play': 'PLAY',
 
   'game.stage': 'Stage {n}',
@@ -75,6 +76,8 @@ export const en = {
   'gimmick.fox.text': 'Keep away from the fox!\nTouching it ends the flight.',
   'gimmick.snow.title': "Snow Coat",
   'gimmick.snow.text': "Fly through snow to wear a coat.\nIt blocks a fox or straw once!",
+  'gimmick.flower.title': "Flower Switch",
+  'gimmick.flower.text': "Fly through a flower to open the vine gate.\nIt stays open for that flight only!",
 
   'result.stage': 'STAGE {n}',
   'result.hatched': 'Hatched!',

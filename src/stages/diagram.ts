@@ -1,6 +1,6 @@
 import { analyzeStage, type StageAnalysis } from '../core/solver';
 import { createFlight, dirFromAngle, moveBy, starBounces } from '../core/sim';
-import { ARENA, EGG_RADIUS, CORN_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, buildWorld, curveOutline, type StageDef, type World } from '../core/stage';
+import { ARENA, EGG_RADIUS, CORN_RADIUS, FOX_RADIUS, HEN_RADIUS, PORTAL_RADIUS, SNOW_RADIUS, FLOWER_RADIUS, buildWorld, curveOutline, type StageDef, type World } from '../core/stage';
 import type { Vec2 } from '../core/vector';
 import { STAGE_NOTES } from './stageNotes';
 import { FENCE_REWORK_PENDING } from './fenceRework';
@@ -113,6 +113,8 @@ const COLORS = {
   corn: '#ffd600',
   fox: '#ef6c00',
   snow: '#e3f2fd',
+  vine: '#2e7d32',
+  flower: '#f48fb1',
   egg: '#ffffff',
   launch: '#43a047',
   star3: '#e53935',
@@ -142,6 +144,7 @@ const stageBody = (d: DiagramData): string => {
   for (const c of s.corns) out.push(circle(c, CORN_RADIUS, COLORS.corn, '#f9a825'));
   for (const f of s.foxes) out.push(circle(f, FOX_RADIUS, COLORS.fox, '#bf360c'));
   for (const f of s.snows) out.push(circle(f, SNOW_RADIUS, COLORS.snow, '#64b5f6'));
+  for (const f of s.flowers) out.push(circle(f, FLOWER_RADIUS, COLORS.flower, '#ad1457'));
   out.push(circle(s.egg, EGG_RADIUS, COLORS.egg, '#ff8f00', 5));
   out.push(circle(s.launch, HEN_RADIUS, COLORS.launch, '#1b5e20'));
   const drawPath = (legs: Vec2[][] | null, color: string, dash: string): void => {
@@ -216,7 +219,7 @@ export const compareSvg = (id: number, before: DiagramData | null, after: Diagra
 /** 바뀐 필드를 문장으로. 좌표 단위는 논리 좌표 */
 export const changeLines = (before: StageDef | null, after: StageDef): string[] => {
   if (!before) return ['새로 만든 스테이지'];
-  const keys = ['bounceLimit', 'designMinBounces', 'requiresCorn', 'launch', 'egg', 'blocks', 'curves', 'portals', 'corns', 'foxes', 'snows'] as const;
+  const keys = ['bounceLimit', 'designMinBounces', 'requiresCorn', 'launch', 'egg', 'blocks', 'curves', 'portals', 'corns', 'foxes', 'snows', 'flowers'] as const;
   const out: string[] = [];
   for (const k of keys) {
     const a = JSON.stringify(before[k]);

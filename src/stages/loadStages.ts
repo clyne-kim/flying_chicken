@@ -18,6 +18,7 @@ export interface RawStage {
   corns?: [number, number][];
   foxes?: [number, number][];
   snows?: [number, number][];
+  flowers?: [number, number][];
 }
 
 /** 곡면 지형: 원형 기둥 { shape: "circle", c: [x, y], r } / 테두리 { shape: "bump" | "dent", side, from, to, depth } */
@@ -40,7 +41,7 @@ const parseCurve = (id: number, c: RawCurve): Curve => {
 
 export const DEFAULT_LAUNCH: Vec2 = vec(360, 1270);
 const toVec = ([x, y]: [number, number]): Vec2 => vec(x, y);
-const BLOCK_TYPES: readonly string[] = ['wall', 'trampoline', 'straw', 'fence'];
+const BLOCK_TYPES: readonly string[] = ['wall', 'trampoline', 'straw', 'fence', 'vine'];
 
 export const parseStage = (r: RawStage): StageDef => {
   if (r.bounceLimit < 0 || r.bounceLimit > MAX_BOUNCE_LIMIT) throw new Error(`stage ${r.id}: bounceLimit must be 0..${MAX_BOUNCE_LIMIT}`);
@@ -64,6 +65,7 @@ export const parseStage = (r: RawStage): StageDef => {
     corns: (r.corns ?? []).map(toVec),
     foxes: (r.foxes ?? []).map(toVec),
     snows: (r.snows ?? []).map(toVec),
+    flowers: (r.flowers ?? []).map(toVec),
   };
 };
 

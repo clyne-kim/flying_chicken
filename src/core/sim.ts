@@ -2,6 +2,7 @@ import { raycastCapsule, raycastCircle, type RayHit } from './geometry';
 import {
   CORN_RADIUS,
   EGG_RADIUS,
+  FLOWER_RADIUS,
   FOX_RADIUS,
   HEN_RADIUS,
   PORTAL_RADIUS,
@@ -75,6 +76,8 @@ export interface Flight {
   readonly snowsTaken: readonly number[];
   /** 이번 발사에서 눈사람이 된 여우 인덱스. 비행이 끝날 때까지 닿아도 아무 일 없다 */
   readonly snowmen: readonly number[];
+  /** 이번 발사에서 지나간 꽃 스위치 인덱스. 하나라도 있으면 덩굴 문이 모두 열려 있다 */
+  readonly flowersTaken: readonly number[];
 }
 
 export type FlightEvent =
@@ -93,6 +96,8 @@ export type FlightEvent =
   | { readonly kind: 'portal'; readonly from: Vec2; readonly to: Vec2 }
   | { readonly kind: 'corn'; readonly point: Vec2; readonly index: number }
   | { readonly kind: 'snow'; readonly point: Vec2; readonly index: number }
+  /** 꽃 스위치를 지났다. 덩굴 문이 열린다 */
+  | { readonly kind: 'flower'; readonly point: Vec2; readonly index: number }
   /** 눈옷이 여우를 눈사람으로 만들었다 */
   | { readonly kind: 'snowman'; readonly point: Vec2; readonly index: number }
   /** 눈옷이 지푸라기를 막았다 (바로 이어서 bounce가 온다) */
@@ -118,6 +123,7 @@ export const createFlight = (
   coated: false,
   snowsTaken: [],
   snowmen: [],
+  flowersTaken: [],
 });
 
 type Contact =
@@ -132,14 +138,19 @@ type Contact =
   | { readonly type: 'portal'; readonly hit: RayHit; readonly exit: Vec2 }
   | { readonly type: 'corn'; readonly hit: RayHit; readonly index: number }
   | { readonly type: 'fox'; readonly hit: RayHit; readonly index: number }
-  | { readonly type: 'snow'; readonly hit: RayHit; readonly index: number };
+  | { readonly type: 'snow'; readonly hit: RayHit; readonly index: number }
+  | { readonly type: 'flower'; readonly hit: RayHit; readonly index: number };
 
-/** 같은 거리면 알 > 여우 > 벽 > 포탈 > 옥수수 > 눈더미 순서로 처리 (플레이어에게 유리한 쪽 우선) */
-const PRIORITY: Record<Contact['type'], number> = { egg: 0, fox: 1, wall: 2, portal: 3, corn: 4, snow: 5 };
+/** 같은 거리면 알 > 여우 > 벽 > 포탈 > 옥수수 > 눈더미 > 꽃 순서로 처리 (플레이어에게 유리한 쪽 우선) */
+const PRIORITY: Record<Contact['type'], number> = { egg: 0, fox: 1, wall: 2, portal: 3, corn: 4, snow: 5, flower: 6 };
+
+/** 이번 비행에서 이 선분을 통과할 수 있는가 (부서진 울타리, 열린 덩굴 문) */
+const isOpenSegment = (seg: { readonly kind: SurfaceKind; readonly block: number }, flight: Pick<Flight, 'brokenBlocks' | 'flowersTaken'>): boolean =>
+  (seg.block >= 0 && flight.brokenBlocks.includes(seg.block)) || (seg.kind === 'vine' && flight.flowersTaken.length > 0);
 
 const earliestContact = (
   world: World,
-  flight: Pick<Flight, 'brokenBlocks' | 'cornsTaken' | 'coated' | 'snowsTaken' | 'snowmen'>,
+  flight: Pick<Flight, 'brokenBlocks' | 'cornsTaken' | 'coated' | 'snowsTaken' | 'snowmen' | 'flowersTaken'>,
   pos: Vec2,
   dir: Vec2,
   maxDist: number,
@@ -156,7 +167,7 @@ const earliestContact = (
   if (eggHit) consider({ type: 'egg', hit: eggHit });
 
   for (const seg of world.segments) {
-    if (seg.block >= 0 && flight.brokenBlocks.includes(seg.block)) continue;
+    if (isOpenSegment(seg, flight)) continue;
     const hit = raycastCapsule(pos, dir, maxDist, seg, HEN_RADIUS);
     if (hit) consider({ type: 'wall', hit, kind: seg.kind, block: seg.block, smooth: seg.smooth });
   }
@@ -190,6 +201,14 @@ const earliestContact = (
       if (flight.snowsTaken.includes(index)) return;
       const hit = raycastCircle(pos, dir, maxDist, s, HEN_RADIUS + SNOW_RADIUS);
       if (hit) consider({ type: 'snow', hit, index });
+    });
+  }
+
+  // 덩굴 문이 이미 열려 있으면 다른 꽃은 건드리지 않는다 (남겨 두었다가 다음 발사에 쓴다)
+  if (flight.flowersTaken.length === 0) {
+    stage.flowers.forEach((f, index) => {
+      const hit = raycastCircle(pos, dir, maxDist, f, HEN_RADIUS + FLOWER_RADIUS);
+      if (hit) consider({ type: 'flower', hit, index });
     });
   }
 
@@ -230,12 +249,12 @@ export const moveBy = (
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return { flight, events };
 
-  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen } = flight;
+  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, flowersTaken } = flight;
   let status: FlightStatus = 'flying';
   let remaining = distance;
 
   for (let i = 0; i < MAX_HITS_PER_MOVE && remaining > 0; i++) {
-    const contact = earliestContact(world, { brokenBlocks, cornsTaken, coated, snowsTaken, snowmen }, pos, dir, remaining);
+    const contact = earliestContact(world, { brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, flowersTaken }, pos, dir, remaining);
 
     if (!contact) {
       pos = add(pos, scale(dir, remaining));
@@ -257,6 +276,14 @@ export const moveBy = (
       coated = true;
       snowsTaken = [...snowsTaken, contact.index];
       events.push({ kind: 'snow', point: pos, index: contact.index });
+      if (stopOnEvent) break;
+      continue;
+    }
+
+    if (contact.type === 'flower') {
+      pos = add(pos, scale(dir, hit.t));
+      flowersTaken = [...flowersTaken, contact.index];
+      events.push({ kind: 'flower', point: pos, index: contact.index });
       if (stopOnEvent) break;
       continue;
     }
@@ -293,7 +320,7 @@ export const moveBy = (
       let wallT = exitDist;
       let wallNormal: Vec2 | null = null;
       for (const seg of world.segments) {
-        if (seg.block >= 0 && brokenBlocks.includes(seg.block)) continue;
+        if (isOpenSegment(seg, { brokenBlocks, flowersTaken })) continue;
         const w = raycastCapsule(contact.exit, dir, exitDist, seg, HEN_RADIUS);
         if (w && w.t < wallT) {
           wallT = w.t;
@@ -342,7 +369,7 @@ export const moveBy = (
   }
 
   return {
-    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen },
+    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, flowersTaken },
     events,
   };
 };
@@ -406,7 +433,7 @@ const MAX_PREVIEW_EVENTS = 48;
  * N을 쓰는 튕김 previewBounces번까지 보여주고 (트램펄린 튕김은 세지 않음), 그 뒤는 짧은 꼬리만 그린다.
  * previewBounces가 Infinity면 알에 닿거나 사라질 때까지 끝까지 그린다 (경로보기 아이템, GDD 4.3.1).
  * 그 전에 알에 닿거나 사라지면 거기서 끝난다.
- * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우, 눈더미)은 모두 반영된다 (GDD 4.2.1-1).
+ * 고정 기믹(트램펄린, 지푸라기, 울타리, 포탈, 옥수수, 여우, 눈더미, 꽃 스위치 · 덩굴 문)은 모두 반영된다 (GDD 4.2.1-1).
  */
 export const previewPath = (
   world: World,
@@ -442,6 +469,7 @@ export const previewPath = (
         case 'corn':
         case 'snow':
         case 'snowman':
+        case 'flower':
           leg().push(ev.point);
           break;
         case 'cleared':

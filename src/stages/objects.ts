@@ -4,7 +4,7 @@ import type { StageDef } from '../core/stage';
  * 스테이지 물체의 이름과 좌표. 배치 그림(diagram.ts)과 편집기(editorHtml.ts)가 같이 써서
  * "여우2"가 어디서나 같은 물체를 가리키게 한다. 번호는 stages.json에 적힌 순서다.
  */
-export type ObjectKind = 'egg' | 'launch' | 'corn' | 'fox' | 'snow' | 'portal' | 'wall' | 'trampoline' | 'straw' | 'fence' | 'pillar' | 'curve';
+export type ObjectKind = 'egg' | 'launch' | 'corn' | 'fox' | 'snow' | 'flower' | 'portal' | 'wall' | 'trampoline' | 'straw' | 'fence' | 'vine' | 'pillar' | 'curve';
 
 export interface StageObject {
   readonly name: string;
@@ -21,7 +21,7 @@ export interface StageObject {
   readonly fixed?: boolean;
 }
 
-const BLOCK_NAMES = { wall: '벽', trampoline: '트램펄린', straw: '지푸라기', fence: '울타리' } as const;
+const BLOCK_NAMES = { wall: '벽', trampoline: '트램펄린', straw: '지푸라기', fence: '울타리', vine: '덩굴 문' } as const;
 
 export const stageObjects = (s: StageDef): StageObject[] => {
   const out: StageObject[] = [];
@@ -44,6 +44,7 @@ export const stageObjects = (s: StageDef): StageObject[] => {
   for (const p of s.corns) out.push({ name: next('옥수수'), kind: 'corn', x: p.x, y: p.y });
   for (const p of s.foxes) out.push({ name: next('여우'), kind: 'fox', x: p.x, y: p.y });
   for (const p of s.snows) out.push({ name: next('눈더미'), kind: 'snow', x: p.x, y: p.y });
+  for (const p of s.flowers) out.push({ name: next('꽃'), kind: 'flower', x: p.x, y: p.y });
   out.push({ name: '알', kind: 'egg', x: s.egg.x, y: s.egg.y }, { name: '발사', kind: 'launch', x: s.launch.x, y: s.launch.y });
   return out;
 };

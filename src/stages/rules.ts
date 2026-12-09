@@ -18,6 +18,7 @@ export const GIMMICK_INTROS: readonly (readonly [number, GimmickId])[] = [
   [16, 'corn'],
   [19, 'fox'],
   [31, 'snow'],
+  [61, 'flower'],
 ];
 
 /** 31스테이지부터의 각도 폭 하한 (GDD 5.3 규칙 8). 0.1° 간격 칸 수 */
@@ -29,18 +30,20 @@ export const PORTAL_REQUIRED: ReadonlySet<number> = new Set([56]);
 /** 스테이지에 쓰인 기믹 */
 export const gimmicksOf = (s: StageDef): Set<GimmickId> => {
   const set = new Set<GimmickId>();
-  for (const b of s.blocks) if (b.type !== 'wall') set.add(b.type);
+  for (const b of s.blocks) if (b.type === 'vine') set.add('flower');
+  for (const b of s.blocks) if (b.type !== 'wall' && b.type !== 'vine') set.add(b.type);
   if (s.portals.length) set.add('portal');
   if (s.corns.length) set.add('corn');
   if (s.foxes.length) set.add('fox');
   if (s.snows.length) set.add('snow');
+  if (s.flowers.length) set.add('flower');
   return set;
 };
 
-/** 1..N 번호, 30~60개 */
+/** 1..N 번호, 30~90개 */
 export const numberingProblems = (stages: readonly StageDef[]): string[] => {
   const out: string[] = [];
-  if (stages.length < 30 || stages.length > 60) out.push(`스테이지 수 ${stages.length}개 (30~60개여야 함)`);
+  if (stages.length < 30 || stages.length > 90) out.push(`스테이지 수 ${stages.length}개 (30~90개여야 함)`);
   stages.forEach((s, i) => {
     if (s.id !== i + 1) out.push(`${i + 1}번째 스테이지의 번호가 ${s.id}`);
   });
@@ -50,7 +53,8 @@ export const numberingProblems = (stages: readonly StageDef[]): string[] => {
 /** 새 기믹은 정해진 스테이지에서 소개한다 */
 export const gimmickIntroProblems = (stages: readonly StageDef[]): string[] => {
   const actual = stages.filter((s) => s.newGimmick).map((s) => `${s.id}:${s.newGimmick}`);
-  const expected = GIMMICK_INTROS.map(([id, g]) => `${id}:${g}`);
+  // 아직 만들지 않은 번호(예: 게시본이 60개일 때의 61)의 소개는 기대하지 않는다
+  const expected = GIMMICK_INTROS.filter(([id]) => id <= stages.length).map(([id, g]) => `${id}:${g}`);
   return actual.join() === expected.join() ? [] : [`기믹 소개가 ${actual.join(', ')} (정해진 값: ${expected.join(', ')})`];
 };
 
@@ -74,7 +78,7 @@ const distanceToSegment = (p: Vec2, a: Vec2, b: Vec2): number => {
 
 /** 곡면 지형은 발사 위치 · 알 · 기믹과 떨어져 있다 (GDD 4.2.4) */
 export const curveSpacingProblems = (s: StageDef): string[] => {
-  const things = [s.launch, s.egg, ...s.portals.flatMap((p) => [p.a, p.b]), ...s.corns, ...s.foxes, ...s.snows];
+  const things = [s.launch, s.egg, ...s.portals.flatMap((p) => [p.a, p.b]), ...s.corns, ...s.foxes, ...s.snows, ...s.flowers];
   const tooClose = s.curves.some((cv) =>
     things.some(
       (p) =>
@@ -112,8 +116,8 @@ export const analysisProblems = (s: StageDef, a: StageAnalysis): string[] => {
     if (a.clearAngles < WIDTH_FLOOR.clearOverStar3 * a.star3Angles) out.push(`클리어 폭이 ★3 폭의 ${WIDTH_FLOOR.clearOverStar3}배 미만`);
     if (a.star3Angles < WIDTH_FLOOR.star3) out.push('★3 각도 폭이 하한보다 좁음');
   }
-  // 튜토리얼(1~3)과 눈옷 소개 판(눈더미를 지나 곧장 가는 모습을 보여준다) 외에는 직선으로 바로 맞힐 수 없음
-  if (s.id > 3 && s.newGimmick !== 'snow' && a.directHit) out.push('직선으로 바로 맞힐 수 있음');
+  // 튜토리얼(1~3)과 눈옷 · 꽃 스위치 소개 판(눈더미 · 꽃을 지나 곧장 가는 모습을 보여준다) 외에는 직선으로 바로 맞힐 수 없음
+  if (s.id > 3 && s.newGimmick !== 'snow' && s.newGimmick !== 'flower' && a.directHit) out.push('직선으로 바로 맞힐 수 있음');
   if (s.requiresCorn && a.star3AnglesWithoutCorn !== 0) out.push('옥수수 없이도 ★3이 됨');
   if (s.newGimmick === 'trampoline' && !(a.minBouncesTrampolineAsWall !== null && a.minBouncesTrampolineAsWall > s.designMinBounces)) {
     out.push('트램펄린 없이도 ★3이 됨');
@@ -123,5 +127,7 @@ export const analysisProblems = (s: StageDef, a: StageAnalysis): string[] => {
   // 우물이 꼭 필요한 판은 우물 없이 클리어되지 않는다 (GDD 5.3 규칙 11)
   if (PORTAL_REQUIRED.has(s.id) && a.clearAnglesWithoutPortal !== 0) out.push('우물 없이도 클리어됨');
   if (s.newGimmick === 'snow' && a.clearAnglesWithoutSnow !== 0) out.push('눈더미 없이도 클리어됨');
+  // 꽃 스위치 소개 판은 꽃 없이 (덩굴 문이 닫힌 채로) 클리어되지 않는다
+  if (s.newGimmick === 'flower' && a.clearAnglesWithoutFlower !== 0) out.push('꽃 스위치 없이도 클리어됨');
   return out;
 };

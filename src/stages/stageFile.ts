@@ -10,7 +10,7 @@ import { parseStage, type RawStage } from './loadStages';
 /** 파일 형식 · 물리 판정의 버전. 이전 앱이 다르게 해석할 변경이면 올린다 (파일 이름 v{schema}.json도 같이) */
 export const STAGE_SCHEMA = 2;
 /** 이 빌드가 화면(구역 이름 · 농장 문구)을 갖춘 스테이지 수: 2개 농장 */
-export const MAX_STAGES = FARM_SIZE * 2;
+export const MAX_STAGES = FARM_SIZE * 3;
 /** 파일 크기(글자 수) · 배열 길이 상한 */
 const MAX_TEXT = 500_000;
 const MAX_ITEMS = 100;
@@ -20,7 +20,7 @@ export interface StageSet {
   readonly stages: readonly StageDef[];
 }
 
-const GIMMICKS: readonly unknown[] = ['trampoline', 'straw', 'fence', 'portal', 'corn', 'fox', 'snow'];
+const GIMMICKS: readonly unknown[] = ['trampoline', 'straw', 'fence', 'portal', 'corn', 'fox', 'snow', 'flower'];
 
 type Rec = Record<string, unknown>;
 type Check = (v: unknown) => boolean;
@@ -71,6 +71,7 @@ const isStage = shape({
   corns: optional(listOf(isPoint)),
   foxes: optional(listOf(isPoint)),
   snows: optional(listOf(isPoint)),
+  flowers: optional(listOf(isPoint)),
 });
 
 /** 파일 전체가 맞을 때만 돌려주고, 하나라도 틀리면 던진다. minStages: 이보다 적으면 거부 (진행 기록 보호) */
@@ -97,7 +98,7 @@ export const parseStageFile = (text: string, minStages: number): StageSet => {
  * 수정 전후의 최소 튕김 기록 · 지표를 나누는 데 쓴다.
  */
 export const layoutKey = (s: StageDef): string => {
-  const text = JSON.stringify([s.bounceLimit, s.designMinBounces, s.launch, s.egg, s.blocks, s.curves, s.portals, s.corns, s.foxes, ...(s.snows.length ? [s.snows] : [])]);
+  const text = JSON.stringify([s.bounceLimit, s.designMinBounces, s.launch, s.egg, s.blocks, s.curves, s.portals, s.corns, s.foxes, ...(s.snows.length ? [s.snows] : []), ...(s.flowers.length ? [s.flowers] : [])]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);
