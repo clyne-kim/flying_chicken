@@ -80,8 +80,9 @@
 
 ## 편집기에서 바로 게시
 
-편집기(`/editor/`)의 "게시 요청"을 누르고 열린 GitHub 이슈를 제출하면 `publish-stage.yml`이 규칙 검증 → `stages.json` · 게시 파일 · `stageNotes` · GDD 표 갱신 → PR → CI → 머지 → 배포를 한다. 규칙 위반이면 머지하지 않고 이유를 이슈에 남긴다.
+편집기(`/editor/`)의 "게시 요청"을 누르면(게시 토큰이 없으면 열린 GitHub 이슈를 제출하면) `publish-stage.yml`이 규칙 검증 → `stages.json` · 게시 파일 · `stageNotes` · GDD 표 갱신 → PR → CI → 머지 → 배포를 한다. 규칙 위반이면 머지하지 않고 이유를 이슈에 남긴다.
 
 - 저장소 주인이 만든, 제목이 `[stage-publish]`로 시작하는 이슈만 처리한다.
 - 비밀값: `STAGE_PUBLISH_TOKEN`(필수, 이 저장소의 Contents · Pull requests 쓰기), `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID`(알림, 선택).
+- 편집기의 게시 토큰은 이 저장소의 **Issues 쓰기만** 준 fine-grained 토큰이다. 브라우저 localStorage에 저장되며 같은 도메인의 게임 페이지도 읽을 수 있으므로 만료 기간을 둔다 (사용자 결정 2026-12-10).
 - GDD의 설명 문장은 바뀌지 않는다.
