@@ -4,7 +4,7 @@ import { stageObjects } from './objects';
 
 /**
  * 휴대폰에서 물체를 옮기거나 블록 크기를 바꾸거나 추가 · 삭제하고 수정 요청 문장을 복사하는 편집기 (배포 웹의 /editor/). 외부 파일 없이 한 장.
- * 파일은 고치지 않는다. 편집기 자체는 규칙 검증 · 각도 폭 계산을 하지 않는다. "✔ 검증"은 게임 페이지(?verify=N, src/verify.ts)로 넘어가 저장한 편집본에 rules.ts를 돌린다.
+ * 편집기는 파일을 고치지 않는다. "게시 요청"은 이슈를 만들 뿐이고(게시 토큰이 없으면 작성 화면만 연다) 반영은 .github/workflows/publish-stage.yml이 한다. 편집기 자체는 규칙 검증 · 각도 폭 계산을 하지 않는다. "✔ 검증"은 게임 페이지(?verify=N, src/verify.ts)로 넘어가 저장한 편집본에 rules.ts를 돌린다.
  */
 export interface EditorMeta {
   readonly rev: number;
@@ -44,7 +44,8 @@ button[aria-pressed=true]{background:#e8762b;border-color:#e8762b;font-weight:70
 #verify{margin-left:auto;flex:none}#test{flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
 #info{font-weight:700;margin:0;min-height:21px;font-variant-numeric:tabular-nums}
 textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid #e6d5b8;padding:8px;font:14px/1.5 ui-monospace,monospace;background:#fff;color:inherit}
-#copy{flex:1;background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}`;
+#token{flex:1;min-width:0}
+#publish,#copy{flex:1;background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}`;
 
 const SCRIPT = `
 const $ = (id) => document.getElementById(id);
@@ -239,7 +240,8 @@ const restore = () => {
     if (d.bounce) { if (d.bounce.from === s.n) bounces.set(s.id, d.bounce.to); else dropped++; }
     for (const c of d.changes) { const o = match(c); if (o) moved.set(keyOf(o, s), c.to); }
     for (const c of d.removed) { const o = match(c); if (o) removed.add(keyOf(o, s)); }
-    added.set(s.id, d.added.map((a) => {
+    const there = (a) => s.objects.some((o) => o.kind === a.kind && original(o).join() === a.state.join());
+    added.set(s.id, d.added.filter((a) => !there(a)).map((a) => {
       const [x, y, w, h] = a.state;
       const o = {name: a.name, kind: a.kind, x, y, added: true};
       if (w) { o.w = w; o.h = h; }
@@ -396,6 +398,53 @@ $('reset').onclick = () => {
   renderChips();
   render();
 };
+/** 게시 토큰(Issues 쓰기)이 있으면 이슈를 바로 만들고, 없으면 이슈 작성 화면을 연다 */
+const TOKEN = 'flyingChicken.publishToken';
+const REPO = 'clyne-kim/flying_chicken';
+const token = () => { try { return localStorage.getItem(TOKEN) || ''; } catch { return ''; } };
+const showToken = () => { $('tokenState').textContent = token() ? '(저장됨)' : '(없음)'; };
+$('tokenForm').onsubmit = (e) => {
+  e.preventDefault();
+  const value = $('token').value.trim();
+  if (!value) return;
+  try { localStorage.setItem(TOKEN, value); } catch { alert('저장 공간을 쓸 수 없습니다'); return; }
+  $('token').value = '';
+  showToken();
+};
+$('forget').onclick = () => {
+  try { localStorage.removeItem(TOKEN); } catch {}
+  showToken();
+};
+showToken();
+$('publish').onclick = async () => {
+  const text = $('out').value;
+  if (!text) return;
+  const drafts = STAGES.map(draft).filter((d) => d.bounce || d.changes.length + d.removed.length + d.added.length);
+  const body = text + '\\n\\n\`\`\`json\\n' + JSON.stringify({drafts}) + '\\n\`\`\`\\n';
+  const stages = drafts.map((d) => d.stageId + '번').join(', ');
+  const title = '[stage-publish] ' + stages + ' (rev ' + META.rev + ' 기준)';
+  const secret = token();
+  if (!secret) {
+    location.href = 'https://github.com/' + REPO + '/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
+    return;
+  }
+  if (!confirm(stages + ' 수정을 게시할까요? 설치된 앱에도 반영됩니다.')) return;
+  $('publish').disabled = true;
+  $('published').textContent = '요청을 보내는 중…';
+  try {
+    const res = await fetch('https://api.github.com/repos/' + REPO + '/issues', {method: 'POST', headers: {Authorization: 'Bearer ' + secret, Accept: 'application/vnd.github+json'}, body: JSON.stringify({title, body})});
+    if (!res.ok) throw new Error(res.status === 401 || res.status === 403 || res.status === 404 ? '토큰이 틀렸거나 만료됐거나 권한이 없습니다 (' + res.status + ')' : 'GitHub 오류 ' + res.status);
+    const issue = await res.json();
+    const link = document.createElement('a');
+    link.href = issue.html_url;
+    link.textContent = '#' + issue.number + ' 진행 보기';
+    $('published').textContent = '게시를 요청했습니다. ';
+    $('published').appendChild(link);
+  } catch (e) {
+    $('published').textContent = '요청 실패: ' + e.message;
+  }
+  $('publish').disabled = false;
+};
 $('copy').onclick = async () => {
   const out = $('out');
   if (!out.value) return;
@@ -426,7 +475,7 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <body>
 <main>
 <h1>배치 편집기</h1>
-<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(편집본을 설계 규칙으로 검사하고, 새로 잰 B를 아래에 반영)을 누르세요.</p>
+<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "게시 요청"을 누르면 검증을 거쳐 자동 게시됩니다 (아래 게시 토큰이 없으면 GitHub 이슈를 직접 제출). 설계 상담은 "요청 복사"로 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(편집본을 설계 규칙으로 검사하고, 새로 잰 B를 아래에 반영)을 누르세요.</p>
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
 <div class="row"><button id="less" aria-label="튕김 줄이기">튕김 −</button><p id="bounceInfo"></p><button id="more" aria-label="튕김 늘리기">튕김 +</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
@@ -438,7 +487,12 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <div class="row"><select id="add" aria-label="추가"><option value="">＋ 추가…</option></select><button id="remove">삭제</button></div>
 </div>
 <textarea id="out" readonly placeholder="물체를 고치면 수정 요청 문장이 여기에 생깁니다"></textarea>
-<div class="row"><button id="copy">요청 복사</button><button id="reset">전체 되돌리기</button></div>
+<div class="row"><button id="publish">게시 요청</button><button id="copy">요청 복사</button><button id="reset">전체 되돌리기</button></div>
+<p id="published" role="status"></p>
+<details><summary>게시 토큰 <span id="tokenState"></span></summary>
+<p class="sub">flying_chicken 저장소의 Issues 쓰기 권한만 준 토큰을 넣으세요. 이 브라우저에 저장되고, 저장하면 "게시 요청"이 바로 게시를 시작합니다.</p>
+<form id="tokenForm" class="row"><input id="token" type="password" autocomplete="off" aria-label="게시 토큰"><button>저장</button><button type="button" id="forget">지우기</button></form>
+</details>
 </main>
 <script>
 const STAGES = ${json(data(stages))};
