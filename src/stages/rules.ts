@@ -1,6 +1,7 @@
 import { analyzeStage, type StageAnalysis } from '../core/solver';
 import { FLOWER_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, curveSegments, type GimmickId, type StageDef } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
+import { stageObjects } from './objects';
 
 /**
  * 스테이지 설계 규칙 (GDD 4.2, 5.3, 5.5). 작업본과 게시본의 검증(CI)이 같은 판정을 쓴다.
@@ -92,15 +93,35 @@ export const curveSpacingProblems = (s: StageDef): string[] => {
   return tooClose ? ['곡면 지형이 발사 위치 · 알 · 기믹에 너무 가까움'] : [];
 };
 
+/** 번호를 읽었을 때 받침이 있으면 (영 · 일 · 삼 · 육 · 칠 · 팔) 과 · 이, 없으면 와 · 가 */
+const hasFinal = (name: string): boolean => '013678'.includes(name.slice(-1));
+const spacingLine = (a: string, b: string, distance: number, min: number): string =>
+  `${a}${hasFinal(a) ? '과' : '와'} ${b}${hasFinal(b) ? '이' : '가'} ${Math.floor(distance)}px 거리 (${min}px보다 멀어야 함)`;
+
 /**
- * 꽃은 덩굴 문과 떨어져 있다 (GDD 4.2.2). 가까우면 문 자리에 있는 채로 문이 닫혀 엄마닭이 덩굴 안에 갇힌 모습이 된다.
+ * 꽃의 간격 (GDD 4.2.2). 거리는 덩굴 문까지는 꽃 중심에서 문 테두리까지, 꽃끼리는 중심 사이다.
+ * - 덩굴 문: 가까우면 문 자리에 있는 채로 문이 닫혀 엄마닭이 덩굴 안에 갇힌 모습이 된다
+ * - 다른 꽃: 닿는 범위가 겹치면 한 번 지나가며 열렸다가 바로 닫혀 고장처럼 보인다
+ * 물체 이름은 배치 그림 · 편집기와 같은 stageObjects를 따른다.
  */
 export const flowerSpacingProblems = (s: StageDef): string[] => {
-  const min = FLOWER_RADIUS + 2 * HEN_RADIUS;
-  const tooClose = s.blocks.some(
-    (b) => b.type === 'vine' && s.flowers.some((f) => Math.hypot(Math.max(b.x - f.x, 0, f.x - b.x - b.w), Math.max(b.y - f.y, 0, f.y - b.y - b.h)) <= min),
-  );
-  return tooClose ? ['꽃이 덩굴 문에 너무 가까움'] : [];
+  const doorMin = FLOWER_RADIUS + 2 * HEN_RADIUS;
+  const flowerMin = 2 * (FLOWER_RADIUS + HEN_RADIUS);
+  const objects = stageObjects(s);
+  const flowers = objects.filter((o) => o.kind === 'flower');
+  const doors = objects.filter((o) => o.kind === 'vine');
+  const out: string[] = [];
+  flowers.forEach((f, i) => {
+    for (const d of doors) {
+      const distance = Math.hypot(Math.max(d.x - f.x, 0, f.x - d.x - d.w!), Math.max(d.y - f.y, 0, f.y - d.y - d.h!));
+      if (distance <= doorMin) out.push(spacingLine(f.name, d.name, distance, doorMin));
+    }
+    for (const g of flowers.slice(i + 1)) {
+      const distance = Math.hypot(f.x - g.x, f.y - g.y);
+      if (distance <= flowerMin) out.push(spacingLine(f.name, g.name, distance, flowerMin));
+    }
+  });
+  return out;
 };
 
 /** 모든 별 등급에 닿을 수 있게 B + 2 ≤ N ≤ 7 (GDD 5.1) */

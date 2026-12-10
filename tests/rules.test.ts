@@ -31,10 +31,16 @@ describe('design rules report violations', () => {
     expect(curveSpacingProblems({ ...first, curves: [{ shape: 'circle', c: first.egg, r: 60 }] })).not.toEqual([]);
   });
 
-  it('keeps flowers away from vine doors', () => {
+  it('keeps flowers away from vine doors and names both with the distance', () => {
     const door = { x: 200, y: 600, w: 200, h: 40, type: 'vine' } as const;
-    expect(flowerSpacingProblems({ ...first, blocks: [door], flowers: [{ x: 300, y: 739 }] })).not.toEqual([]);
+    expect(flowerSpacingProblems({ ...first, blocks: [door], flowers: [{ x: 300, y: 739 }] })).toEqual(['꽃1과 덩굴 문1이 99px 거리 (100px보다 멀어야 함)']);
     expect(flowerSpacingProblems({ ...first, blocks: [door], flowers: [{ x: 300, y: 741 }] })).toEqual([]);
+  });
+
+  it('keeps flowers away from each other', () => {
+    const at = (x: number) => ({ ...first, blocks: [], flowers: [{ x: 100, y: 900 }, { x, y: 900 }] });
+    expect(flowerSpacingProblems(at(232))).toEqual(['꽃1과 꽃2가 132px 거리 (132px보다 멀어야 함)']);
+    expect(flowerSpacingProblems(at(233))).toEqual([]);
   });
 
   it('bounce margin', () => {
