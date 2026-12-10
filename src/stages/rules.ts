@@ -27,6 +27,9 @@ export const WIDTH_FLOOR = { fromStage: 31, clear: 40, clearOverStar3: 1.5, star
 /** 우물(포탈)이 없으면 클리어되지 않아야 하는 스테이지. 나머지 우물 판은 아직 이 규칙을 따르지 않는다 */
 export const PORTAL_REQUIRED: ReadonlySet<number> = new Set([56]);
 
+/** 꽃 스위치가 없으면 클리어되지 않아야 하는 스테이지 (소개 판 61은 newGimmick으로 확인한다) */
+export const FLOWER_REQUIRED: ReadonlySet<number> = new Set([62]);
+
 /** 스테이지에 쓰인 기믹 */
 export const gimmicksOf = (s: StageDef): Set<GimmickId> => {
   const set = new Set<GimmickId>();
@@ -127,7 +130,7 @@ export const analysisProblems = (s: StageDef, a: StageAnalysis): string[] => {
   // 우물이 꼭 필요한 판은 우물 없이 클리어되지 않는다 (GDD 5.3 규칙 11)
   if (PORTAL_REQUIRED.has(s.id) && a.clearAnglesWithoutPortal !== 0) out.push('우물 없이도 클리어됨');
   if (s.newGimmick === 'snow' && a.clearAnglesWithoutSnow !== 0) out.push('눈더미 없이도 클리어됨');
-  // 꽃 스위치 소개 판은 꽃 없이 (덩굴 문이 닫힌 채로) 클리어되지 않는다
-  if (s.newGimmick === 'flower' && a.clearAnglesWithoutFlower !== 0) out.push('꽃 스위치 없이도 클리어됨');
+  // 꽃 스위치 소개 판과 꽃이 꼭 필요한 판은 꽃 없이 (덩굴 문이 닫힌 채로) 클리어되지 않는다 (GDD 5.3 규칙 12)
+  if ((s.newGimmick === 'flower' || FLOWER_REQUIRED.has(s.id)) && a.clearAnglesWithoutFlower !== 0) out.push('꽃 스위치 없이도 클리어됨');
   return out;
 };
