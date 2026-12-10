@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createFlight,
-  dirFromAngle,
-  moveBy,
-  previewBouncesFor,
-  previewDropAt,
-  previewPath,
-  step,
-  DEFAULT_PARAMS,
-  MAX_FREE_BOUNCES,
-  type FlightEvent,
-} from '../src/core/sim';
+import { createFlight, dirFromAngle, moveBy, previewBouncesFor, previewDropAt, previewPath, step, DEFAULT_PARAMS, MAX_FREE_BOUNCES, type FlightEvent } from '../src/core/sim';
 import { ARENA, HEN_RADIUS, PORTAL_RADIUS, buildWorld, portalPairAt, type StageDef } from '../src/core/stage';
 import { vec, type Vec2 } from '../src/core/vector';
 import { STAGES } from '../src/stages/loadStages';
@@ -266,13 +255,13 @@ describe('gimmicks', () => {
       expect(kinds(events)[0]).toBe('bounce');
       expect(events[0]).toMatchObject({ surface: 'vine', free: false });
       expect(flight.bounces).toBeGreaterThan(0);
-      expect(flight.flowersTaken).toEqual([]);
+      expect(flight.vinesOpen).toBe(false);
     });
 
-    it('passing the flower opens the door for the rest of the flight', () => {
+    it('passing the flower opens the door', () => {
       const { flight, events } = run({ blocks: [door], flowers: [vec(360, 1050)], egg: vec(360, 400) });
       expect(kinds(events)).toEqual(['flower', 'cleared']);
-      expect(flight).toMatchObject({ bounces: 0, flowersTaken: [0] });
+      expect(flight).toMatchObject({ bounces: 0, vinesOpen: true });
     });
 
     it('the door is still closed when the flower is not on the path', () => {
@@ -280,14 +269,57 @@ describe('gimmicks', () => {
       expect(kinds(events)[0]).toBe('bounce');
     });
 
-    it('a second flower is left for the next flight', () => {
-      const { flight } = run({ flowers: [vec(360, 1100), vec(360, 950)] });
-      expect(flight.flowersTaken).toEqual([0]);
+    it('a second flower closes the door again', () => {
+      const { events } = run({ blocks: [door], flowers: [vec(360, 1100), vec(360, 950)], egg: vec(360, 400) });
+      expect(events.slice(0, 3)).toMatchObject([{ kind: 'flower', open: true }, { kind: 'flower', open: false }, { kind: 'bounce', surface: 'vine' }]);
+    });
+
+    it('passing the same flower again after leaving it closes the door', () => {
+      // 위로 꽃을 지나 천장 쪽 벽에 튕기고 같은 꽃을 다시 지난다
+      const wall = { x: 260, y: 700, w: 200, h: 40, type: 'wall' } as const;
+      const { events } = run({ blocks: [wall], flowers: [vec(360, 1050)], egg: vec(100, 100) });
+      expect(events.slice(0, 3)).toMatchObject([{ kind: 'flower', open: true }, { kind: 'bounce' }, { kind: 'flower', open: false }]);
+    });
+
+    it('toggles once per visit even when moved in tiny steps', () => {
+      const stage = stageWith({ flowers: [vec(360, 1050)], egg: vec(100, 100) });
+      const world = buildWorld(stage);
+      let flight = createFlight(stage.launch, vec(0, -1), 3);
+      const events: FlightEvent[] = [];
+      for (let i = 0; i < 300; i++) {
+        const res = moveBy(flight, world, 1);
+        flight = res.flight;
+        events.push(...res.events);
+      }
+      expect(kinds(events)).toEqual(['flower']);
+      expect(flight.vinesOpen).toBe(true);
+    });
+
+    it('step-by-step flight and one long move toggle identically on the published flower stages', () => {
+      const brief = (events: readonly FlightEvent[]) => events.map((e) => (e.kind === 'flower' ? `flower${e.index}:${e.open}` : e.kind));
+      let revisits = 0;
+      for (const stage of STAGES.filter((s) => s.flowers.length > 0)) {
+        const world = buildWorld(stage);
+        for (let deg = 181; deg < 360; deg += 0.5) {
+          const start = createFlight(stage.launch, dirFromAngle((deg * Math.PI) / 180), stage.bounceLimit);
+          const long = brief(moveBy(start, world, 100_000).events);
+          let flight = start;
+          const stepped: FlightEvent[] = [];
+          while (flight.status === 'flying') {
+            const res = step(flight, world);
+            flight = res.flight;
+            stepped.push(...res.events);
+          }
+          expect(brief(stepped), `stage ${stage.id} at ${deg}`).toEqual(long);
+          if (long.filter((e) => e.startsWith('flower')).length > 1) revisits += 1;
+        }
+      }
+      expect(revisits).toBeGreaterThan(0);
     });
 
     it('starts every new flight with the door closed', () => {
       const stage = stageWith({ blocks: [door], flowers: [vec(360, 1050)], egg: vec(360, 400) });
-      expect(createFlight(stage.launch, vec(0, -1), 3).flowersTaken).toEqual([]);
+      expect(createFlight(stage.launch, vec(0, -1), 3).vinesOpen).toBe(false);
     });
 
     it('is reflected in the aim preview', () => {

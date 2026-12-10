@@ -11,7 +11,7 @@ import {
   type SurfaceKind,
   type World,
 } from './stage';
-import { add, dot, normalize, reflect, scale, sub, vec, type Vec2 } from './vector';
+import { add, dot, length, normalize, reflect, scale, sub, vec, type Vec2 } from './vector';
 
 /**
  * 비행 시뮬레이션. 조준 점선 미리보기와 실제 비행이 모두 이 모듈의
@@ -76,8 +76,10 @@ export interface Flight {
   readonly snowsTaken: readonly number[];
   /** 이번 발사에서 눈사람이 된 여우 인덱스. 비행이 끝날 때까지 닿아도 아무 일 없다 */
   readonly snowmen: readonly number[];
-  /** 이번 발사에서 지나간 꽃 스위치 인덱스. 하나라도 있으면 덩굴 문이 모두 열려 있다 */
-  readonly flowersTaken: readonly number[];
+  /** 덩굴 문이 모두 열려 있는지. 꽃 스위치를 지날 때마다 뒤집힌다 (발사는 항상 닫힌 채 시작) */
+  readonly vinesOpen: boolean;
+  /** 지금 닿아 있는 꽃 스위치 인덱스. 완전히 벗어나야 다시 반응한다 */
+  readonly flowersTouching: readonly number[];
 }
 
 export type FlightEvent =
@@ -96,8 +98,8 @@ export type FlightEvent =
   | { readonly kind: 'portal'; readonly from: Vec2; readonly to: Vec2 }
   | { readonly kind: 'corn'; readonly point: Vec2; readonly index: number }
   | { readonly kind: 'snow'; readonly point: Vec2; readonly index: number }
-  /** 꽃 스위치를 지났다. 덩굴 문이 열린다 */
-  | { readonly kind: 'flower'; readonly point: Vec2; readonly index: number }
+  /** 꽃 스위치를 지났다. 덩굴 문이 열리거나 닫힌다 (open은 바뀐 뒤 상태) */
+  | { readonly kind: 'flower'; readonly point: Vec2; readonly index: number; readonly open: boolean }
   /** 눈옷이 여우를 눈사람으로 만들었다 */
   | { readonly kind: 'snowman'; readonly point: Vec2; readonly index: number }
   /** 눈옷이 지푸라기를 막았다 (바로 이어서 bounce가 온다) */
@@ -123,7 +125,8 @@ export const createFlight = (
   coated: false,
   snowsTaken: [],
   snowmen: [],
-  flowersTaken: [],
+  vinesOpen: false,
+  flowersTouching: [],
 });
 
 type Contact =
@@ -145,12 +148,15 @@ type Contact =
 const PRIORITY: Record<Contact['type'], number> = { egg: 0, fox: 1, wall: 2, portal: 3, corn: 4, snow: 5, flower: 6 };
 
 /** 이번 비행에서 이 선분을 통과할 수 있는가 (부서진 울타리, 열린 덩굴 문) */
-const isOpenSegment = (seg: { readonly kind: SurfaceKind; readonly block: number }, flight: Pick<Flight, 'brokenBlocks' | 'flowersTaken'>): boolean =>
-  (seg.block >= 0 && flight.brokenBlocks.includes(seg.block)) || (seg.kind === 'vine' && flight.flowersTaken.length > 0);
+const isOpenSegment = (seg: { readonly kind: SurfaceKind; readonly block: number }, flight: Pick<Flight, 'brokenBlocks' | 'vinesOpen'>): boolean =>
+  (seg.block >= 0 && flight.brokenBlocks.includes(seg.block)) || (seg.kind === 'vine' && flight.vinesOpen);
+
+/** 엄마닭 중심이 꽃 중심에서 이 거리 안이면 꽃에 닿은 것 */
+const FLOWER_REACH = HEN_RADIUS + FLOWER_RADIUS;
 
 const earliestContact = (
   world: World,
-  flight: Pick<Flight, 'brokenBlocks' | 'cornsTaken' | 'coated' | 'snowsTaken' | 'snowmen' | 'flowersTaken'>,
+  flight: Pick<Flight, 'brokenBlocks' | 'cornsTaken' | 'coated' | 'snowsTaken' | 'snowmen' | 'vinesOpen' | 'flowersTouching'>,
   pos: Vec2,
   dir: Vec2,
   maxDist: number,
@@ -204,13 +210,11 @@ const earliestContact = (
     });
   }
 
-  // 덩굴 문이 이미 열려 있으면 다른 꽃은 건드리지 않는다 (남겨 두었다가 다음 발사에 쓴다)
-  if (flight.flowersTaken.length === 0) {
-    stage.flowers.forEach((f, index) => {
-      const hit = raycastCircle(pos, dir, maxDist, f, HEN_RADIUS + FLOWER_RADIUS);
-      if (hit) consider({ type: 'flower', hit, index });
-    });
-  }
+  stage.flowers.forEach((f, index) => {
+    if (flight.flowersTouching.includes(index)) return;
+    const hit = raycastCircle(pos, dir, maxDist, f, FLOWER_REACH);
+    if (hit) consider({ type: 'flower', hit, index });
+  });
 
   return best;
 };
@@ -249,12 +253,16 @@ export const moveBy = (
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return { flight, events };
 
-  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, flowersTaken } = flight;
+  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, vinesOpen, flowersTouching } = flight;
   let status: FlightStatus = 'flying';
   let remaining = distance;
 
   for (let i = 0; i < MAX_HITS_PER_MOVE && remaining > 0; i++) {
-    const contact = earliestContact(world, { brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, flowersTaken }, pos, dir, remaining);
+    // 벗어난 꽃은 다시 반응한다. 직선으로는 벗어난 원에 다시 들어갈 수 없으므로 반복 시작점에서만 보면 된다
+    if (flowersTouching.length > 0) {
+      flowersTouching = flowersTouching.filter((f) => length(sub(pos, world.stage.flowers[f]!)) <= FLOWER_REACH + SKIN);
+    }
+    const contact = earliestContact(world, { brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, vinesOpen, flowersTouching }, pos, dir, remaining);
 
     if (!contact) {
       pos = add(pos, scale(dir, remaining));
@@ -282,8 +290,9 @@ export const moveBy = (
 
     if (contact.type === 'flower') {
       pos = add(pos, scale(dir, hit.t));
-      flowersTaken = [...flowersTaken, contact.index];
-      events.push({ kind: 'flower', point: pos, index: contact.index });
+      vinesOpen = !vinesOpen;
+      flowersTouching = [...flowersTouching, contact.index];
+      events.push({ kind: 'flower', point: pos, index: contact.index, open: vinesOpen });
       if (stopOnEvent) break;
       continue;
     }
@@ -320,7 +329,7 @@ export const moveBy = (
       let wallT = exitDist;
       let wallNormal: Vec2 | null = null;
       for (const seg of world.segments) {
-        if (isOpenSegment(seg, { brokenBlocks, flowersTaken })) continue;
+        if (isOpenSegment(seg, { brokenBlocks, vinesOpen })) continue;
         const w = raycastCapsule(contact.exit, dir, exitDist, seg, HEN_RADIUS);
         if (w && w.t < wallT) {
           wallT = w.t;
@@ -369,7 +378,7 @@ export const moveBy = (
   }
 
   return {
-    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, flowersTaken },
+    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, vinesOpen, flowersTouching },
     events,
   };
 };

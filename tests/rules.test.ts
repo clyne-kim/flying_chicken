@@ -4,6 +4,7 @@ import { STAGES } from '../src/stages/loadStages';
 import {
   bounceMarginProblems,
   curveSpacingProblems,
+  flowerSpacingProblems,
   gimmickIntroProblems,
   gimmickOrderProblems,
   numberingProblems,
@@ -28,6 +29,12 @@ describe('design rules report violations', () => {
 
   it('curve spacing', () => {
     expect(curveSpacingProblems({ ...first, curves: [{ shape: 'circle', c: first.egg, r: 60 }] })).not.toEqual([]);
+  });
+
+  it('keeps flowers away from vine doors', () => {
+    const door = { x: 200, y: 600, w: 200, h: 40, type: 'vine' } as const;
+    expect(flowerSpacingProblems({ ...first, blocks: [door], flowers: [{ x: 300, y: 739 }] })).not.toEqual([]);
+    expect(flowerSpacingProblems({ ...first, blocks: [door], flowers: [{ x: 300, y: 741 }] })).toEqual([]);
   });
 
   it('bounce margin', () => {

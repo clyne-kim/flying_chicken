@@ -66,6 +66,8 @@ const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
 const VINE_UNWIND_MS = 650;
 const VINE_HOLD_MS = 360;
 const VINE_GROW_MS = 420;
+/** 비행 중 두 번째부터의 여닫힘: 멈추지 않으므로 덩굴이 빠르게 움직인다 */
+const VINE_TOGGLE_MS = 160;
 
 type Phase = 'intro' | 'ready' | 'aiming' | 'flying' | 'hatching';
 
@@ -118,6 +120,8 @@ export class GameScene extends Phaser.Scene {
   private flowerObjects: Phaser.GameObjects.Container[] = [];
   /** 이번 비행에서 꽃 스위치를 지나 덩굴 문이 열렸는지 */
   private vinesOpen = false;
+  /** 이번 발사에서 덩굴 연출 멈춤을 이미 보여줬는지 */
+  private vineHeld = false;
   /** 덩굴 문이 풀린 정도 (0 닫힘 ~ 1 모두 풀려 사라짐). 풀리고 다시 자라는 연출 때 바뀐다 */
   private vineState = { open: 0 };
   private vineLayer!: Phaser.GameObjects.Graphics;
@@ -191,6 +195,7 @@ export class GameScene extends Phaser.Scene {
     this.shots = 0;
     this.broken = [];
     this.vinesOpen = false;
+    this.vineHeld = false;
     this.vineState = { open: 0 };
     this.holdMs = 0;
     this.edgeItems = [];
@@ -329,11 +334,12 @@ export class GameScene extends Phaser.Scene {
       this.fenceLayer.setAlpha(0);
       this.tweens.add({ targets: this.fenceLayer, alpha: 1, duration: 220 });
     }
-    // 덩굴 문은 꽃 스위치로 열린 뒤 비행이 끝나면 다시 닫힌다
+    // 덩굴 문이 열린 채 비행이 끝나면 다시 닫힌다
     if (this.vinesOpen) {
       this.vinesOpen = false;
       this.growVines();
     }
+    this.vineHeld = false;
     this.holdMs = 0;
     this.flowerObjects.forEach((o) => o.setVisible(true).setScale(1));
     // 옥수수는 발사마다 다시 나타난다
@@ -1266,14 +1272,17 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'flower': {
-        // 꽃 스위치를 지나면 덩굴 문이 모두 열린다
+        // 꽃 스위치를 지날 때마다 덩굴 문이 모두 열리거나 닫힌다
         const flower = this.flowerObjects[ev.index];
         if (flower) this.tweens.add({ targets: flower, scale: 1.4, duration: 120, yoyo: true });
-        this.vinesOpen = true;
         if (flower) this.flowerBurst(flower.x, flower.y);
-        this.unwindVines();
-        // 덩굴이 풀리는 동안 비행을 잠깐 멈춰, 문이 열리는 모습을 보고 지나가게 한다 (경로 · 판정은 그대로)
-        if (this.stage.blocks.some((b) => b.type === 'vine')) this.holdMs = VINE_HOLD_MS;
+        this.vinesOpen = ev.open;
+        // 첫 열림만 비행을 잠깐 멈춰 문이 열리는 모습을 보여준다 (경로 · 판정은 그대로)
+        const first = !this.vineHeld;
+        this.vineHeld = true;
+        if (ev.open) this.unwindVines(first ? VINE_UNWIND_MS : VINE_TOGGLE_MS);
+        else this.growVines(VINE_TOGGLE_MS);
+        if (first && this.stage.blocks.some((b) => b.type === 'vine')) this.holdMs = VINE_HOLD_MS;
         audio.play('flower');
         audio.play('vine');
         audio.vibrate(15);
@@ -1357,12 +1366,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 꽃 스위치: 덩굴이 풀리며 양쪽 벽으로 감겨 들어가고 잎이 떨어진다 */
-  private unwindVines(): void {
+  private unwindVines(duration: number): void {
     this.tweens.killTweensOf(this.vineState);
     this.tweens.add({
       targets: this.vineState,
       open: 1,
-      duration: VINE_UNWIND_MS,
+      duration,
       ease: 'Quad.Out',
       onUpdate: () => this.drawVines(),
       onComplete: () => this.drawVines(),
@@ -1388,13 +1397,13 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** 다음 발사: 덩굴이 양쪽 벽에서 가운데로 다시 자라 문을 닫는다 */
-  private growVines(): void {
+  /** 문 닫힘(꽃을 다시 지남 · 다음 발사): 덩굴이 양쪽 벽에서 가운데로 다시 자라 문을 닫는다 */
+  private growVines(duration = VINE_GROW_MS): void {
     this.tweens.killTweensOf(this.vineState);
     this.tweens.add({
       targets: this.vineState,
       open: 0,
-      duration: VINE_GROW_MS,
+      duration,
       ease: 'Sine.Out',
       onUpdate: () => this.drawVines(),
       onComplete: () => this.drawVines(),

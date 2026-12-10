@@ -1,5 +1,5 @@
 import { analyzeStage, type StageAnalysis } from '../core/solver';
-import { HEN_RADIUS, MAX_BOUNCE_LIMIT, curveSegments, type GimmickId, type StageDef } from '../core/stage';
+import { FLOWER_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, curveSegments, type GimmickId, type StageDef } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
 
 /**
@@ -90,6 +90,17 @@ export const curveSpacingProblems = (s: StageDef): string[] => {
     ),
   );
   return tooClose ? ['곡면 지형이 발사 위치 · 알 · 기믹에 너무 가까움'] : [];
+};
+
+/**
+ * 꽃은 덩굴 문과 떨어져 있다 (GDD 4.2.2). 가까우면 문 자리에 있는 채로 문이 닫혀 엄마닭이 덩굴 안에 갇힌 모습이 된다.
+ */
+export const flowerSpacingProblems = (s: StageDef): string[] => {
+  const min = FLOWER_RADIUS + 2 * HEN_RADIUS;
+  const tooClose = s.blocks.some(
+    (b) => b.type === 'vine' && s.flowers.some((f) => Math.hypot(Math.max(b.x - f.x, 0, f.x - b.x - b.w), Math.max(b.y - f.y, 0, f.y - b.y - b.h)) <= min),
+  );
+  return tooClose ? ['꽃이 덩굴 문에 너무 가까움'] : [];
 };
 
 /** 모든 별 등급에 닿을 수 있게 B + 2 ≤ N ≤ 7 (GDD 5.1) */

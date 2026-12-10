@@ -84,7 +84,7 @@ export const en = {
   'gimmick.snow.title': "Snow Coat",
   'gimmick.snow.text': "Fly through snow to wear a coat.\nIt blocks a fox or straw once!",
   'gimmick.flower.title': "Flower Switch",
-  'gimmick.flower.text': "Fly through a flower to open the vine gate.\nIt stays open for that flight only!",
+  'gimmick.flower.text': "Fly through a flower to open the vine gate.\nFly through again to close it!",
 
   'result.stage': 'STAGE {n}',
   'result.hatched': 'Hatched!',
