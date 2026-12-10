@@ -66,8 +66,10 @@ const V = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
 const VINE_UNWIND_MS = 650;
 const VINE_HOLD_MS = 360;
 const VINE_GROW_MS = 420;
-/** 비행 중 두 번째부터의 여닫힘: 멈추지 않으므로 덩굴이 빠르게 움직인다 */
+/** 비행 중 두 번째부터의 여닫힘: 덩굴이 빠르게 움직인다 */
 const VINE_TOGGLE_MS = 160;
+/** 두 번째부터의 멈춤: 덩굴이 다 움직인 것을 보고 다시 날아간다 */
+const VINE_TOGGLE_HOLD_MS = 200;
 
 type Phase = 'intro' | 'ready' | 'aiming' | 'flying' | 'hatching';
 
@@ -1277,12 +1279,12 @@ export class GameScene extends Phaser.Scene {
         if (flower) this.tweens.add({ targets: flower, scale: 1.4, duration: 120, yoyo: true });
         if (flower) this.flowerBurst(flower.x, flower.y);
         this.vinesOpen = ev.open;
-        // 첫 열림만 비행을 잠깐 멈춰 문이 열리는 모습을 보여준다 (경로 · 판정은 그대로)
+        // 여닫힐 때마다 비행을 잠깐 멈춰 문이 바뀌는 모습을 보여준다 (경로 · 판정은 그대로)
         const first = !this.vineHeld;
         this.vineHeld = true;
         if (ev.open) this.unwindVines(first ? VINE_UNWIND_MS : VINE_TOGGLE_MS);
         else this.growVines(VINE_TOGGLE_MS);
-        if (first && this.stage.blocks.some((b) => b.type === 'vine')) this.holdMs = VINE_HOLD_MS;
+        if (this.stage.blocks.some((b) => b.type === 'vine')) this.holdMs = first ? VINE_HOLD_MS : VINE_TOGGLE_HOLD_MS;
         audio.play('flower');
         audio.play('vine');
         audio.vibrate(15);
