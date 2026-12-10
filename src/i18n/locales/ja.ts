@@ -77,7 +77,7 @@ export const ja: Messages = {
   'gimmick.snow.title': "雪の服",
   'gimmick.snow.text': "雪山を通ると雪の服を着ます。\nキツネやわらを1回ふせぎます！",
   'gimmick.flower.title': "花のスイッチ",
-  'gimmick.flower.text': "花を通るとツタの扉が開きます。\nその飛行の間だけ開いています！",
+  'gimmick.flower.text': "花を通るとツタの扉が開きます。\nもう一度通ると閉まります！",
   'result.stage': "ステージ {n}",
   'result.hatched': "ふ化した！",
   'result.allHatched': "ぜんぶふ化した！",

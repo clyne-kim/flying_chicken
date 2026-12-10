@@ -7,6 +7,7 @@ import {
   analysisProblems,
   bounceMarginProblems,
   curveSpacingProblems,
+  flowerSpacingProblems,
   gimmickIntroProblems,
   gimmickOrderProblems,
   hasFence,
@@ -39,6 +40,7 @@ describe('stage data', () => {
 
   it('keeps curved terrain away from the launch point, the egg and gimmicks (GDD 4.2.4)', () => {
     expect(all(curveSpacingProblems)).toEqual([]);
+    expect(all(flowerSpacingProblems)).toEqual([]);
   });
 
   it('keeps N within B + 2..7 so every star tier is reachable (GDD 5.1)', () => {

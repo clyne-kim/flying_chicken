@@ -77,7 +77,7 @@ export const ptBR: Messages = {
   'gimmick.snow.title': "Casaco de neve",
   'gimmick.snow.text': "Passe pela neve para vestir o casaco.\nEle protege uma vez da raposa ou palha!",
   'gimmick.flower.title': "Interruptor de flor",
-  'gimmick.flower.text': "Passe pela flor para abrir o portão de trepadeiras.\nEle fica aberto só durante esse voo!",
+  'gimmick.flower.text': "Passe pela flor para abrir o portão de trepadeiras.\nPasse de novo para fechar!",
   'result.stage': "FASE {n}",
   'result.hatched': "Chocou!",
   'result.allHatched': "Todos chocaram!",

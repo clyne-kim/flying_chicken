@@ -77,7 +77,7 @@ export const es: Messages = {
   'gimmick.snow.title': "Abrigo de nieve",
   'gimmick.snow.text': "Cruza la nieve para abrigarte.\n¡Te protege una vez del zorro o la paja!",
   'gimmick.flower.title': "Interruptor de flor",
-  'gimmick.flower.text': "Cruza la flor para abrir la puerta de enredaderas.\n¡Solo se queda abierta durante ese vuelo!",
+  'gimmick.flower.text': "Cruza la flor para abrir la puerta de enredaderas.\n¡Si la cruzas otra vez, se cierra!",
   'result.stage': "NIVEL {n}",
   'result.hatched': "¡Eclosionó!",
   'result.allHatched': "¡Todos eclosionaron!",

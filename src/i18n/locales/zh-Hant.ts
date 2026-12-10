@@ -77,7 +77,7 @@ export const zhHant: Messages = {
   'gimmick.snow.title': "雪衣",
   'gimmick.snow.text': "穿過雪堆就能穿上雪衣。\n可以擋住一次狐狸或稻草！",
   'gimmick.flower.title': "花朵開關",
-  'gimmick.flower.text': "穿過花朵，藤蔓門就會打開。\n只在這次飛行中保持開啟！",
+  'gimmick.flower.text': "穿過花朵，藤蔓門就會打開。\n再穿過一次就會關上！",
   'result.stage': "第 {n} 關",
   'result.hatched': "孵化成功！",
   'result.allHatched': "全部孵化！",

@@ -77,7 +77,7 @@ export const ko: Messages = {
   'gimmick.snow.title': "눈옷",
   'gimmick.snow.text': "눈더미를 지나면 눈옷을 입어요.\n여우나 지푸라기를 한 번 막아 줘요!",
   'gimmick.flower.title': "꽃 스위치",
-  'gimmick.flower.text': "꽃을 지나면 덩굴 문이 열려요.\n그 발사 동안만 열려 있어요!",
+  'gimmick.flower.text': "꽃을 지나면 덩굴 문이 열려요.\n다시 지나면 닫혀요!",
   'result.stage': "스테이지 {n}",
   'result.hatched': "부화 성공!",
   'result.allHatched': "모두 부화했어요!",

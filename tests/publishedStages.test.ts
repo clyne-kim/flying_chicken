@@ -7,6 +7,7 @@ import {
   analysisProblems,
   bounceMarginProblems,
   curveSpacingProblems,
+  flowerSpacingProblems,
   gimmickIntroProblems,
   gimmickOrderProblems,
   numberingProblems,
@@ -31,7 +32,7 @@ describe('published stages', () => {
   });
 
   it('follow the layout rules', () => {
-    expect(published.flatMap((s) => [...bounceMarginProblems(s), ...curveSpacingProblems(s)].map((p) => `stage ${s.id}: ${p}`))).toEqual([]);
+    expect(published.flatMap((s) => [...bounceMarginProblems(s), ...curveSpacingProblems(s), ...flowerSpacingProblems(s)].map((p) => `stage ${s.id}: ${p}`))).toEqual([]);
   });
 
   for (const stage of differing) {
