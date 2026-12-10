@@ -1,0 +1,106 @@
+name: Publish stage edit
+
+# 배치 편집기의 "게시 요청" 이슈를 반영해 PR → CI → 머지 → 배포까지 한다 (docs/plans/stage-loader.md).
+# STAGE_PUBLISH_TOKEN: 이 저장소의 Contents · Pull requests 쓰기 토큰. 기본 토큰으로 만든 PR · 머지는 CI와 배포를 시작하지 않는다.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+  checks: read
+  pull-requests: read
+
+concurrency:
+  group: stage-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # 저장소 주인이 만든 이슈만. 본문은 셸에 끼워 넣지 않고 환경 변수로만 넘긴다
+    if: startsWith(github.event.issue.title, '[stage-publish]') && github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+      EDIT_REPORT: ${{ github.workspace }}/../report.md
+    steps:
+      - name: Check token
+        env:
+          TOKEN: ${{ secrets.STAGE_PUBLISH_TOKEN }}
+        run: |
+          [ -n "$TOKEN" ] || { echo '저장소 비밀값 STAGE_PUBLISH_TOKEN이 없습니다' | tee -a "$EDIT_REPORT"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.STAGE_PUBLISH_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Apply request
+        env:
+          EDIT_REQUEST_BODY: ${{ github.event.issue.body }}
+        run: |
+          npx vitest run tests/publishRequest.test.ts -t 'apply stage publish request'
+          npm run stages:publish
+      - name: Open and merge pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.STAGE_PUBLISH_TOKEN }}
+          # CI 상태 읽기는 기본 토큰으로 (게시 토큰의 권한을 늘리지 않는다)
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          branch="feat/editor-request-$ISSUE"
+          rev=$(node -p "require('./src/stages/publishedRev.json').rev")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add src/stages docs/GDD.md public/stages
+          git commit -m "feat: 편집기 요청으로 스테이지 수정, 게시 rev $rev"
+          git push -u origin "$branch"
+          url=$(gh pr create --base main --head "$branch" --title "feat: 편집기 요청으로 스테이지 수정 (rev $rev)" --body "$(cat "$EDIT_REPORT")
+
+          요청: #$ISSUE")
+          echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
+          for _ in $(seq 30); do
+            [ "$(GH_TOKEN="$READ_TOKEN" gh pr view "$url" --json statusCheckRollup --jq '.statusCheckRollup | length')" != 0 ] && break
+            sleep 5
+          done
+          GH_TOKEN="$READ_TOKEN" gh pr checks "$url" --watch --fail-fast
+          gh pr merge "$url" --merge --delete-branch
+          echo "sha=$(gh pr view "$url" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
+      - name: Wait for deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.pr.outputs.sha }}
+        run: |
+          for _ in $(seq 30); do
+            id=$(gh run list --workflow deploy.yml --commit "$SHA" --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$id" ] && break
+            sleep 5
+          done
+          gh run watch "$id" --exit-status
+      - name: Report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.pr.outputs.number }}
+          OK: ${{ job.status == 'success' }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "$OK" = true ]; then title="#$PR 배포완료"; else title="#${PR:-$ISSUE} 배포실패"; fi
+          gh issue comment "$ISSUE" --repo "$REPO" --body "$title
+
+          $(cat "$EDIT_REPORT" 2>/dev/null)
+
+          $RUN"
+          [ "$OK" = true ] && gh issue close "$ISSUE" --repo "$REPO"
+          if [ -n "$BOT" ] && [ -n "$CHAT" ]; then
+            curl -sS "https://api.telegram.org/bot$BOT/sendMessage" --data-urlencode "chat_id=$CHAT" --data-urlencode "text=$title" >/dev/null
+          fi

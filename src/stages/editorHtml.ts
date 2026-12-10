@@ -4,7 +4,7 @@ import { stageObjects } from './objects';
 
 /**
  * 휴대폰에서 물체를 옮기거나 블록 크기를 바꾸거나 추가 · 삭제하고 수정 요청 문장을 복사하는 편집기 (배포 웹의 /editor/). 외부 파일 없이 한 장.
- * 파일은 고치지 않는다. 편집기 자체는 규칙 검증 · 각도 폭 계산을 하지 않는다. "✔ 검증"은 게임 페이지(?verify=N, src/verify.ts)로 넘어가 저장한 편집본에 rules.ts를 돌린다.
+ * 편집기는 파일을 고치지 않는다. "게시 요청"은 이슈 작성 화면을 열 뿐이고 반영은 .github/workflows/publish-stage.yml이 한다. 편집기 자체는 규칙 검증 · 각도 폭 계산을 하지 않는다. "✔ 검증"은 게임 페이지(?verify=N, src/verify.ts)로 넘어가 저장한 편집본에 rules.ts를 돌린다.
  */
 export interface EditorMeta {
   readonly rev: number;
@@ -44,7 +44,7 @@ button[aria-pressed=true]{background:#e8762b;border-color:#e8762b;font-weight:70
 #verify{margin-left:auto;flex:none}#test{flex:none;background:#e8762b;border-color:#e8762b;font-weight:700}
 #info{font-weight:700;margin:0;min-height:21px;font-variant-numeric:tabular-nums}
 textarea{width:100%;min-height:110px;border-radius:12px;border:1px solid #e6d5b8;padding:8px;font:14px/1.5 ui-monospace,monospace;background:#fff;color:inherit}
-#copy{flex:1;background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}`;
+#publish,#copy{flex:1;background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:700}`;
 
 const SCRIPT = `
 const $ = (id) => document.getElementById(id);
@@ -239,7 +239,8 @@ const restore = () => {
     if (d.bounce) { if (d.bounce.from === s.n) bounces.set(s.id, d.bounce.to); else dropped++; }
     for (const c of d.changes) { const o = match(c); if (o) moved.set(keyOf(o, s), c.to); }
     for (const c of d.removed) { const o = match(c); if (o) removed.add(keyOf(o, s)); }
-    added.set(s.id, d.added.map((a) => {
+    const there = (a) => s.objects.some((o) => o.kind === a.kind && original(o).join() === a.state.join());
+    added.set(s.id, d.added.filter((a) => !there(a)).map((a) => {
       const [x, y, w, h] = a.state;
       const o = {name: a.name, kind: a.kind, x, y, added: true};
       if (w) { o.w = w; o.h = h; }
@@ -396,6 +397,14 @@ $('reset').onclick = () => {
   renderChips();
   render();
 };
+$('publish').onclick = () => {
+  const text = $('out').value;
+  if (!text) return;
+  const drafts = STAGES.map(draft).filter((d) => d.bounce || d.changes.length + d.removed.length + d.added.length);
+  const body = text + '\\n\\n\`\`\`json\\n' + JSON.stringify({drafts}) + '\\n\`\`\`\\n';
+  const title = '[stage-publish] ' + drafts.map((d) => d.stageId + '번').join(', ') + ' (rev ' + META.rev + ' 기준)';
+  location.href = 'https://github.com/clyne-kim/flying_chicken/issues/new?title=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(body);
+};
 $('copy').onclick = async () => {
   const out = $('out');
   if (!out.value) return;
@@ -426,7 +435,7 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <body>
 <main>
 <h1>배치 편집기</h1>
-<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "요청 복사"를 눌러 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(편집본을 설계 규칙으로 검사하고, 새로 잰 B를 아래에 반영)을 누르세요.</p>
+<p class="sub">스냅샷 rev ${meta.rev} · ${meta.commit}. 고친 뒤 "게시 요청"을 눌러 GitHub 이슈를 제출하면 검증을 거쳐 자동 게시됩니다. 설계 상담은 "요청 복사"로 Claude에게 붙여넣으세요. 규칙 검증은 "✔ 검증"(편집본을 설계 규칙으로 검사하고, 새로 잰 B를 아래에 반영)을 누르세요.</p>
 <div class="row"><button id="prev" aria-label="이전">◀</button><select id="stage"></select><button id="next" aria-label="다음">▶</button></div>
 <div class="row"><button id="less" aria-label="튕김 줄이기">튕김 −</button><p id="bounceInfo"></p><button id="more" aria-label="튕김 늘리기">튕김 +</button></div>
 <svg id="board" viewBox="-35 150 755 1240"></svg>
@@ -438,7 +447,7 @@ export const renderEditorHtml = (stages: readonly StageDef[], meta: EditorMeta):
 <div class="row"><select id="add" aria-label="추가"><option value="">＋ 추가…</option></select><button id="remove">삭제</button></div>
 </div>
 <textarea id="out" readonly placeholder="물체를 고치면 수정 요청 문장이 여기에 생깁니다"></textarea>
-<div class="row"><button id="copy">요청 복사</button><button id="reset">전체 되돌리기</button></div>
+<div class="row"><button id="publish">게시 요청</button><button id="copy">요청 복사</button><button id="reset">전체 되돌리기</button></div>
 </main>
 <script>
 const STAGES = ${json(data(stages))};
