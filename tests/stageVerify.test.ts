@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeStage } from '../src/core/solver';
-import { STAGES } from '../src/stages/loadStages';
-import { ANALYSIS_STEP_DEG, analysisProblems, hasFence, needsFenceBreak } from '../src/stages/rules';
+import { STAGES, parseStage } from '../src/stages/loadStages';
+import { ANALYSIS_STEP_DEG, analysisProblems, portalLoopProblems, hasFence, needsFenceBreak } from '../src/stages/rules';
 import { verifyStage } from '../src/stages/verify';
 
 /** 편집기 "✔ 검증"의 계산 (src/stages/verify.ts). CI의 stages.test.ts와 같은 규칙을 쓴다 */
@@ -43,4 +43,17 @@ describe('verifyStage', () => {
     const check = v.checks.find((c) => c.name === '울타리를 부숴야 ★3');
     expect(check?.ok).toBe(needsFenceBreak({ ...fenced, designMinBounces: v.b ?? fenced.designMinBounces }));
   }, 120_000);
+});
+
+describe('portal loop', () => {
+  // 2026-12-11 게시 요청에서 CI가 멈춘 63번 배치 (튕김 3번 뒤 우물 사이를 반복)
+  const loop = parseStage({
+    id: 63, bounceLimit: 4, designMinBounces: 2, egg: [620, 400],
+    blocks: [{ x: 30, y: 900, w: 160, h: 40 }, { x: 470, y: 1020, w: 220, h: 40 }, { x: 290, y: 760, w: 50, h: 220 }, { x: 270, y: 470, w: 420, h: 40, type: 'trampoline' }, { x: 180, y: 190, w: 510, h: 40, type: 'trampoline' }, { x: 190, y: 900, w: 100, h: 40, type: 'vine' }, { x: 180, y: 230, w: 510, h: 40, type: 'vine' }, { x: 350, y: 430, w: 200, h: 40, type: 'vine' }],
+    portals: [{ a: [110, 1070], b: [620, 930] }], corns: [[140, 840], [100, 250], [60, 490]], flowers: [[460, 810], [310, 640]],
+  });
+
+  it('reports a portal loop', () => {
+    expect(portalLoopProblems(loop)).toEqual([expect.stringContaining('우물을 12번 넘게')]);
+  });
 });

@@ -22,6 +22,7 @@ jobs:
     # 저장소 주인이 만든 이슈만. 본문은 셸에 끼워 넣지 않고 환경 변수로만 넘긴다
     if: startsWith(github.event.issue.title, '[stage-publish]') && github.event.issue.user.login == github.repository_owner
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       ISSUE: ${{ github.event.issue.number }}
       EDIT_REPORT: ${{ github.workspace }}/../report.md
