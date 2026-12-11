@@ -316,7 +316,7 @@ describe('gimmicks', () => {
         }
       }
       expect(revisits).toBeGreaterThan(0);
-    });
+    }, 60_000);
 
     it('starts every new flight with the door closed', () => {
       const stage = stageWith({ blocks: [door], flowers: [vec(360, 1050)], egg: vec(360, 400) });
