@@ -7,6 +7,7 @@ import {
   analysisProblems,
   bounceMarginProblems,
   curveSpacingProblems,
+  portalLoopProblems,
   flowerSpacingProblems,
   gimmickIntroProblems,
   gimmickOrderProblems,
@@ -42,6 +43,12 @@ describe('stage data', () => {
     expect(all(curveSpacingProblems)).toEqual([]);
     expect(all(flowerSpacingProblems)).toEqual([]);
   });
+
+  it('has no launch that loops through the wells', () => {
+    // 53은 규칙을 만들기 전에 게시돼 반복 각도가 있다 (2026-12-11 확인). 배치를 고치면 여기서 뺀다. 편집기 검증 · 게시 요청에는 예외가 없다
+    const KNOWN = new Set([53]);
+    expect(STAGES.filter((s) => !KNOWN.has(s.id)).flatMap(portalLoopProblems)).toEqual([]);
+  }, 60_000);
 
   it('keeps N within B + 2..7 so every star tier is reachable (GDD 5.1)', () => {
     expect(all(bounceMarginProblems)).toEqual([]);

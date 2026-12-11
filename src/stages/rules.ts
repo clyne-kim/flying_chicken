@@ -1,5 +1,6 @@
+import { MAX_PORTAL_PASSES, createFlight, dirFromAngle, moveBy } from '../core/sim';
 import { analyzeStage, type StageAnalysis } from '../core/solver';
-import { FLOWER_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, curveSegments, type GimmickId, type StageDef } from '../core/stage';
+import { FLOWER_RADIUS, HEN_RADIUS, MAX_BOUNCE_LIMIT, buildWorld, curveSegments, type GimmickId, type StageDef } from '../core/stage';
 import { length, sub, vec, type Vec2 } from '../core/vector';
 import { stageObjects } from './objects';
 
@@ -97,6 +98,27 @@ export const curveSpacingProblems = (s: StageDef): string[] => {
 const hasFinal = (name: string): boolean => '013678'.includes(name.slice(-1));
 const spacingLine = (a: string, b: string, distance: number, min: number): string =>
   `${a}${hasFinal(a) ? '과' : '와'} ${b}${hasFinal(b) ? '이' : '가'} ${Math.floor(distance)}px 거리 (${min}px보다 멀어야 함)`;
+
+/**
+ * 우물 반복 금지: 어느 방향으로 쏴도 우물 통과 상한(MAX_PORTAL_PASSES)에 걸리지 않아야 한다.
+ * 상한이 없는 이전 앱도 스테이지 파일을 받으며, 그 앱에서는 반복이 끝나지 않는다.
+ */
+export const portalLoopProblems = (s: StageDef): string[] => {
+  if (s.portals.length === 0) return [];
+  const world = buildWorld(s);
+  const samples = Math.round(360 / ANALYSIS_STEP_DEG);
+  for (let i = 0; i < samples; i++) {
+    let flight = createFlight(s.launch, dirFromAngle((i * ANALYSIS_STEP_DEG * Math.PI) / 180), s.bounceLimit);
+    for (let k = 0; k < 40 && flight.status === 'flying'; k++) {
+      const moved = moveBy(flight, world, 5000);
+      flight = moved.flight;
+      if (moved.events.some((e) => e.kind === 'vanished' && e.cause === 'portal')) {
+        return [`우물을 ${MAX_PORTAL_PASSES}번 넘게 반복하는 발사가 있음 (발사 각도 ${(i * ANALYSIS_STEP_DEG).toFixed(1)}°)`];
+      }
+    }
+  }
+  return [];
+};
 
 /**
  * 꽃의 간격 (GDD 4.2.2). 거리는 덩굴 문까지는 꽃 중심에서 문 테두리까지, 꽃끼리는 중심 사이다.

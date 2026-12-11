@@ -305,7 +305,8 @@ describe('gimmicks', () => {
           const long = brief(moveBy(start, world, 100_000).events);
           let flight = start;
           const stepped: FlightEvent[] = [];
-          while (flight.status === 'flying') {
+          // 끝나지 않는 배치에서 테스트가 멈추지 않게 상한을 둔다 (동기 반복은 vitest 시간 제한이 끊지 못한다)
+          for (let i = 0; i < 40_000 && flight.status === 'flying'; i++) {
             const res = step(flight, world);
             flight = res.flight;
             stepped.push(...res.events);

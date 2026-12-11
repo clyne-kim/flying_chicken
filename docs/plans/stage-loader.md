@@ -85,4 +85,5 @@
 - 저장소 주인이 만든, 제목이 `[stage-publish]`로 시작하는 이슈만 처리한다.
 - 비밀값: `STAGE_PUBLISH_TOKEN`(필수, 이 저장소의 Contents · Pull requests 쓰기), `TELEGRAM_BOT_TOKEN` · `TELEGRAM_CHAT_ID`(알림, 선택).
 - 편집기의 게시 토큰은 이 저장소의 **Issues 쓰기만** 준 fine-grained 토큰이다. 브라우저 localStorage에 저장되며 같은 도메인의 게임 페이지도 읽을 수 있으므로 만료 기간을 둔다 (사용자 결정 2026-12-10).
+- 우물을 반복하는 발사 각도가 있으면 게시하지 않는다 (`portalLoopProblems`). 53은 규칙 이전에 게시된 판이라, 고쳐서 게시하려면 반복을 함께 없애야 한다.
 - GDD의 설명 문장은 바뀌지 않는다.

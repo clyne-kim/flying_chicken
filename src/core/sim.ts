@@ -47,10 +47,12 @@ const MAX_HITS_PER_MOVE = 48;
  * 트램펄린 튕김은 N을 쓰지 않는다 (GDD 4.2.2). 트램펄린끼리 무한히 오가지 않도록
  * 한 발사에서 이 횟수를 넘긴 트램펄린 튕김은 일반 튕김처럼 N을 쓴다.
  */
-export const MAX_FREE_BOUNCES = 12;
+export const MAX_FREE_BOUNCES = 24;
+/** 우물 사이를 튕김 없이 반복하면 N이 줄지 않아 비행이 끝나지 않는다. 한 발사에서 이 횟수를 넘겨 우물에 들어가면 사라진다 (GDD 4.2.2) */
+export const MAX_PORTAL_PASSES = 12;
 
 export type FlightStatus = 'flying' | 'cleared' | 'vanished';
-export type VanishCause = 'limit' | 'straw' | 'fox';
+export type VanishCause = 'limit' | 'straw' | 'fox' | 'portal';
 
 export interface Flight {
   readonly pos: Vec2;
@@ -60,6 +62,8 @@ export interface Flight {
   readonly bounces: number;
   /** N을 쓰지 않은 트램펄린 튕김 횟수 */
   readonly freeBounces: number;
+  /** 이번 발사에서 우물을 지난 횟수 */
+  readonly portalPasses: number;
   /** 이번 발사의 튕김 한도 (옥수수를 먹으면 +1) */
   readonly bounceLimit: number;
   readonly status: FlightStatus;
@@ -118,6 +122,7 @@ export const createFlight = (
   speed: params.launchSpeed,
   bounces: 0,
   freeBounces: 0,
+  portalPasses: 0,
   bounceLimit,
   status: 'flying',
   brokenBlocks: [],
@@ -253,7 +258,7 @@ export const moveBy = (
   const events: FlightEvent[] = [];
   if (flight.status !== 'flying') return { flight, events };
 
-  let { pos, dir, bounces, freeBounces, bounceLimit, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, vinesOpen, flowersTouching } = flight;
+  let { pos, dir, bounces, freeBounces, portalPasses, bounceLimit, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, vinesOpen, flowersTouching } = flight;
   let status: FlightStatus = 'flying';
   let remaining = distance;
 
@@ -322,6 +327,13 @@ export const moveBy = (
 
     if (contact.type === 'portal') {
       const from = add(pos, scale(dir, hit.t));
+      if (portalPasses >= MAX_PORTAL_PASSES) {
+        pos = from;
+        status = 'vanished';
+        events.push({ kind: 'vanished', point: pos, cause: 'portal' });
+        break;
+      }
+      portalPasses += 1;
       // 출구 포탈의 트리거 원 바로 바깥에서 같은 방향으로 나온다.
       // 출구가 벽 가까이 있으면 순간이동한 자리가 벽과 겹쳐 벽을 뚫고 나가므로,
       // 출구 중심에서 그 자리까지 벽을 검사해 벽 앞에 멈춘다 (다음 반복에서 그 벽에 튕긴다).
@@ -378,7 +390,7 @@ export const moveBy = (
   }
 
   return {
-    flight: { ...flight, pos, dir, bounces, freeBounces, bounceLimit, status, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, vinesOpen, flowersTouching },
+    flight: { ...flight, pos, dir, bounces, freeBounces, portalPasses, bounceLimit, status, brokenBlocks, cornsTaken, coated, snowsTaken, snowmen, vinesOpen, flowersTouching },
     events,
   };
 };
@@ -434,8 +446,8 @@ export const previewDropAt = (stageId: number): number | null => {
 /** 마지막으로 보여준 튕김 뒤에 흐리게 이어지는 꼬리 길이 */
 export const PREVIEW_TAIL = 160;
 const FAR = 100_000;
-/** 경로보기 아이템으로 끝까지 그릴 때도 충분하게: 튕김 7 + 옥수수 + 트램펄린 12 + 포탈 · 울타리 */
-const MAX_PREVIEW_EVENTS = 48;
+/** 경로보기 아이템으로 끝까지 그릴 때도 충분하게: 튕김 7 + 옥수수 + 트램펄린 24 + 포탈 12 · 울타리 · 꽃 */
+const MAX_PREVIEW_EVENTS = 96;
 
 /**
  * 조준 점선 미리보기 경로. 실제 비행과 같은 moveBy()로 계산한다.

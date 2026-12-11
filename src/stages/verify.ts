@@ -1,6 +1,6 @@
 import { analyzeStage } from '../core/solver';
 import type { StageDef } from '../core/stage';
-import { ANALYSIS_STEP_DEG, analysisProblems, bounceMarginProblems, curveSpacingProblems, flowerSpacingProblems, hasFence } from './rules';
+import { ANALYSIS_STEP_DEG, analysisProblems, bounceMarginProblems, curveSpacingProblems, portalLoopProblems, flowerSpacingProblems, hasFence } from './rules';
 
 /**
  * 편집기에서 고친 판 하나의 규칙 검증. `tests/stages.test.ts`(CI)와 같은 규칙 함수(rules.ts)를 쓰므로 결과가 같다.
@@ -41,6 +41,7 @@ export const verifyStage = (stage: StageDef, onProgress?: (fraction: number) => 
   rule('튕김 N은 B + 2 이상, 7 이하', bounceMarginProblems(s));
   rule('곡면 지형이 물체와 떨어져 있음', curveSpacingProblems(s));
   rule('꽃이 덩굴 문 · 다른 꽃과 떨어져 있음', flowerSpacingProblems(s));
+  rule('우물을 반복하는 발사가 없음', portalLoopProblems(s));
   // needsFenceBreak(rules.ts)와 같은 판정. 같은 분석 결과를 다시 쓰므로 분석을 한 번 덜 돌린다
   if (hasFence(s)) rule('울타리를 부숴야 ★3', a.minBouncesFenceAsWall === null || a.minBouncesFenceAsWall > s.designMinBounces ? [] : ['울타리를 일반 벽으로 세워도 ★3이 됨']);
   const problems = analysisProblems(s, a);
