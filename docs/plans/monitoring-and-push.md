@@ -38,7 +38,7 @@ A. Firebase 프로젝트 · 동의 결정 ─┬─ B. Crashlytics ─┐
 ## A. Firebase 프로젝트 · 설정 파일 · 동의 결정 (선행)
 세부 절차는 [analytics-release.md](analytics-release.md) 2.1~2.3. 아래는 이번 결정으로 **더해지는 것**만 적는다.
 
-- [ ] Firebase 프로젝트 생성, iOS · Android 앱 등록 (`com.cydev.flyingchicken`), 설정 파일 두 개를 제자리에 둔다 (analytics-release 2.1~2.2)
+- [ ] Firebase 프로젝트 생성, iOS · Android 앱 등록 (`app.mhgames.flyingchicken`), 설정 파일 두 개를 제자리에 둔다 (analytics-release 2.1~2.2)
 - [ ] **동의 결정** (analytics-release 1.1 · 1.2): Analytics · Crashlytics · FCM이 모두 여기에 걸린다
   - [ ] 동의 전에 수집을 막을 지역 / 전체 범위 결정 (GDPR · ATT)
   - [ ] 막는다면 **세 SDK 모두** 기본 꺼짐으로 두고 동의 뒤에 켠다:

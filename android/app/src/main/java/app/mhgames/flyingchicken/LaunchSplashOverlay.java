@@ -1,4 +1,4 @@
-package com.cydev.flyingchicken;
+package app.mhgames.flyingchicken;
 
 import android.app.Activity;
 import android.graphics.Canvas;

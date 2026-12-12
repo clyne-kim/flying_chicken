@@ -1,4 +1,4 @@
-package com.cydev.flyingchicken;
+package app.mhgames.flyingchicken;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;

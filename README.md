@@ -26,7 +26,7 @@ npm run typecheck  # 타입 검사
 ```
 
 ## 모바일 앱 (Capacitor, M5)
-- 앱 ID `com.cydev.flyingchicken`, 이름 Flying Chicken. 네이티브 프로젝트는 `ios/`, `android/` (Capacitor 8)
+- 앱 ID `app.mhgames.flyingchicken`, 이름 Flying Chicken. 네이티브 프로젝트는 `ios/`, `android/` (Capacitor 8)
 - 앱은 항상 황금모이 제한이 있는 앱 모드로 동작합니다 (웹 빌드와 같은 코드)
 
 | 명령 | 내용 |
