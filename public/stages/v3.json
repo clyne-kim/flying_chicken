@@ -1,4 +1,4 @@
-{"schema":3,"rev":26,"stages":[
+{"schema":3,"rev":27,"stages":[
 {"id":1,"bounceLimit":3,"designMinBounces":0,"note":"튜토리얼: 바로 위의 알 (직선 허용)","egg":[360,520]},
 {"id":2,"bounceLimit":3,"designMinBounces":1,"note":"가운데 가로벽 → 옆벽 1번","egg":[360,460],"curves":[{"shape":"circle","c":[420,990],"r":60}],"blocks":[{"x":200,"y":760,"w":320,"h":40}]},
 {"id":3,"bounceLimit":4,"designMinBounces":2,"note":"왼쪽 선반 뒤 구석의 알","egg":[150,330],"blocks":[{"x":30,"y":560,"w":370,"h":40}]},
@@ -67,5 +67,6 @@
 {"id":66,"bounceLimit":5,"designMinBounces":3,"egg":[380,490],"blocks":[{"x":30,"y":820,"w":300,"h":40},{"x":330,"y":820,"w":250,"h":40,"type":"vine"},{"x":580,"y":820,"w":110,"h":40},{"x":150,"y":970,"w":260,"h":40}],"note":"닫힌 덩굴 문에 튕긴 뒤, 꽃을 지나 그 문을 통과","flowers":[[550,1220]]},
 {"id":67,"bounceLimit":5,"designMinBounces":3,"egg":[580,460],"blocks":[{"x":30,"y":640,"w":380,"h":40},{"x":410,"y":640,"w":220,"h":40,"type":"vine"},{"x":630,"y":640,"w":60,"h":40},{"x":120,"y":840,"w":280,"h":40,"type":"fence"},{"x":250,"y":520,"w":240,"h":40}],"note":"꽃 + 울타리 + 여우: 울타리를 부수고 꽃을 지나 덩굴 문으로","flowers":[[120,1190]],"foxes":[[160,780]]},
 {"id":68,"bounceLimit":3,"designMinBounces":1,"egg":[530,500],"blocks":[{"x":30,"y":730,"w":660,"h":40},{"x":350,"y":190,"w":40,"h":540,"type":"vine"}],"note":"꽃 + 우물: 우물 너머 방의 꽃으로 덩굴 문 열기","flowers":[[230,380]],"portals":[{"a":[640,870],"b":[160,610]}]},
-{"id":69,"bounceLimit":4,"designMinBounces":2,"requiresCorn":true,"egg":[620,310],"blocks":[{"x":190,"y":610,"w":300,"h":40,"type":"vine"},{"x":360,"y":930,"w":280,"h":40}],"note":"꽃 + 옥수수: 꽃과 옥수수를 모두 챙기면 질러가기","flowers":[[390,780]],"corns":[[150,1100]]}
+{"id":69,"bounceLimit":4,"designMinBounces":2,"requiresCorn":true,"egg":[620,310],"blocks":[{"x":190,"y":610,"w":300,"h":40,"type":"vine"},{"x":360,"y":930,"w":280,"h":40}],"note":"꽃 + 옥수수: 꽃과 옥수수를 모두 챙기면 질러가기","flowers":[[390,780]],"corns":[[150,1100]]},
+{"id":70,"bounceLimit":5,"designMinBounces":3,"egg":[240,370],"blocks":[{"x":30,"y":870,"w":660,"h":40},{"x":340,"y":190,"w":40,"h":680,"type":"vine"},{"x":160,"y":550,"w":180,"h":40,"type":"vine"},{"x":410,"y":630,"w":160,"h":36,"type":"fence"},{"x":654,"y":260,"w":36,"h":220,"type":"trampoline"}],"note":"꽃 + 트램펄린 + 울타리 + 우물, 문 둘: 구역 마무리","flowers":[[460,1080]],"portals":[{"a":[340,1010],"b":[630,720]}]}
 ]}

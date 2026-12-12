@@ -30,7 +30,7 @@ export const WIDTH_FLOOR = { fromStage: 31, clear: 40, clearOverStar3: 1.5, star
 export const PORTAL_REQUIRED: ReadonlySet<number> = new Set([56]);
 
 /** 꽃 스위치가 없으면 클리어되지 않아야 하는 스테이지 (소개 판 61은 newGimmick으로 확인한다) */
-export const FLOWER_REQUIRED: ReadonlySet<number> = new Set([62, 65, 66, 67, 68]);
+export const FLOWER_REQUIRED: ReadonlySet<number> = new Set([62, 65, 66, 67, 68, 70]);
 
 /** 스테이지에 쓰인 기믹 */
 export const gimmicksOf = (s: StageDef): Set<GimmickId> => {
