@@ -104,6 +104,21 @@
 - `stage_background`는 한 판에 여러 번 올 수 있다 (돌아오면 판이 이어진다). 광고 · 결제 화면에서도 찍히는지는 확인 전이다 ([analytics-release.md](analytics-release.md) 2.4).
 - `total_shots` · `minutes_since_first`는 지표 수집이 들어간 버전을 처음 실행한 때부터 센다.
 
+### 3.8 소모 속도 · 구매 시점 (2026-12-12 결정, 구현 전)
+유저 분포 · 구매자 수 · 콘텐츠 소모 속도를 보기 위한 추가 정의다. 이벤트 이름 · 파라미터는 구현 세션에서 확정하고, 확정하면 `events.ts`와 이 절을 같이 고친다. 상세 작업은 [monitoring-and-push.md](monitoring-and-push.md) C.
+
+| 보고 싶은 것 | 방법 |
+|---|---|
+| 국가 · 언어 · 기기 분포 | Firebase 자동 수집(인구통계 보고서). 추가 코드 없음 |
+| 구매자 수 · 매출 | **RevenueCat이 정답.** Firebase는 `pass_buy_result`(purchased) ÷ `pass_card`로 전환율만 본다 |
+| 어느 판에서 막혀 사는지 | `pass_card` · `pass_buy_tap` · `pass_buy_result`에 `stage` 추가 |
+| 설치 후 며칠에 어디까지 깼는지 | 저장 데이터에 `firstOpenAt`(기기 안에만), `stage_end`(clear)에 `day`(설치 후 일수) 추가 |
+| 전부 깬 유저와 시점 | `all_clear` 이벤트 (마지막 번호당 1회: `stage`, `day`, `total_shots`) |
+| 깊은 분석 | BigQuery 내보내기 (출시 전에 연결) |
+
+- `firstOpenAt`은 출시 빌드에 들어가야 한다 (출시 뒤에는 소급 불가). `SAVE_VERSION`은 올리지 않는다.
+- 사용자 ID · 이름 · 이메일은 계속 보내지 않는다.
+
 ## 4. 코드
 - `src/analytics/events.ts`: 이벤트 이름 · 파라미터 타입
 - `src/analytics/analytics.ts`: `track()`. 플러그인 `@capacitor-firebase/analytics`는 여기서만 쓴다. 실패해도 게임에 영향이 없다

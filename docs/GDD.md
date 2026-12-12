@@ -994,6 +994,12 @@
   - [ ] **지표 수집 연결** ([출시 준비 문서](plans/analytics-release.md)): Firebase 프로젝트 · 설정 파일 · 맞춤 정의 · 수신 확인, 출시 빌드에 `VITE_ANALYTICS=on`
     - [ ] 개인정보처리방침 · 스토어 데이터 수집 항목에 Firebase Analytics 반영
     - [ ] 출시 전 결정: GDPR · ATT 동의 처리(SDK 자동 수집 포함), IDFA 수집 여부, 웹 버전 수집
+  - [ ] **크래시 모니터링 · 소모 속도 지표 · 새 스테이지 푸시** ([작업 계획](plans/monitoring-and-push.md), 2026-12-12 결정, A~E를 하나씩 별도 세션에서 진행). Sentry는 쓰지 않는다
+    - [ ] A. Firebase 프로젝트 · 설정 파일 · 동의 결정(Analytics · Crashlytics · FCM 모두 기본 꺼짐 여부), Analytics 보관 기간 14개월
+    - [ ] B. Crashlytics: 플러그인 · Gradle · iOS dSYM 업로드 설정, JS 전역 오류 핸들러(`recordException` · 폭주 제한 · custom key), 소스맵 보관, 알림 메일
+    - [ ] C. 소모 속도 · 구매 지표: `firstOpenAt`, `all_clear`, `stage_end.day`, 구매 이벤트 `stage`, 맞춤 정의, BigQuery 내보내기(출시 전 연결)
+    - [ ] D. 새 스테이지 푸시(FCM 토픽): 메시징 플러그인, 전부 클리어 때 권한 안내, Android `POST_NOTIFICATIONS` · 알림 채널 · 아이콘, iOS APNs 인증 키(.p8) 발급 · Firebase 업로드 · Push Notifications Capability, GitHub Actions 발송 자동화(배포 반영 확인 후 발송, 중복 방지, dry run)
+    - [ ] E. 개인정보처리방침 · App Store 앱 개인정보 · Play 데이터 보안에 Crashlytics · FCM 반영
   - [ ] 앱 아이콘 · 스플래시 화면
   - [ ] 글꼴을 앱에 넣을지 결정 (지금은 Google Fonts, 오프라인이면 기기 글꼴)
   - [ ] 영어 외 6개 언어 번역 원어민 검수

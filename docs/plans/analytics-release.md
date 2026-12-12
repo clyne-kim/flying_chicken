@@ -70,9 +70,10 @@
 - [ ] 이벤트 범위 측정기준: `stage`, `result`, `placement`, `via`, `action`, `how`, `preview`, `stars`, `cleared_before`, `path_used`, `path_declined`, `feed_empty`, `pass_offer`, `first_time`
 - [ ] 측정항목: `shots`, `fails`, `aim_cancels`, `seconds`, `bounces`, `min_bounces`, `total_shots`, `minutes_since_first`, `item_count`, `refills_left`
 - [ ] 사용자 범위 측정기준: `max_stage`, `ad_free`
-- [ ] (권장) BigQuery 연결: 이벤트 순서를 따라가는 이탈 분석에 필요. 비용 · 한도 확인
+- [ ] **BigQuery 연결 (필수로 결정, 2026-12-12)**: 이벤트 순서 · 소모 속도 분석에 필요. 연결한 시점부터만 쌓이므로 출시 전에 켠다. 데이터셋 위치는 나중에 못 바꾼다. 비용 · 한도 확인 ([monitoring-and-push.md](monitoring-and-push.md) C)
 
 ### 2.6 스토어 · 개인정보
 - [ ] 개인정보처리방침에 Firebase Analytics 반영 (수집 항목, 목적, 제3자 처리)
 - [ ] App Store Connect 앱 개인정보, Play Console 데이터 보안 항목에 반영 (1.1 · 1.2 결정에 맞춘다)
-- [ ] Analytics 데이터 보관 기간 설정 확인
+- [ ] Analytics 데이터 보관 기간을 14개월로 설정 (기본 2개월)
+- [ ] Crashlytics · FCM(새 스테이지 푸시)도 방침 · 스토어 항목에 반영: [monitoring-and-push.md](monitoring-and-push.md) E
