@@ -1,4 +1,4 @@
-package com.cydev.flyingchicken;
+package app.mhgames.flyingchicken;
 
 import android.os.Build;
 import android.os.Bundle;

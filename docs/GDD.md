@@ -928,7 +928,7 @@
 - 실제 기기 성능 확인 (60fps 목표)
 - **완료 기준**: 실제 기기에 설치해 플레이할 수 있고, 테스트 광고를 보면 황금모이 3개가 지급된다.
 - **M5 구현 결과**
-  - 앱 ID `com.cydev.flyingchicken`, 앱 이름 Flying Chicken, Capacitor 8 (iOS는 Swift Package Manager)
+  - 앱 ID `app.mhgames.flyingchicken`, 앱 이름 Flying Chicken, Capacitor 8 (iOS는 Swift Package Manager)
   - 세로 고정, 상태바 숨김, 노치 · 홈 표시줄은 safe area로 피함, 네이티브 진동(햅틱), 백그라운드에서 소리 정지
   - Android 뒤로 가기: 인게임은 일시정지 열기/닫기, 다른 화면은 이전 화면, 타이틀에서는 앱 종료
   - 앱으로 실행하면 항상 앱 모드 (황금모이 제한)
@@ -947,12 +947,12 @@
   - [ ] 실제 AdMob 앱 ID (`Info.plist`, `AndroidManifest.xml`) · 보상형 광고 단위 ID (`VITE_ADMOB_REWARDED_IOS` / `_ANDROID`)로 교체
   - [ ] iOS SKAdNetwork 전체 목록
   - [ ] GDPR 동의 (UMP) · iOS ATT 권한 요청
-  - [ ] **계정 작업 (광고 프리패스 · 광고, 9.7)** — 앱 ID `com.cydev.flyingchicken`. 심사 · 승인에 시간이 걸리므로 먼저 시작한다. 화면 이름 · 조건은 바뀔 수 있으니 진행하며 공식 안내를 확인
+  - [ ] **계정 작업 (광고 프리패스 · 광고, 9.7)** — 앱 ID `app.mhgames.flyingchicken`. 심사 · 승인에 시간이 걸리므로 먼저 시작한다. 화면 이름 · 조건은 바뀔 수 있으니 진행하며 공식 안내를 확인
     - **Apple**
       - [ ] Apple Developer Program 가입 (연 $99)
       - [ ] App Store Connect에서 유료 앱 계약(Paid Apps Agreement) 동의, 은행 계좌 · 세금 정보 입력
       - [ ] App Store Small Business Program 신청 (수수료 15%, 자동 적용 아님)
-      - [ ] 앱 등록 (Bundle ID `com.cydev.flyingchicken`)
+      - [ ] 앱 등록 (Bundle ID `app.mhgames.flyingchicken`)
       - [ ] 인앱결제 상품 생성: 비소모성, 상품 ID `ad_free_lifetime` (제안, 확정 후 입력. 만든 뒤에는 바꾸기 어려우므로 스토어 안내 확인), 가격 4,400원, 7개 언어 이름 · 설명, 심사용 스크린샷
       - [ ] Users and Access → Integrations → In-App Purchase에서 키(`SubscriptionKey_*.p8`) 발급, Issuer ID 확인 (RevenueCat용)
       - [ ] 샌드박스 테스트 계정 생성
@@ -1076,7 +1076,7 @@
 - [x] 설정에 음악 On/Off 추가 (효과음과 따로)
 - [ ] 영어 외 6개 언어 번역 원어민 검수 (M6 전)
 - [ ] **2농장 문구 번역 검수** (M6 전, 위 항목과 함께): `farm.2.label` · `farm.2.name` · `farm.2.text` · `farm.go` · `select.farm2.locked` · `select.farm2.gate` · `select.area.snow` · `select.area.cabin` · `select.area.aurora` · `gimmick.snow.title` · `gimmick.snow.text`. 모델이 만든 초안이다. 줄바꿈 위치와 긴 이름(es · pt-BR 농장 이름)의 글자 넘침도 같이 확인
-- [x] 앱 ID: `com.cydev.flyingchicken`
+- [x] 앱 ID: `app.mhgames.flyingchicken`
 - [ ] 앱 빌드에서 글꼴을 앱에 넣을지 (지금은 Google Fonts. 오프라인이면 기기 글꼴로 대체 표시) — M6에서 결정
 - [ ] 출시 전(M6): 실제 AdMob 앱 · 광고 단위 ID, SKAdNetwork 전체 목록, GDPR · ATT 동의, 앱 아이콘 · 스플래시
 - [x] 줄어드는 속도의 하한선: 520 → 1000 px/s로 상향 (너무 느려져 답답하다는 피드백). `?min=` 으로 튜닝 가능

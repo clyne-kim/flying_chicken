@@ -33,8 +33,8 @@
 
 ### 2.1 Firebase 프로젝트
 - [ ] Firebase 프로젝트 생성, Google Analytics 사용 설정
-- [ ] iOS 앱 등록 (Bundle ID `com.cydev.flyingchicken`)
-- [ ] Android 앱 등록 (패키지 이름 `com.cydev.flyingchicken`)
+- [ ] iOS 앱 등록 (Bundle ID `app.mhgames.flyingchicken`)
+- [ ] Android 앱 등록 (패키지 이름 `app.mhgames.flyingchicken`)
 
 ### 2.2 설정 파일
 - [ ] `GoogleService-Info.plist` → `ios/App/App/`에 두고 Xcode에서 App 타깃에 추가
@@ -48,7 +48,7 @@
 - `npm run app:ios` / `app:android`에도 같은 환경변수를 앞에 붙인다. 빼면 이벤트를 보내지 않는다
 
 ### 2.4 수신 확인 (Firebase DebugView, [안내](https://firebase.google.com/docs/analytics/debugview))
-- [ ] Android: `adb shell setprop debug.firebase.analytics.app com.cydev.flyingchicken` (끄기: `.none.`)
+- [ ] Android: `adb shell setprop debug.firebase.analytics.app app.mhgames.flyingchicken` (끄기: `.none.`)
 - [ ] iOS: Xcode 스킴의 실행 인자에 `-FIRDebugEnabled` (끄기: `-FIRDebugDisabled`)
 - [ ] 아래 항목을 실제 기기에서 확인
 
